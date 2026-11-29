@@ -37,7 +37,7 @@ export const TAGS: TagDef[] = [
   { id: 'kotsukotsu', name: '塾とかいらねえから', look: 'n-mint' },
   { id: 'mypace', name: '河合勢', look: 'n-lemon' },
   { id: 'nemui', name: 'マインクラフト', look: 'n-lilac' },
-  { id: 'jukensei', name: '受験生', look: 'n-peach' },
+  { id: 'jukensei', name: 'NPC', look: 'n-peach' },
   { id: 'fukushu', name: '後期千葉医', look: 'n-leaf' },
   { id: 'ichiyazuke', name: '胸を張って言え', look: 'n-ash' },
   { id: 'shuchu', name: '実力不足', look: 'r-focus' },
