@@ -1,10 +1,11 @@
-// ログインボーナスのカード（イベントタブのいちばん上）。
+// ログインボーナスのカード（ホーム）。受け取ったら、その日は出さない（2026-11-29、ユーザーの希望）。
 
 import { LOGIN_BONUS, OPEN_BONUS, STREAK_BONUS, STREAK_DAYS, claimLogin, fmtGumi, loginStatus } from '../gumi';
 import { toast } from '../ui/toast';
 
 export function loginCardHtml(): string {
   const st = loginStatus();
+  if (st.claimed) return '';
   const days = Array.from({ length: STREAK_DAYS }, (_, i) => {
     const d = i + 1;
     const cls = d < st.day || (d === st.day && st.claimed) ? 'got' : d === st.day ? 'today' : '';
@@ -28,7 +29,8 @@ export function loginCardHtml(): string {
 
 export function bindLoginCard(root: HTMLElement): void {
   root.querySelector<HTMLElement>('[data-bonus]')?.addEventListener('click', () => {
+    const st = loginStatus();
     const got = claimLogin();
-    if (got) toast(`+${fmtGumi(got)}グミ`);
+    if (got) toast(`+${fmtGumi(got)}グミ（${st.streak > 1 ? `${st.streak}日連続` : 'ログインボーナス'}）`);
   });
 }

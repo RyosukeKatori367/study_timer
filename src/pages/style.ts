@@ -1,5 +1,6 @@
-// スタイルのページ（マイページから開く）。テーマ・模様・タグの一覧。
+// ロッカーのジャンルのページ（ストアのタブで左にスワイプしたロッカーから開く）。テーマ・模様・タグの一覧。
 // まだ持っていないものは灰色で鍵がかかる。ガチャで出るか、交換所でグミと交換すると使えるようになる。
+// ウォッチフェイスは「計測画面」のページ（src/pages/runcfg.ts）にある。
 
 import {
   ALL_ITEMS,
@@ -16,9 +17,7 @@ import {
   useStyle,
   type StyleItem,
 } from '../styles';
-import { FACES, faceById, facePreview, type FaceId } from '../ui/faces';
 import { fxOf } from '../ui/bgfx';
-import { saveSettings, settings } from '../store';
 import { api } from '../cloud/api';
 import { balance, fmtGumi } from '../gumi';
 import { exchange } from '../shop';
@@ -30,6 +29,7 @@ import { pickList } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { LOCK, coinHtml, paintPatterns, previewHtml, rarityTag } from './styleparts';
 import { limitedBanner } from './limited';
+import { openLocker } from './store';
 import { md } from '../seasons';
 
 /** 一覧の絞り込み */
@@ -39,24 +39,15 @@ let filter: 'all' | 'owned' | 'locked' = 'all';
 const RANK: Record<string, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, SECRET: 5, LEGEND: 6 };
 const byRarity = <T extends { rarity: string }>(list: T[]): T[] => [...list].sort((a, b) => RANK[b.rarity] - RANK[a.rarity]);
 
-/** 種類ごとの開け閉め（端末で覚える。はじめは全部閉じる） */
-type Sec = 'face' | 'base' | 'theme' | 'pattern' | 'tag';
-const OPEN_KEY = 'studytimer:styleopen';
-function readOpen(): Partial<Record<Sec, boolean>> {
-  try {
-    return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '{}') as Partial<Record<Sec, boolean>>;
-  } catch {
-    return {};
-  }
-}
-function toggleOpen(sec: Sec): void {
-  const o = readOpen();
-  o[sec] = !o[sec];
-  try {
-    localStorage.setItem(OPEN_KEY, JSON.stringify(o));
-  } catch {
-    /* 覚えられなくても動く */
-  }
+/** ロッカーのジャンル */
+export type Genre = 'theme' | 'pattern' | 'tag';
+let genre: Genre = 'theme';
+const GENRE_NAME: Record<Genre, string> = { theme: 'テーマ', pattern: '模様', tag: 'タグ' };
+
+/** ロッカーからジャンルのページを開く */
+export function openGenre(g: Genre): void {
+  genre = g;
+  document.dispatchEvent(new CustomEvent('view:show', { detail: 'style' }));
 }
 
 function tileHtml(item: StyleItem, selected: boolean): string {
@@ -87,8 +78,11 @@ function tileHtml(item: StyleItem, selected: boolean): string {
 /** 今プロフィールで付けているタグ */
 const profileTag = (): string | undefined => api.cachedProfile()?.tag;
 
-/** マイページに戻る */
-const back = () => document.dispatchEvent(new CustomEvent('view:show', { detail: 'my' }));
+/** ロッカーに戻る */
+const back = () => {
+  openLocker();
+  document.dispatchEvent(new CustomEvent('view:show', { detail: 'store' }));
+};
 
 export function initStylePage(view: HTMLElement): void {
   // 描き直しても、見ている位置はそのまま（タグを付けるたびに上に戻らないように）
@@ -111,20 +105,23 @@ export function initStylePage(view: HTMLElement): void {
     const base = THEMES.filter((x) => x.rarity === 'BASE');
     const gachaThemes = THEMES.filter((x) => x.rarity !== 'BASE');
     const ownedOf = (items: StyleItem[]) => `${items.filter((x) => isOwned(x.id)).length}/${items.length}`;
-    const open = readOpen();
-    /** 開け閉めできる種類の見出しと中身 */
-    const section = (sec: Sec, title: string, note: string, body: () => string) => `
-      <section class="style-section${open[sec] ? ' open' : ''}">
-        <button type="button" class="sec-toggle" data-sec="${sec}" aria-expanded="${!!open[sec]}">
-          <span class="sec-title">${title}</span><span class="head-note">${note}</span><span class="sec-chev" aria-hidden="true">›</span>
-        </button>
-        ${open[sec] ? body() : ''}
-      </section>`;
+    const head = (title: string, note: string) => `<h2 class="group-head genre-head"><span>${title}</span><span class="head-note">${note}</span></h2>`;
+    let body = '';
+    if (genre === 'theme') {
+      body = `${filter === 'locked' ? '' : `${head('ベースカラー', 'はじめから使える')}${grid(base, theme.id)}`}
+        ${head('テーマ', ownedOf(gachaThemes))}${grid(gachaThemes, theme.id)}`;
+    } else if (genre === 'pattern') {
+      body = `${head('模様', ownedOf(listedPatterns().filter((x) => x.rarity !== 'BASE')))}${grid(listedPatterns(), pattern.id)}`;
+    } else {
+      body = `${head('タグ', `${ownedOf(TAG_ITEMS)}・3つまで付けられます`)}${tagGrid(filter, grid)}`;
+    }
+    const now =
+      genre === 'theme' ? theme.name : genre === 'pattern' ? pattern.name : '';
     view.innerHTML = `
-      <button type="button" class="view-back" aria-label="マイページに戻る">‹</button>
-      <h1>スタイル</h1>
+      <button type="button" class="view-back" aria-label="ロッカーに戻る">‹</button>
+      <h1>${GENRE_NAME[genre]}</h1>
       <div class="style-top">
-        <span class="style-count">集めた ${owned} / ${GACHA_ITEMS.length}</span>
+        <span class="style-count">${now ? `使っている：${esc(now)}` : `集めた ${owned} / ${GACHA_ITEMS.length}`}</span>
         ${coinHtml(balance())}
       </div>
       <div class="sns-seg small style-filter" role="group">
@@ -132,47 +129,16 @@ export function initStylePage(view: HTMLElement): void {
         <button type="button" data-filter="owned" aria-pressed="${filter === 'owned'}">持っている</button>
         <button type="button" data-filter="locked" aria-pressed="${filter === 'locked'}">まだ</button>
       </div>
-      ${
-        filter === 'locked'
-          ? ''
-          : section(
-              'face',
-              'ウォッチフェイス',
-              `${faceById(settings.face).name}・全部使える`,
-              () => `<div class="style-grid">${FACES.map(
-                (f) => `
-          <button type="button" class="style-tile" data-face="${f.id}" aria-pressed="${f.id === faceById(settings.face).id}" aria-label="${esc(f.name)}">
-            <span class="style-prev" data-faceprev="${f.id}">${f.id === faceById(settings.face).id ? '<span class="sel-badge">✓</span>' : ''}</span>
-            <span class="style-name">${esc(f.name)}</span>
-            <span class="style-ach face-note">${esc(f.note)}</span>
-          </button>`,
-              ).join('')}</div>`,
-            )
-      }
-      ${section('base', 'ベースカラー', 'はじめから使える', () => grid(base, theme.id))}
-      ${section('theme', 'テーマ', `${theme.rarity === 'BASE' ? '' : `${esc(theme.name)}・`}${ownedOf(gachaThemes)}`, () => grid(gachaThemes, theme.id))}
-      ${section('pattern', '模様', `${pattern.rarity === 'BASE' ? '' : `${esc(pattern.name)}・`}${ownedOf(listedPatterns().filter((x) => x.rarity !== 'BASE'))}`, () =>
-        grid(listedPatterns(), pattern.id),
-      )}
-      ${section('tag', 'タグ', `${ownedOf(TAG_ITEMS)}・名前の横に出ます`, () => tagGrid(filter, grid))}
-      <p class="settings-foot">まだのものは、ショップのグミガチャで出るか、グミと交換できます（数字は交換に使うグミ）。テーマはボタン・計測の円・下のメニューの色が、模様は背景が変わります（計測中の画面には出しません）</p>`;
+      ${body}
+      <p class="settings-foot">${
+        genre === 'tag'
+          ? 'タグはグループで名前の横に出ます。押すと付ける・外す。'
+          : genre === 'theme'
+            ? 'テーマはボタン・計測の円・下のメニューの色が変わります。「動く」は背景が動くテーマです。'
+            : '模様は背景に出ます（計測中の画面には出しません）。'
+      }まだのものは、ストアのグミガチャで出るか、グミと交換できます（数字は交換に使うグミ）</p>`;
     paintPatterns(view, theme.light);
-    view.querySelectorAll<HTMLElement>('[data-faceprev]').forEach((el) => el.prepend(facePreview(el.dataset.faceprev as FaceId)));
-    view.querySelectorAll<HTMLElement>('.style-tile[data-face]').forEach((b) => {
-      b.onclick = () => {
-        const f = faceById(b.dataset.face);
-        saveSettings({ face: f.id });
-        toast(`計測中の時計を「${f.name}」にしました`);
-        render();
-      };
-    });
     $('.view-back', view).onclick = back;
-    view.querySelectorAll<HTMLElement>('[data-sec]').forEach((b) => {
-      b.onclick = () => {
-        toggleOpen(b.dataset.sec as Sec);
-        render();
-      };
-    });
 
     view.querySelectorAll<HTMLElement>('.style-tile[data-tag]').forEach((b) => {
       b.onclick = () => void setTag(b.dataset.tag!).then(render);

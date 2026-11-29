@@ -91,7 +91,7 @@ function oneHtml({ item, dupe, refund }: DrawResult): string {
     <div class="g-prev">${prev}</div>
     <div class="g-name">${esc(item.name)}</div>
     <div class="g-kind">${
-      item.kind === 'tag' ? '名前の横に出るタグです。スタイルかプロフィールで付けられます' : `${KIND_NAME[item.kind]}が使えるようになりました`
+      item.kind === 'tag' ? '名前の横に出るタグです。ロッカーかプロフィールで付けられます' : `${KIND_NAME[item.kind]}が使えるようになりました`
     }</div>
     <div class="g-buttons">
       <button type="button" class="btn ghost" data-close>閉じる</button>

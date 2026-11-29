@@ -20,10 +20,11 @@ import {
   markBack,
   markLeft,
   usesLapNumbers,
+  newRun,
   type Run,
   type Session,
 } from './engine';
-import { addSession, clearRun, getSessions, loadRun, materialName, saveRun, setNextLap, settings } from './store';
+import { addSession, clearRun, currentMaterialId, getSessions, loadRun, materialName, saveRun, setNextLap, settings } from './store';
 import { studyDayStart } from './summary';
 import { getTilt, onTiltChange } from './tilt';
 import { HOUR, fmtElapsed, fmtHM, fmtLap, fmtRemain, pad2 } from './time';
@@ -73,6 +74,37 @@ let el: {
 
 export const isActive = (): boolean => run !== null;
 
+/** 見本（計測画面の設定から）。保存も記録もしない */
+let demo = false;
+
+/** 計測中の状態を保存する（見本のときは保存しない） */
+function persist(r: Run): void {
+  if (!demo) saveRun(r);
+}
+
+/** 計測画面の見本を全画面で出す（25分ほど計ったところ）。× で閉じる */
+export function previewRun(mode: 'stopwatch' | 'timer'): void {
+  if (run) return;
+  const now = Date.now();
+  const lapOn = settings.lapOn;
+  const laps = lapOn ? (mode === 'timer' ? [600000, 584000] : [751000, 584000]) : [];
+  const cur = lapOn ? 192000 : mode === 'timer' ? 792000 : 1527000;
+  const sum = laps.reduce((a, b) => a + b, 0) + cur;
+  const material = currentMaterialId();
+  const r = newRun(mode, now - sum, {
+    laps,
+    acc: 0,
+    resumedAt: now - cur,
+    spans: [],
+    durationMs: mode === 'timer' ? (lapOn ? 600000 : 1800000) : 0,
+    ...(material ? { material } : {}),
+    ...(lapOn ? {} : { noLap: true }),
+  });
+  demo = true;
+  run = r;
+  show();
+}
+
 export function initRun(exit: () => void): void {
   onExit = exit;
   root = $('#run');
@@ -100,7 +132,7 @@ export function initRun(exit: () => void): void {
       </div>`),
     html(`
       <div class="run-btns">
-        <button type="button" class="btn-finish"><span>finish</span></button>
+        <button type="button" class="btn-finish"><span>finish</span><small class="hold-hint">長押し</small></button>
         <button type="button" class="btn-stop">stop</button>
         <button type="button" class="btn-lap">next</button>
       </div>`),
@@ -151,6 +183,7 @@ export function initRun(exit: () => void): void {
 
   $('.run-cancel', root).onclick = () => {
     if (!run) return;
+    if (demo) return close();
     if (!confirm('記録せずにやめますか？\nこの計測の時間と番号は残りません')) return;
     close();
     toast('記録せずにやめました');
@@ -162,7 +195,7 @@ export function initRun(exit: () => void): void {
     const now = Date.now();
     if (isRunning(run)) pause(run, now);
     else resume(run, now);
-    saveRun(run);
+    persist(run);
     render();
   };
 
@@ -170,7 +203,7 @@ export function initRun(exit: () => void): void {
     if (!run) return;
     const now = Date.now();
     lap(run, now);
-    saveRun(run);
+    persist(run);
     play('lap');
     // 決めたラップ数に達したら、そこで終わる
     if (lapEndView(run, now).done) {
@@ -190,7 +223,7 @@ export function initRun(exit: () => void): void {
     } else if (run && settings.leaveTrack) {
       // 計測中にアプリから離れた（ほかのアプリ・画面を消した）
       markLeft(run, Date.now());
-      saveRun(run);
+      persist(run);
     }
   });
   onTiltChange(applyLayout);
@@ -209,7 +242,7 @@ export function initRun(exit: () => void): void {
 function cameBack(): void {
   if (!run || run.leftAt == null) return;
   const ms = markBack(run, Date.now());
-  saveRun(run);
+  persist(run);
   if (ms === null) return;
   // 今日の何回目か（終えた記録＋今の計測）
   const today = studyDayStart(Date.now(), settings.dayBoundaryMin);
@@ -224,7 +257,7 @@ function cameBack(): void {
     run: () => {
       if (run !== r || !r.leaves) return;
       r.leaves = r.leaves.filter((x) => x !== leave);
-      saveRun(r);
+      persist(r);
       render();
       toast('離脱に数えないようにしました');
     },
@@ -232,8 +265,14 @@ function cameBack(): void {
 }
 
 export function startRun(r: Run): void {
+  demo = false;
+  // next を使わない設定なら、ラップを数えない計測にする（ラップで終わる終了条件もなし）
+  if (!settings.lapOn && r.mode !== 'pomoCycle') {
+    r.noLap = true;
+    if (r.end.kind === 'count' || r.end.kind === 'lapNo') r.end = { kind: 'none' };
+  }
   run = r;
-  saveRun(r);
+  persist(r);
   show();
 }
 
@@ -257,8 +296,19 @@ function show(): void {
   root.hidden = false;
   // ポモドーロと、終了条件のあるタイマー・ストップウォッチは、残りなどを出す
   el.info.hidden = !cycle && run.end.kind === 'none';
-  el.laps.hidden = cycle;
-  el.btnLap.hidden = cycle;
+  const noNext = cycle || !!run.noLap;
+  el.laps.hidden = noNext;
+  el.btnLap.hidden = noNext;
+  // ボタンの並び・時計の大きさ・ラップの一覧の行数（計測画面の設定）
+  root.dataset.layout = settings.runLayout;
+  root.classList.toggle('nonext', noNext);
+  root.classList.toggle('nolist', settings.lapRows <= 0);
+  root.classList.toggle('hold', settings.finishHold);
+  root.style.setProperty('--face-scale', String(Math.min(1.4, Math.max(0.8, settings.faceScale || 1))));
+  root.style.setProperty('--lap-rows', String(noNext || settings.lapRows <= 0 ? 0 : settings.lapRows));
+  // 大きさを決めるときに引く高さ（終了条件の表・ポモドーロの教材）
+  root.style.setProperty('--info-h', el.info.hidden ? '0px' : '76px');
+  root.style.setProperty('--pomo-h', cycle ? '86px' : '0px');
   el.pomoMat.hidden = !cycle;
   lastMat = '';
   lastPhase = '';
@@ -289,6 +339,11 @@ function nextLapAfter(r: Run, s: Session): number {
  */
 function end(at = Date.now()): void {
   if (!run) return;
+  if (demo) {
+    close();
+    toast('見本を閉じました（記録はしません）');
+    return;
+  }
   if (run.leftAt != null) {
     if (at - run.leftAt >= LEAVE_MIN_MS) (run.leaves ??= []).push([run.leftAt, at]);
     run.leftAt = null;
@@ -301,7 +356,7 @@ function end(at = Date.now()): void {
     for (const p of parts) addSession(p);
     // ログインしていれば、投稿の確認画面が出る（分けたときも1回の計測として）
     queueMicrotask(() => document.dispatchEvent(new CustomEvent('session:saved', { detail: session })));
-    if (usesLapNumbers(mode)) setNextLap(nextLapAfter(run, parts[0]), run.material ?? null);
+    if (usesLapNumbers(mode) && !run.noLap) setNextLap(nextLapAfter(run, parts[0]), run.material ?? null);
   }
   close();
   if (session) {
@@ -345,14 +400,15 @@ async function changePomoMaterial(): Promise<void> {
   );
   if (picked === undefined || run !== r) return;
   changeMaterialFrom(r, target, picked ?? undefined);
-  saveRun(r);
+  persist(r);
   render();
   toast(`${target}セット目から「${materialName(picked)}」にしました`);
 }
 
 /** 計測の画面を閉じる（記録するかどうかは呼ぶ側で決める） */
 function close(): void {
-  clearRun();
+  if (!demo) clearRun();
+  demo = false;
   run = null;
   clearInterval(ticker);
   setAwake(false);
@@ -475,9 +531,11 @@ function renderStopwatch(r: Run, now: number): void {
   setText(el.kicker, kicker(r, 'ストップウォッチ'));
   setText(el.titleA, '');
   setText(el.titleB, '');
-  setBig(fmtElapsed(total, true));
+  // ラップを使わないときは、1時間までは時の桁を出さない（数字を大きくできる）
+  setBig(fmtElapsed(total, !r.noLap));
   setText(el.sub, '');
-  ring.set(0, ((total % 60000) / 60000) * 360); // 1分で1周
+  // 円の時計は1分で1周。数字だけの時計（デジタル・フリップ・ミニマル）は線を出さない（CSS）
+  ring.set(0, ((total % 60000) / 60000) * 360);
   setText(el.lapTotal, fmtLap(elapsed(r, now)));
   el.btnStop.disabled = false;
 }
@@ -490,7 +548,7 @@ function renderTimer(r: Run, now: number): void {
       // 超過なし: ちょうど 0 になった時刻で止める
       pause(r, r.resumedAt + (r.durationMs - r.acc));
     }
-    saveRun(r);
+    persist(r);
     play('done');
   }
 
@@ -520,7 +578,7 @@ function renderTimerUp(r: Run, now: number): void {
   const over = e > r.durationMs;
   if (!r.rang && over) {
     r.rang = true;
-    saveRun(r);
+    persist(r);
     play('over');
   }
   setText(el.kicker, kicker(r, 'タイマー・カウントアップ'));
@@ -628,7 +686,8 @@ function renderLapEnd(r: Run, now: number): void {
     case 'lapNo':
       info.push(
         ['終了', nth(r.end.kind === 'count' ? r.firstLap + r.end.n - 1 : r.end.to, unitFor(r.material))],
-        ['残り時間（目安）', rest],
+        // ストップウォッチは決まった時間がないので、目安の残り時間ではなく終わった数を出す
+        r.mode === 'stopwatch' ? ['終わった', count(v.lapsDone, unitFor(r.material))] : ['残り時間（目安）', rest],
         ['残り', count(v.remainLaps ?? 0, unitFor(r.material))],
       );
       break;
@@ -655,7 +714,9 @@ function renderLaps(r: Run): void {
       return `<div class="lap-row"><span>${nth(r.firstLap + i, unit)}</span><span${cls}>${fmtLap(ms)}</span></div>`;
     })
     .reverse(); // 新しいラップを上に
-  while (rows.length < 4) rows.push('<div class="lap-row"></div>');
+  // 決めた行数（横並びのときは前と同じ4行）まで空の行で埋めて、高さを変えない
+  const want = settings.runLayout === 'row' ? 4 : settings.lapRows;
+  while (rows.length < want) rows.push('<div class="lap-row"></div>');
   el.lapList.innerHTML = rows.join('');
   el.lapList.scrollTop = 0;
 }

@@ -1,6 +1,6 @@
-// マイページ。プロフィール・グミと、ショップ・スタイル・実績・設定への入り口。
-// ショップ・実績・グミの履歴・プロフィールはこのタブの中で重ねて開く（戻るで戻る）。
-// スタイルと設定は、それぞれのページ（下のメニューはマイページのまま）。
+// マイページ（左上の自分のアイコンから開く）。プロフィール・グミと、実績・設定への入り口。
+// 実績・グミの履歴・プロフィールはこの中で重ねて開く（戻るで戻る）。設定は別のページ。
+// ショップとスタイルは、2026-11-29 にストアのタブ（ストア・ロッカー）へ移した。
 
 import { achName, achievements, claimAchievements, claimableAchievements, currentStreak, type Ach } from '../achievements';
 import { api } from '../cloud/api';
@@ -12,8 +12,7 @@ import {
   totalStudyMs,
 } from '../gumi';
 import { questName } from '../quests';
-import { drawGacha } from '../shop';
-import { EXCHANGE_PRICE, GACHA10_COST, GACHA_COST, GACHA_ITEMS, currentPattern, currentTheme, isOwned, itemById, type Rarity } from '../styles';
+import { currentPattern, currentTheme, itemById } from '../styles';
 import { bannerHtml, paintBanners } from './banner';
 import { achTag, tagHtml, tagsHtml } from '../tags';
 import { HOUR, MIN } from '../time';
@@ -21,16 +20,16 @@ import { $, esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
 import { profileScreen } from './group/account';
 import { avatar, createNav, type Nav, type Screen } from './group/ui';
-import { openGacha, openRates } from './gacha';
-import { offerExchange, setTag } from './style';
-import { bindLimitedEntries, limitedEntry } from './limited';
-import { coinHtml, jarSvg, paintPatterns, previewHtml, rarityTag } from './styleparts';
+import { setTag } from './style';
+import { coinHtml } from './styleparts';
 
 export interface MyPageHooks {
   /** ログイン・登録の画面を開く（グループタブで） */
   openLogin: () => void;
-  /** スタイル・設定のページを開く */
-  openView: (name: 'style' | 'settings') => void;
+  /** 設定のページを開く */
+  openView: (name: 'settings') => void;
+  /** マイページを閉じて、開く前のタブに戻る */
+  close: () => void;
 }
 
 let nav: Nav | null = null;
@@ -78,8 +77,8 @@ function homeScreen(n: Nav, hooks: MyPageHooks): Screen {
     const streak = currentStreak();
     const ach = achievements();
     const ready = claimableAchievements(ach).length;
-    const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
     el.innerHTML = `
+      <button type="button" class="view-back" data-myclose aria-label="閉じる">‹</button>
       <h1>マイページ</h1>
       <button type="button" class="sns-card my-prof has-tb" data-profile>
         ${bannerHtml({ t: currentTheme().id, p: currentPattern().id })}
@@ -93,14 +92,6 @@ function homeScreen(n: Nav, hooks: MyPageHooks): Screen {
       </button>
       <div class="my-coin">${coinHtml(balance())}<button type="button" class="link" data-history>グミの履歴 ›</button></div>
       <div class="my-grid">
-        <button type="button" class="my-tile shop" data-open="shop">
-          <span class="my-tile-icon">${jarSvg()}</span>
-          <b>ショップ</b><span>ガチャ・交換所</span>
-        </button>
-        <button type="button" class="my-tile" data-open="style">
-          <span class="my-tile-icon cube">${'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5 19.4 7.75v8.5L12 20.5l-7.4-4.25v-8.5Z"/><path d="M4.6 7.75 12 12l7.4-4.25M12 12v8.5"/></svg>'}</span>
-          <b>スタイル</b><span>集めた ${owned}/${GACHA_ITEMS.length}</span>
-        </button>
         <button type="button" class="my-tile" data-open="ach">
           <span class="my-tile-icon">${'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5"/></svg>'}</span>
           <b>実績</b><span>達成 ${ach.filter((a) => a.done).length}/${ach.length}</span>
@@ -114,93 +105,12 @@ function homeScreen(n: Nav, hooks: MyPageHooks): Screen {
     paintBanners(el);
     $('[data-profile]', el).onclick = () => (api.user() ? n.push((m) => profileScreen(m)) : hooks.openLogin());
     $('[data-history]', el).onclick = () => n.push(historyScreen);
+    $('[data-myclose]', el).onclick = hooks.close;
     el.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => {
       b.onclick = () => {
         const to = b.dataset.open!;
-        if (to === 'shop') n.push(shopScreen);
-        else if (to === 'ach') n.push(achScreen);
-        else hooks.openView(to as 'style' | 'settings');
-      };
-    });
-  };
-  return live(el, paint);
-}
-
-// ---- ショップ ----
-
-const SHOP_RARITIES: Rarity[] = ['N', 'R', 'SR', 'SSR'];
-let shopRarity: Rarity = 'N';
-
-function shopScreen(): Screen {
-  const el = html('<div class="sns"></div>');
-  const paint = () => {
-    const have = balance();
-    const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
-    const items = GACHA_ITEMS.filter((x) => x.rarity === shopRarity && !isOwned(x.id));
-    el.innerHTML = `
-      ${back}
-      <h1>ショップ</h1>
-      <div class="shop-coin">${coinHtml(have)}</div>
-      ${limitedEntry()}
-      <section class="gacha-card shop-gacha">
-        <div class="gacha-jar-mini">${jarSvg()}</div>
-        <div class="gacha-info">
-          <div class="gacha-title">グミガチャ</div>
-          <div class="gacha-sub">テーマ・模様・タグのどれかが出ます。まだ持っていないものから選ばれます</div>
-          <div class="gacha-buttons">
-            <button type="button" class="gacha-btn" data-draw="1" ${have < GACHA_COST ? 'disabled' : ''}>1回<small>${GACHA_COST}グミ</small></button>
-            <button type="button" class="gacha-btn ten" data-draw="10" ${have < GACHA10_COST ? 'disabled' : ''}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
-          </div>
-          <div class="gacha-progress"><span style="width:${(owned / GACHA_ITEMS.length) * 100}%"></span></div>
-          <div class="gacha-foot">
-            <span class="gacha-count">集めた ${owned} / ${GACHA_ITEMS.length}</span>
-            <button type="button" class="gacha-rates" data-rates>排出確率 ›</button>
-          </div>
-        </div>
-      </section>
-      <section class="sns-card exch">
-        <div class="ev-card-head"><span>交換所</span><span class="head-note">ほしいものを直接</span></div>
-        <div class="sns-seg small" role="group">
-          ${SHOP_RARITIES.map(
-            (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}">${r}<small>${fmtGumi(EXCHANGE_PRICE[r]!)}</small></button>`,
-          ).join('')}
-        </div>
-        ${
-          items.length
-            ? `<div class="style-grid">${items
-                .map(
-                  (x) => `
-              <button type="button" class="style-tile" data-id="${esc(x.id)}" aria-label="${esc(x.name)}を交換">
-                <span class="style-prev">${previewHtml(x)}</span>
-                <span class="style-name">${esc(x.name)}</span>
-                <span class="style-price">${fmtGumi(EXCHANGE_PRICE[x.rarity]!)}</span>
-              </button>`,
-                )
-                .join('')}</div>`
-            : `<p class="sns-lead">${rarityTag(shopRarity)} は全部持っています</p>`
-        }
-      </section>
-      <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。シークレットと豪運は交換所に出ません</p>`;
-    paintPatterns(el, currentTheme().light);
-    el.querySelectorAll<HTMLElement>('[data-draw]').forEach((b) => {
-      b.onclick = () => {
-        const results = drawGacha(b.dataset.draw === '10' ? 10 : 1);
-        if (!results) return toast('グミが足りません');
-        openGacha(results, setTag, () => document.dispatchEvent(new CustomEvent('style:show')));
-      };
-    });
-    $('[data-rates]', el).onclick = openRates;
-    bindLimitedEntries(el);
-    el.querySelectorAll<HTMLElement>('[data-r]').forEach((b) => {
-      b.onclick = () => {
-        shopRarity = b.dataset.r as Rarity;
-        paint();
-      };
-    });
-    el.querySelectorAll<HTMLElement>('.style-tile').forEach((b) => {
-      b.onclick = () => {
-        const item = itemById(b.dataset.id!);
-        if (item) void offerExchange(item);
+        if (to === 'ach') n.push(achScreen);
+        else hooks.openView('settings');
       };
     });
   };
@@ -329,12 +239,6 @@ export function initMyPage(view: HTMLElement, hooks: MyPageHooks): void {
     if ((e.target as Element).closest('[data-back]')) nav?.back();
   });
   nav.home();
-}
-
-/** ショップを開いた状態にする（ホームのガチャから。このあとマイページを出す） */
-export function openMyShop(): void {
-  nav?.home();
-  nav?.push(shopScreen);
 }
 
 /** マイページのいちばん上に戻す（下のメニューで、マイページを開いているときにもう一度押したとき） */

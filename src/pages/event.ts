@@ -24,7 +24,7 @@ import { tagsHtml } from '../tags';
 import { avatar } from './group/ui';
 import { bindLoginCard, loginCardHtml } from './login-card';
 import { bindLimitedEntries, limitedEntry } from './limited';
-import { openMyShop } from './my';
+import { openShop } from './store';
 import { claimGifts, openGifts } from '../gifts';
 import { jarSvg } from './styleparts';
 import { HOUR, fmtHM, fmtTimeOfDay } from '../time';
@@ -558,8 +558,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       render();
     });
     view.querySelector<HTMLElement>('[data-open-shop]')?.addEventListener('click', () => {
-      openMyShop();
-      document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'my' }));
+      openShop();
+      document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'store' }));
     });
     view.querySelectorAll<HTMLElement>('[data-box]').forEach((b) => {
       const toggle = () => {

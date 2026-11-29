@@ -17,18 +17,25 @@ import { pickDrums, pickInteger, pickOption } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { count, nth, unitFor } from '../units';
 
-const KINDS: LapEndKind[] = ['none', 'clock', 'total', 'count', 'lapNo'];
+const ALL_KINDS: LapEndKind[] = ['none', 'clock', 'total', 'count', 'lapNo'];
+/** next（ラップ）を使わない設定のときは、数と番号で終わる条件は選べない */
+const kinds = (): LapEndKind[] => (settings.lapOn ? ALL_KINDS : ALL_KINDS.slice(0, 3));
 /** 選ぶときの名前（数と番号は、今の教材の数え方で：問題数・何問目まで） */
 const labels = (): string[] => {
   const u = unit();
-  return ['なし', '時刻', '合計時間', u.countLabel, u.upTo];
+  return ['なし', '時刻', '合計時間', u.countLabel, u.upTo].slice(0, kinds().length);
 };
+/** 今効いている終了条件の種類（ラップを使わないときの数・番号は「なし」） */
+const kindNow = (): LapEndKind =>
+  !settings.lapOn && (settings.lapEndKind === 'count' || settings.lapEndKind === 'lapNo') ? 'none' : settings.lapEndKind;
+/** 計測画面の設定（ラップを使うか）が変わったとき */
+export const RUNCFG_CHANGE = 'runcfg:change';
 const unit = () => unitFor(currentMaterialId());
 const CHANGE = 'lapend:change';
 
 /** 計測を始めるときの終了条件 */
 export function lapEndCondition(now: number): EndCondition {
-  switch (settings.lapEndKind) {
+  switch (kindNow()) {
     case 'clock':
       return { kind: 'clock', at: clockToTimestamp(settings.lapEndClockMin, now) };
     case 'total':
@@ -45,7 +52,7 @@ export function lapEndCondition(now: number): EndCondition {
 
 /** 今の終了条件では始められないとき、その理由。始められるなら null。 */
 export function lapEndError(): string | null {
-  if (settings.lapEndKind === 'lapNo') {
+  if (kindNow() === 'lapNo') {
     const to = endLapNo();
     if (to === null) return `${materialName(currentMaterialId())}の終了番号が決まっていません。終了条件から決めてください`;
     if (to < nextLapNumber()) return `終わりの${nth(to, unit())}が、始める${nth(nextLapNumber(), unit())}より前です`;
@@ -54,7 +61,7 @@ export function lapEndError(): string | null {
 }
 
 function describe(): string {
-  switch (settings.lapEndKind) {
+  switch (kindNow()) {
     case 'clock':
       return `${fmtTimeOfDay(settings.lapEndClockMin)}まで`;
     case 'total':
@@ -121,13 +128,13 @@ export function createEndRow(): { el: HTMLElement; refresh: () => void } {
     </button>`);
   const refresh = () => {
     setText($('.pick-value', el), describe());
-    el.classList.toggle('on', settings.lapEndKind !== 'none');
+    el.classList.toggle('on', kindNow() !== 'none');
   };
 
   el.onclick = async () => {
-    const i = await pickOption('終了条件', labels(), KINDS.indexOf(settings.lapEndKind));
+    const i = await pickOption('終了条件', labels(), kinds().indexOf(kindNow()));
     if (i === null) return;
-    const kind = KINDS[i];
+    const kind = kinds()[i];
     if (kind !== 'none' && !(await pickValue(kind))) return;
     saveSettings({ lapEndKind: kind });
     document.dispatchEvent(new CustomEvent(CHANGE));
@@ -136,6 +143,7 @@ export function createEndRow(): { el: HTMLElement; refresh: () => void } {
   document.addEventListener(CHANGE, refresh);
   document.addEventListener('lapinfo:change', refresh);
   document.addEventListener('material:change', refresh);
+  document.addEventListener(RUNCFG_CHANGE, refresh);
 
   refresh();
   return { el, refresh };

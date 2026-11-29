@@ -65,6 +65,8 @@ export interface Run {
    * 1セット目の教材は material。from の小さい順
    */
   sets?: SetChange[];
+  /** next（ラップ）を使わない計測。記録にラップを入れず、番号も進めない */
+  noLap?: boolean;
 }
 
 export interface SetChange {
@@ -309,6 +311,11 @@ export function finish(r: Run, now: number): Session | null {
     const v = cycleView(r, now);
     if (v.workTotal < 1000) return null;
     return { ...base, studyMs: v.workTotal, laps: [] };
+  }
+
+  if (r.noLap) {
+    const studyMs = totalElapsed(r, now);
+    return studyMs < 1000 ? null : { ...base, studyMs, laps: [] };
   }
 
   const laps = [...r.laps];

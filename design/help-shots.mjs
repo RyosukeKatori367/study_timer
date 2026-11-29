@@ -84,7 +84,7 @@ async function fresh(query = '', extra = {}) {
       JSON.stringify({ materialId: 'm1', lapEndKind: 'count', lapEndCount: 10, dailyGoalMs: 3 * H, finishHold: false, ...extra }),
     );
     localStorage.setItem('studytimer:seasonIntro', 'c1s1');
-    localStorage.setItem('studytimer:news', '2026-11-29h');
+    localStorage.setItem('studytimer:news', '2026-11-29i');
   }, extra);
   await p.goto(URL + query);
   await p.waitForTimeout(900);
@@ -133,7 +133,7 @@ const pager = (p, i) =>
 // ---- 時計 ----
 {
   const p = await fresh();
-  await shot(p, 'nav', ['nav [data-view=stats]', 'nav [data-view=main]', 'nav [data-view=group]', 'nav [data-view=event]', 'nav [data-view=my]']);
+  await shot(p, 'nav', ['nav [data-view=stats]', 'nav [data-view=main]', 'nav [data-view=group]', 'nav [data-view=event]', 'nav [data-view=store]', '.view[data-view=main] .me-btn']);
   await shot(p, 'timer', [
     '.page[data-mode=timer] .seg',
     '.page[data-mode=timer] .presets',
@@ -144,6 +144,7 @@ const pager = (p, i) =>
     '.page[data-mode=timer] .lap-pill',
     '.page[data-mode=timer] .btn-start',
     '.help-btn',
+    '.runcfg-btn',
   ]);
   await pager(p, 2);
   await shot(p, 'stopwatch', ['#dots', '.page[data-mode=stopwatch] .btn-start'], { wait: 600 });
@@ -239,6 +240,13 @@ const pager = (p, i) =>
   });
   await scrollView(p, 'stats', y2);
   await shot(p, 'stats_share', []);
+  // 月の表示
+  await scrollView(p, 'stats', 0);
+  await p.click('[data-period=month]');
+  await p.waitForTimeout(500);
+  await shot(p, 'stats_month', ['.period-seg', '.stat-cards', '.pchart']);
+  await p.click('[data-period=week]');
+  await p.waitForTimeout(400);
   // 時間を入力して記録
   await p.click('.detail-tabs [data-tab=hour]');
   await p.waitForTimeout(400);
@@ -393,12 +401,22 @@ const pager = (p, i) =>
   await p.click('.season-intro');
   await p.waitForTimeout(900);
 
-  await p.click('nav [data-view=my]');
+  // マイページ（左上の自分のアイコン）
+  await p.click('.view[data-view=event] .me-btn');
   await p.waitForTimeout(900);
   await shot(p, 'my', ['.my-prof', '.my-coin', '.my-grid']);
-  await p.click('[data-open=shop]');
+  await p.click('[data-open=ach]');
+  await p.waitForTimeout(700);
+  await shot(p, 'ach', ['[data-all]', '.ach-tag']);
+  await p.click('.view[data-view=my] [data-back]');
+  await p.waitForTimeout(400);
+  await p.click('[data-open=settings]');
   await p.waitForTimeout(800);
-  await shot(p, 'shop', ['.view[data-view=my] .lim-entry', '.shop-gacha .gacha-buttons', '[data-rates]']);
+  await shot(p, 'settings', []);
+  // ストア
+  await p.click('nav [data-view=store]');
+  await p.waitForTimeout(900);
+  await shot(p, 'shop', ['.store-seg', '.view[data-view=store] .lim-entry', '.shop-gacha .gacha-buttons', '[data-rates]']);
   await p.click('[data-draw="10"]');
   await p.waitForTimeout(2100);
   await p.click('#gacha');
@@ -406,33 +424,29 @@ const pager = (p, i) =>
   await shot(p, 'gacha', []);
   await p.click('#gacha [data-close]');
   await p.waitForTimeout(500);
-  await p.click('.view[data-view=my] [data-back]');
-  await p.waitForTimeout(400);
-  await p.click('[data-open=ach]');
-  await p.waitForTimeout(700);
-  await shot(p, 'ach', ['[data-all]', '.ach-tag']);
-  await p.click('.view[data-view=my] [data-back]');
-  await p.waitForTimeout(400);
-  await p.click('[data-open=style]');
+  // ロッカー
+  await p.click('[data-sp="1"]');
   await p.waitForTimeout(900);
-  await p.evaluate(() => localStorage.removeItem('studytimer:styleopen'));
-  await p.waitForTimeout(300);
-  await shot(p, 'style', ['.style-filter', '.sec-toggle[data-sec=face]', '.sec-toggle[data-sec=theme]']);
-  await p.click('[data-sec=tag]');
-  await p.waitForTimeout(400);
-  await p.evaluate(() => {
-    const h = document.querySelector('.sec-toggle[data-sec=tag]');
-    const v = document.querySelector('.view[data-view=style]');
-    v.scrollTo(0, h.getBoundingClientRect().top + v.scrollTop - 70);
-  });
-  await shot(p, 'style_tags', [], { wait: 600 });
-  await p.click('[data-sec=tag]');
-  await p.evaluate(() => document.querySelector('.view[data-view=style]').scrollTo(0, 0));
+  await shot(p, 'locker', ['.store-seg', '[data-genre=run]', '[data-genre=theme]', '[data-genre=tag]']);
+  await p.click('[data-genre=theme]');
+  await p.waitForTimeout(900);
+  await shot(p, 'style', ['.style-filter', '.view[data-view=style] .style-tile[aria-pressed=true]']);
   await p.click('.view[data-view=style] .view-back');
-  await p.waitForTimeout(400);
-  await p.click('[data-open=settings]');
-  await p.waitForTimeout(800);
-  await shot(p, 'settings', []);
+  await p.waitForTimeout(500);
+  await p.click('[data-genre=tag]');
+  await p.waitForTimeout(900);
+  await shot(p, 'style_tags', [], { wait: 600 });
+  await p.click('.view[data-view=style] .view-back');
+  await p.waitForTimeout(500);
+  // 計測画面
+  await p.click('[data-genre=run]');
+  await p.waitForTimeout(900);
+  await shot(p, 'runcfg', ['.rc-mini', '.rc-try', '.view[data-view=runcfg] .style-grid']);
+  await p.evaluate(() => {
+    const v = document.querySelector('.view[data-view=runcfg]');
+    v.scrollTo(0, document.querySelector('.rc-scale').getBoundingClientRect().top + v.scrollTop - 8);
+  });
+  await shot(p, 'runcfg2', ['.rc-range', '.rc-layouts', '[data-lap]'], { wait: 500 });
   await p.context().close();
 }
 

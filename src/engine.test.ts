@@ -131,6 +131,14 @@ describe('終了時の記録', () => {
   it('ほとんど計っていなければ記録しない', () => {
     expect(finish(newRun('stopwatch', T0), T0 + 300)).toBeNull();
   });
+
+  it('ラップを使わない計測は、ラップを入れずに時間だけ記録する', () => {
+    const r = { ...newRun('stopwatch', T0, { firstLap: 231 }), noLap: true };
+    const s = finish(r, T0 + 25 * MIN);
+    expect(s?.laps).toEqual([]);
+    expect(s?.studyMs).toBe(25 * MIN);
+    expect(finish({ ...newRun('timer', T0), noLap: true }, T0 + 500)).toBeNull();
+  });
 });
 
 describe('集計と表示', () => {

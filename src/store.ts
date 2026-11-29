@@ -14,6 +14,8 @@ export type TimerKind = 'down' | 'up';
 export type EndKind = 'none' | 'clock' | 'total' | 'count';
 /** タイマー・ストップウォッチの終了条件。ポモドーロの条件に「ラップ番号」が加わる */
 export type LapEndKind = EndKind | 'lapNo';
+/** 計測中のボタンの並び（thumb＝親指・pad＝下半分が next・clock＝iPhone の時計風・row＝横並び（前の形）） */
+export type RunLayout = 'thumb' | 'pad' | 'clock' | 'row';
 
 export interface Settings {
   /** タイマーが 0 になったあとも数え続ける */
@@ -102,6 +104,14 @@ export interface Settings {
   bgAnim: boolean;
   /** グループの人に、オンライン・勉強中を見せる（src/cloud/presence.ts） */
   presence: boolean;
+  /** 計測中のボタンの並び */
+  runLayout: RunLayout;
+  /** タイマー・ストップウォッチで next（ラップ）を使う。オフなら番号も進まない */
+  lapOn: boolean;
+  /** 計測中の時計の大きさ（1 がふつう。0.8〜1.4） */
+  faceScale: number;
+  /** 計測中に出すラップの一覧の行数（0 で出さない） */
+  lapRows: number;
 }
 
 export interface PlanBlock {
@@ -154,6 +164,10 @@ const DEFAULTS: Settings = {
   homeHidden: [],
   bgAnim: true,
   presence: true,
+  runLayout: 'thumb',
+  lapOn: true,
+  faceScale: 1,
+  lapRows: 2,
 };
 
 function read<T>(key: string): T | null {

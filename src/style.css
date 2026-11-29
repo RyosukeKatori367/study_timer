@@ -8799,3 +8799,1038 @@ button.ev-season {
 .home-gift-icon {
   font-size: 26px;
 }
+
+/* ---------- 計測中：ボタンの並び（ロッカーの「計測画面」で選ぶ） ---------- */
+/* row（横並び）は前の形のまま。それ以外（親指・下半分・時計風）は格子に並べ替える。横向きのときは前の横向きのまま */
+
+.hold-hint {
+  display: none;
+}
+
+#run:not(.land):not([data-layout='row']) {
+  --ring-base: min(290px, 74cqw, 36cqh);
+  /* ほかの部品（見出し・今の番号・一覧・ボタン・終了条件）を置いたあとに残る高さ。大きくしてもはみ出さない */
+  --ring-fit: calc(100cqh - 320px - var(--lap-rows, 2) * 37px - var(--info-h, 0px));
+  --ring: max(150px, min(calc(var(--ring-base) * var(--face-scale, 1)), calc(100cqw - 36px), var(--ring-fit)));
+  --btn-sm: clamp(64px, 9cqh, 78px);
+  --btn-lg: clamp(96px, 13.5cqh, 120px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head head head'
+    'ring ring ring'
+    'box box box'
+    'info info info'
+    'list list list'
+    'pomo pomo pomo'
+    '. . .'
+    'fin next stop';
+  align-items: center;
+  justify-items: center;
+  justify-content: stretch;
+  align-content: stretch;
+  gap: 0;
+}
+
+#run:not(.land):not([data-layout='row']) .run-btns,
+#run:not(.land):not([data-layout='row']) .run-laps {
+  display: contents;
+}
+
+#run:not(.land):not([data-layout='row']) .run-head {
+  grid-area: head;
+}
+
+#run:not(.land):not([data-layout='row']) .ring-wrap {
+  grid-area: ring;
+  margin: 6px 0;
+}
+
+#run:not(.land):not([data-layout='row']) .lap-box {
+  grid-area: box;
+}
+
+#run:not(.land):not([data-layout='row']) .run-info {
+  grid-area: info;
+  justify-self: stretch;
+  margin-top: 12px;
+}
+
+#run:not(.land):not([data-layout='row']) .lap-list {
+  grid-area: list;
+  justify-self: stretch;
+  flex: none;
+  height: calc(var(--lap-rows, 2) * 37px + 1px);
+  margin-top: 12px;
+}
+
+#run.nolist:not(.land):not([data-layout='row']) .lap-list {
+  display: none;
+}
+
+#run:not(.land):not([data-layout='row']) .pomo-mat {
+  grid-area: pomo;
+  justify-self: stretch;
+  margin-top: 12px;
+}
+
+#run:not(.land):not([data-layout='row']) .btn-finish {
+  grid-area: fin;
+}
+
+#run:not(.land):not([data-layout='row']) .btn-lap {
+  grid-area: next;
+}
+
+#run:not(.land):not([data-layout='row']) .btn-stop {
+  grid-area: stop;
+}
+
+#run:not(.land):not([data-layout='row']) .run-btns button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  font-weight: 600;
+}
+
+#run.hold:not(.land):not([data-layout='row']) .hold-hint {
+  display: block;
+  position: relative;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+/* フリップは、円がないぶん数字を少し大きく */
+#run:not(.land):not([data-layout='row'])[data-face='flip'] .big {
+  font-size: calc(var(--ring) * 0.22);
+}
+
+#run:not(.land):not([data-layout='row'])[data-face='flip'] .big.long {
+  font-size: calc(var(--ring) * 0.2);
+}
+
+/* 数字だけの時計は、ストップウォッチでは下の線（1分で1周）を出さない */
+#run[data-mode='stopwatch'] .line-bar,
+#run[data-mode='stopwatch'] .seg-bar {
+  visibility: hidden;
+}
+
+/* --- A 親指：いちばん押す next を下の真ん中に大きく --- */
+
+#run[data-layout='thumb']:not(.land) .lap-box {
+  width: auto;
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 14px;
+}
+
+#run[data-layout='thumb']:not(.land) .lap-now {
+  font-size: 16px;
+  color: #bbb;
+}
+
+#run[data-layout='thumb']:not(.land) .lap-now .n {
+  font-size: 44px;
+  font-weight: 600;
+  color: #fff;
+}
+
+#run[data-layout='thumb'][data-mode='stopwatch']:not(.land) .lap-total {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+#run[data-layout='thumb']:not(.land) .run-btns button {
+  width: var(--btn-sm);
+  height: var(--btn-sm);
+  border-radius: 50%;
+  font-size: 15px;
+}
+
+#run[data-layout='thumb']:not(.land) .run-btns .btn-lap {
+  width: var(--btn-lg);
+  height: var(--btn-lg);
+  margin: 0 clamp(18px, 7cqw, 34px);
+  font-size: 22px;
+}
+
+/* --- B 下半分が next：画面を見ずに押せる大きな板 --- */
+
+#run[data-layout='pad']:not(.land):not(.nonext) {
+  --ring-base: min(250px, 66cqw, 27cqh);
+  --ring-fit: calc(67cqh - 230px - var(--lap-rows, 2) * 37px - var(--info-h, 0px));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head head'
+    'ring ring'
+    'stop fin'
+    'info info'
+    'list list'
+    '. .'
+    'next next';
+  column-gap: 12px;
+}
+
+#run[data-layout='pad']:not(.land):not(.nonext) .run-btns button {
+  width: 100%;
+  height: 54px;
+  border-radius: 999px;
+  font-size: 17px;
+}
+
+#run[data-layout='pad']:not(.land):not(.nonext) .run-btns .btn-lap {
+  height: clamp(190px, 33cqh, 340px);
+  margin-top: 12px;
+  padding-bottom: clamp(16px, 3cqh, 30px);
+  border-radius: 28px;
+  justify-content: flex-end;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* 板の上に、今の番号と時間を重ねる（押すのは板） */
+#run[data-layout='pad']:not(.land):not(.nonext) .lap-box {
+  grid-area: next;
+  position: relative;
+  z-index: 1;
+  width: auto;
+  margin-top: -24px;
+  padding: 0;
+  border: none;
+  pointer-events: none;
+  gap: 4px;
+}
+
+#run[data-layout='pad']:not(.land) .lap-now {
+  font-size: 18px;
+  color: #444;
+}
+
+#run[data-layout='pad']:not(.land) .lap-now .n {
+  font-size: clamp(48px, 8cqh, 72px);
+  font-weight: 700;
+  color: #000;
+}
+
+#run[data-layout='pad']:not(.land) .lap-total,
+#run[data-layout='pad'][data-mode='stopwatch']:not(.land) .lap-total {
+  color: #555;
+}
+
+#run[data-layout='pad'][data-mode='stopwatch']:not(.land) .lap-total {
+  font-size: clamp(26px, 4.4cqh, 38px);
+  color: #000;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- C iPhone の時計風：左右に丸いボタン、下に表 --- */
+
+#run[data-layout='clock']:not(.land):not(.nonext) {
+  grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'head head head'
+    'ring ring ring'
+    'info info info'
+    'stop fin next'
+    'box box box'
+    'list list list'
+    '. . .';
+}
+
+#run[data-layout='clock']:not(.land):not(.nonext) .run-btns button {
+  width: clamp(76px, 10.5cqh, 88px);
+  height: clamp(76px, 10.5cqh, 88px);
+  margin-top: 18px;
+  border-radius: 50%;
+  font-size: 17px;
+}
+
+#run[data-layout='clock']:not(.land):not(.nonext) .run-btns .btn-stop {
+  justify-self: start;
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px #3d3d3d;
+}
+
+#run[data-layout='clock']:not(.land):not(.nonext) .run-btns .btn-lap {
+  justify-self: end;
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px #c4c4c4;
+}
+
+#run[data-layout='clock']:not(.land):not(.nonext) .run-btns .btn-finish {
+  width: 104px;
+  height: 44px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+#run[data-layout='clock']:not(.land) .lap-box {
+  justify-self: stretch;
+  width: auto;
+  height: 37px;
+  margin-top: 22px;
+  padding: 0 8px;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#run[data-layout='clock']:not(.land) .lap-now {
+  gap: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#run[data-layout='clock']:not(.land) .lap-now .n {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#run[data-layout='clock']:not(.land) .lap-total,
+#run[data-layout='clock'][data-mode='stopwatch']:not(.land) .lap-total {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+#run[data-layout='clock']:not(.land) .lap-list {
+  margin-top: 0;
+}
+
+/* --- next がないとき（ラップを使わない・ポモドーロ）：時計を真ん中に大きく、ボタンは2つを大きく --- */
+
+#run.nonext:not(.land):not([data-layout='row']) {
+  --ring-base: min(330px, 84cqw, 44cqh);
+  --ring-fit: calc(100cqh - 280px - var(--info-h, 0px) - var(--pomo-h, 0px));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head head'
+    '. .'
+    'ring ring'
+    'info info'
+    'pomo pomo'
+    '. .'
+    'stop fin';
+  column-gap: 16px;
+}
+
+#run.nonext:not(.land):not([data-layout='row']) .run-btns button {
+  width: 100%;
+  height: clamp(72px, 10cqh, 88px);
+  margin: 14px 0 0;
+  border-radius: 999px;
+  box-shadow: none;
+  font-size: 20px;
+}
+
+#run.nonext:not(.land):not([data-layout='row']) .hold-hint {
+  font-size: 11px;
+}
+
+/* 数字だけの時計は、まわりに円がないぶん数字を大きくする */
+#run.nonext:not(.land)[data-face='flip'] .big {
+  font-size: calc(var(--ring) * 0.25);
+}
+
+#run.nonext:not(.land)[data-face='flip'] .big.long {
+  font-size: calc(var(--ring) * 0.185);
+}
+
+#run.nonext:not(.land)[data-face='minimal'] .big {
+  font-size: calc(var(--ring) * 0.34);
+}
+
+#run.nonext:not(.land)[data-face='minimal'] .big.long {
+  font-size: calc(var(--ring) * 0.25);
+}
+
+#run.nonext:not(.land)[data-face='digital'] .big {
+  font-size: calc(var(--ring) * 0.3);
+}
+
+#run.nonext:not(.land)[data-face='digital'] .big.long {
+  font-size: calc(var(--ring) * 0.21);
+}
+
+/* ---------- 左上の自分のアイコン（押すとマイページ） ---------- */
+
+.me-btn {
+  position: absolute;
+  top: calc(var(--pad-top) + 2px);
+  left: 14px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.me-btn .av {
+  box-shadow: 0 0 0 1.5px #5a5a5a;
+}
+
+.me-btn .av.guest svg {
+  display: block;
+}
+
+.me-btn .nav-dot {
+  top: -1px;
+  right: -1px;
+}
+
+.me-btn:active {
+  filter: brightness(0.8);
+}
+
+/* 時計タブの右上：計測画面の設定（? の左） */
+.runcfg-btn {
+  position: absolute;
+  top: calc(var(--pad-top) + 2px);
+  right: 58px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #5a5a5a;
+  color: #cfcfcf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.runcfg-btn:active {
+  background: #262626;
+}
+
+/* ---------- ストアのタブ（ストア ⇄ ロッカー） ---------- */
+
+.view[data-view='store'] {
+  padding-top: var(--pad-top);
+}
+
+.store-top {
+  flex: none;
+  height: 40px;
+  padding: 0 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.store-seg {
+  width: min(240px, 100%);
+}
+
+.store-pager {
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.store-pager::-webkit-scrollbar {
+  display: none;
+}
+
+.store-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-y: auto;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  padding: 0 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ロッカー：ジャンルのボタンは、今使っているものの見た目 */
+.locker-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.locker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lk-tile {
+  position: relative;
+  height: 172px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid #2c2c2c;
+  background: #121212;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: left;
+}
+
+.lk-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(transparent 50%, rgba(0, 0, 0, 0.72));
+  pointer-events: none;
+}
+
+.lk-tile:active {
+  filter: brightness(0.85);
+}
+
+.lk-label {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lk-label b {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.lk-label small {
+  font-size: 12px;
+  color: #d0d0d0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lk-face {
+  position: absolute;
+  inset: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lk-face .face-prev {
+  --ring: 104px;
+  background: transparent;
+}
+
+.lk-theme {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, var(--a), var(--b));
+  box-shadow: 0 0 28px color-mix(in srgb, var(--a) 55%, transparent);
+}
+
+.lk-tile.has-tb > .lk-theme {
+  position: absolute;
+  z-index: 1;
+}
+
+.lk-pat {
+  position: absolute;
+  inset: 0;
+}
+
+.lk-tagbox {
+  position: absolute;
+  inset: 0 0 40px;
+  padding: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.lk-none {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ロッカーのジャンルのページ */
+.genre-head {
+  justify-content: space-between;
+}
+
+/* ---------- 計測画面の設定 ---------- */
+
+.rc-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.rc-mini {
+  flex: none;
+  width: 132px;
+  height: 268px;
+  padding: 14px 10px 12px;
+  border: 2px solid #333;
+  border-radius: 22px;
+  background: #000;
+}
+
+.rcp {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.rcp-face .face-prev {
+  --ring: calc(84px * var(--fs, 1));
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+
+.rcp.nonext .rcp-face .face-prev {
+  --ring: calc(104px * var(--fs, 1));
+}
+
+.rcp-gap {
+  flex: 1;
+}
+
+.rcp-box {
+  font-size: 9px;
+  color: #bbb;
+}
+
+.rcp-box b {
+  margin-right: 2px;
+  font-size: 16px;
+  color: #fff;
+}
+
+.rcp-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.rcp-list:not(:empty) {
+  border-bottom: 1px solid #333;
+}
+
+.rcp-list i {
+  height: 9px;
+  border-top: 1px solid #333;
+}
+
+.rcp-btns {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.rcp-btns i {
+  display: block;
+  border-radius: 50%;
+}
+
+.rcp-btns .f {
+  background: #c93b34;
+}
+
+.rcp-btns .s {
+  background: #3d3d3d;
+}
+
+.rcp-btns .n {
+  background: #ddd;
+}
+
+.rcp-btns.thumb i {
+  width: 22px;
+  height: 22px;
+}
+
+.rcp-btns.thumb .n {
+  width: 34px;
+  height: 34px;
+}
+
+.rcp-btns.two i,
+.rcp-btns.pad i {
+  flex: 1;
+  height: 24px;
+  border-radius: 12px;
+}
+
+.rcp-btns.pad i {
+  height: 14px;
+}
+
+.rcp-btns.clock {
+  justify-content: space-between;
+}
+
+.rcp-btns.clock .s,
+.rcp-btns.clock .n {
+  width: 26px;
+  height: 26px;
+}
+
+.rcp-btns.clock .f {
+  width: 30px;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.rcp-btns.row i {
+  flex: 1;
+  height: 18px;
+  border-radius: 4px;
+}
+
+.rcp-pad {
+  width: 100%;
+  height: 84px;
+  border-radius: 10px;
+  background: #ddd;
+  color: #000;
+  font-size: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.rcp-pad b {
+  font-size: 20px;
+}
+
+.rcp-pad small {
+  margin-top: 4px;
+  font-weight: 700;
+}
+
+.rc-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rc-now {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.rc-now b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.rc-try {
+  width: 100%;
+  height: 44px;
+  background: #2e2e2e;
+  font-size: 14px;
+}
+
+.rc-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rc-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rc-range input {
+  width: 120px;
+  accent-color: #fff;
+}
+
+.rc-range b {
+  width: 42px;
+  text-align: right;
+  font-size: 15px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.rc-layouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rc-layout {
+  padding: 12px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+}
+
+.rc-layout[aria-pressed='true'] {
+  border-color: #fff;
+}
+
+.rc-layout b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rc-layout small {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.rc-l-icon {
+  width: 100%;
+  height: 36px;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rc-l-icon i {
+  display: block;
+  border-radius: 50%;
+}
+
+.rc-l-icon i:nth-child(1) {
+  background: #c93b34;
+}
+
+.rc-l-icon i:nth-child(2) {
+  background: #ddd;
+}
+
+.rc-l-icon i:nth-child(3) {
+  background: #3d3d3d;
+}
+
+.rc-l-icon.thumb i {
+  width: 14px;
+  height: 14px;
+}
+
+.rc-l-icon.thumb i:nth-child(2) {
+  width: 24px;
+  height: 24px;
+}
+
+.rc-l-icon.pad {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 3px 4px;
+  width: 64px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.rc-l-icon.pad i {
+  width: 30px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.rc-l-icon.pad i:nth-child(1) {
+  background: #3d3d3d;
+}
+
+.rc-l-icon.pad i:nth-child(2) {
+  background: #c93b34;
+}
+
+.rc-l-icon.pad i:nth-child(3) {
+  width: 64px;
+  height: 18px;
+  background: #ddd;
+}
+
+.rc-l-icon.clock {
+  justify-content: space-between;
+  width: 76px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.rc-l-icon.clock i {
+  width: 20px;
+  height: 20px;
+}
+
+.rc-l-icon.clock i:nth-child(1) {
+  background: #3d3d3d;
+  box-shadow: 0 0 0 1.5px var(--card), 0 0 0 2.5px #3d3d3d;
+}
+
+.rc-l-icon.clock i:nth-child(2) {
+  width: 22px;
+  height: 9px;
+  border-radius: 5px;
+  background: #c93b34;
+}
+
+.rc-l-icon.clock i:nth-child(3) {
+  background: #ddd;
+  box-shadow: 0 0 0 1.5px var(--card), 0 0 0 2.5px #ddd;
+}
+
+.rc-l-icon.row i {
+  width: 22px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.rc-l-icon.row i:nth-child(2) {
+  background: #3d3d3d;
+}
+
+.rc-l-icon.row i:nth-child(3) {
+  background: #ddd;
+}
+
+.rc-rows .sns-seg {
+  width: 168px;
+}
+
+/* 縦に並べたカードが、縦の flex で縮まないように */
+.view[data-view='runcfg'] > *,
+.store-page > * {
+  flex-shrink: 0;
+}
+
+/* ---------- 統計：週・月・年 ---------- */
+
+.period-seg {
+  flex-shrink: 0;
+}
+
+.pchart {
+  position: relative;
+  margin-left: var(--axis);
+}
+
+.pbars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.pchart.year .pbars {
+  gap: 6px;
+}
+
+.pbar {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pbar-fill {
+  width: 100%;
+  max-width: 22px;
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.pbar-fill i {
+  display: block;
+  min-height: 1px;
+}
+
+.pbar.now .pbar-fill {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+.pbar.sel .pbar-fill {
+  filter: brightness(1.35);
+}
+
+.plabels {
+  margin: -10px 0 0 var(--axis);
+  display: flex;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.plabels.year {
+  gap: 6px;
+}
+
+.plabels span {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.pcaption {
+  margin-top: -6px;
+  min-height: 18px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.pcaption .link {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #fff;
+  text-decoration: underline;
+}

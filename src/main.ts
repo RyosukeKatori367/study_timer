@@ -15,6 +15,10 @@ import { GRANTS_CHANGE } from './grants';
 import { tagById } from './tags';
 import { initEventPage } from './pages/event';
 import { initMyPage, myHome } from './pages/my';
+import { STORE_SHOW, initStorePage, openShop } from './pages/store';
+import { initRunCfgPage, openRunCfg, runCfgFrom } from './pages/runcfg';
+import { initMeButtons, refreshMeButtons, resetMeProfile } from './pages/mebtn';
+import { USER_CHANGE } from './cloud/account';
 import { openHelp } from './pages/help';
 import { SESSIONS_CHANGE } from './pages/manual';
 import { claimableAchievements } from './achievements';
@@ -31,9 +35,12 @@ import { armTilt } from './tilt';
 import { $, html } from './ui/dom';
 import { toast } from './ui/toast';
 
-type ViewName = 'main' | 'stats' | 'group' | 'event' | 'my' | 'style' | 'settings';
-/** 下のメニューのどれを光らせるか（スタイルと設定はマイページから開く） */
-const NAV_OF: Partial<Record<ViewName, ViewName>> = { style: 'my', settings: 'my' };
+type ViewName = 'main' | 'stats' | 'group' | 'event' | 'store' | 'my' | 'style' | 'runcfg' | 'settings';
+/** 下のメニューにあるタブ */
+const TABS: ViewName[] = ['main', 'stats', 'group', 'event', 'store'];
+/** 下のメニューのどれを光らせるか（ジャンルの一覧はストア、計測画面は開いたところ。マイページと設定はどれも光らせない） */
+const litOf = (name: ViewName): ViewName | '' =>
+  name === 'style' ? 'store' : name === 'runcfg' ? runCfgFrom() : name === 'my' || name === 'settings' ? '' : name;
 
 // オフラインでも動くようにする。新しい版を公開したら自動で入れ替わる
 registerSW({ immediate: true });
@@ -45,6 +52,8 @@ const pager = $('#pager');
 const dots = $('#dots');
 const statsView = $('.view[data-view="stats"]');
 let current: ViewName = 'main';
+/** 最後に開いていたタブ（マイページを閉じたら戻る） */
+let lastTab: ViewName = 'main';
 
 // ---- 3つのモードのページ ----
 
@@ -67,6 +76,7 @@ function refreshAll(): void {
 }
 
 $('.help-btn').onclick = () => openHelp();
+$('.runcfg-btn').onclick = () => openRunCfg('main');
 // 時間を入力して記録した・記録を消した
 document.addEventListener(SESSIONS_CHANGE, refreshAll);
 document.addEventListener('post:failed', (e) => toast((e as CustomEvent<string>).detail));
@@ -77,8 +87,19 @@ initSettingsPage(settingsView, refreshAll);
 settingsView.prepend(html('<button type="button" class="view-back" aria-label="マイページに戻る">‹</button>'));
 $('.view-back', settingsView).onclick = () => showView('my');
 initStylePage($('.view[data-view="style"]'));
+initStorePage($('.view[data-view="store"]'));
+initRunCfgPage($('.view[data-view="runcfg"]'), () => showView(runCfgFrom()));
 initEventPage($('.view[data-view="event"]'), openLogin);
-initMyPage($('.view[data-view="my"]'), { openLogin, openView: (name) => showView(name) });
+initMyPage($('.view[data-view="my"]'), { openLogin, openView: (name) => showView(name), close: () => showView(lastTab) });
+// 左上の自分のアイコン（押すとマイページ）
+initMeButtons(
+  (['main', 'stats', 'event', 'store'] as const).map((v) => $(`.view[data-view="${v}"]`)),
+  () => {
+    myHome();
+    showView('my');
+  },
+);
+document.addEventListener(USER_CHANGE, resetMeProfile);
 syncStudyBonus();
 // 背景のアニメーションは、テーマを反映する前につなぐ（反映したら動き出す）
 initBgFx();
@@ -123,7 +144,8 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 function showView(name: ViewName): void {
   current = name;
-  const lit = NAV_OF[name] ?? name;
+  if (TABS.includes(name)) lastTab = name;
+  const lit = litOf(name);
   views.forEach((v) => v.classList.toggle('active', v.dataset.view === name));
   navButtons.forEach((b) => {
     if (b.dataset.view === lit) b.setAttribute('aria-current', 'page');
@@ -136,14 +158,16 @@ function showView(name: ViewName): void {
   if (name === 'style') document.dispatchEvent(new CustomEvent('style:show'));
   if (name === 'event') document.dispatchEvent(new CustomEvent('event:show'));
   if (name === 'my') document.dispatchEvent(new CustomEvent('my:show'));
+  if (name === 'store') document.dispatchEvent(new CustomEvent(STORE_SHOW));
+  if (name === 'runcfg') document.dispatchEvent(new CustomEvent('runcfg:show'));
   updateBadges();
 }
 document.addEventListener(SHOW_VIEW, (e) => showView((e as CustomEvent<ViewName>).detail));
 navButtons.forEach((b) => {
   b.onclick = () => {
     const to = b.dataset.view as ViewName;
-    // マイページ（とそこから開いたページ）でもう一度押したら、マイページのいちばん上に戻る
-    if (to === 'my' && (current === 'my' || NAV_OF[current] === 'my')) myHome();
+    // ストアを開いているときにもう一度押したら、ストア（ガチャ）に戻る
+    if (to === 'store' && current === 'store') openShop();
     // グループを開いているときにもう一度押したら、今のグループのタイムラインへ
     if (to === 'group' && current === 'group') return groupRetap();
     showView(to);
@@ -165,7 +189,7 @@ function setBadge(view: ViewName, on: boolean): void {
 function updateBadges(): void {
   try {
     setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() + openGifts().length > 0);
-    setBadge('my', claimableAchievements().length > 0);
+    refreshMeButtons(claimableAchievements().length > 0);
   } catch (e) {
     console.warn(e);
   }

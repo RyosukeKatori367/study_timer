@@ -1,0 +1,228 @@
+// ストアのタブ。左右にスワイプして「ストア（ガチャ・交換所）」と「ロッカー（着替え）」を行き来する。
+// ロッカーのジャンルのボタンは、今使っているもの（テーマ・模様・タグ・計測画面）の見た目にする。
+
+import { api } from '../cloud/api';
+import { GUMI_CHANGE, balance, fmtGumi } from '../gumi';
+import { drawGacha } from '../shop';
+import { settings } from '../store';
+import {
+  EXCHANGE_PRICE,
+  GACHA10_COST,
+  GACHA_COST,
+  GACHA_ITEMS,
+  currentPattern,
+  currentTheme,
+  isOwned,
+  itemById,
+  type Rarity,
+} from '../styles';
+import { GRANTS_CHANGE } from '../grants';
+import { shownTags, tagHtml } from '../tags';
+import { faceById, facePreview, type FaceId } from '../ui/faces';
+import { $, esc } from '../ui/dom';
+import { toast } from '../ui/toast';
+import { bannerHtml, paintBanners } from './banner';
+import { openGacha, openRates } from './gacha';
+import { bindLimitedEntries, limitedEntry } from './limited';
+import { LAYOUTS, openRunCfg } from './runcfg';
+import { offerExchange, openGenre, setTag } from './style';
+import { coinHtml, jarSvg, paintPatterns, previewHtml, rarityTag } from './styleparts';
+
+export const STORE_SHOW = 'store:show';
+
+let pager: HTMLElement | null = null;
+let page = 0;
+
+// ---- ストア（ガチャ・交換所） ----
+
+const SHOP_RARITIES: Rarity[] = ['N', 'R', 'SR', 'SSR'];
+let shopRarity: Rarity = 'N';
+
+function paintShop(el: HTMLElement): void {
+  const have = balance();
+  const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
+  const items = GACHA_ITEMS.filter((x) => x.rarity === shopRarity && !isOwned(x.id));
+  el.innerHTML = `
+    <div class="shop-coin">${coinHtml(have)}</div>
+    ${limitedEntry()}
+    <section class="gacha-card shop-gacha">
+      <div class="gacha-jar-mini">${jarSvg()}</div>
+      <div class="gacha-info">
+        <div class="gacha-title">グミガチャ</div>
+        <div class="gacha-sub">テーマ・模様・タグのどれかが出ます。まだ持っていないものから選ばれます</div>
+        <div class="gacha-buttons">
+          <button type="button" class="gacha-btn" data-draw="1" ${have < GACHA_COST ? 'disabled' : ''}>1回<small>${GACHA_COST}グミ</small></button>
+          <button type="button" class="gacha-btn ten" data-draw="10" ${have < GACHA10_COST ? 'disabled' : ''}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
+        </div>
+        <div class="gacha-progress"><span style="width:${(owned / GACHA_ITEMS.length) * 100}%"></span></div>
+        <div class="gacha-foot">
+          <span class="gacha-count">集めた ${owned} / ${GACHA_ITEMS.length}</span>
+          <button type="button" class="gacha-rates" data-rates>排出確率 ›</button>
+        </div>
+      </div>
+    </section>
+    <section class="sns-card exch">
+      <div class="ev-card-head"><span>交換所</span><span class="head-note">ほしいものを直接</span></div>
+      <div class="sns-seg small" role="group">
+        ${SHOP_RARITIES.map(
+          (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}">${r}<small>${fmtGumi(EXCHANGE_PRICE[r]!)}</small></button>`,
+        ).join('')}
+      </div>
+      ${
+        items.length
+          ? `<div class="style-grid">${items
+              .map(
+                (x) => `
+            <button type="button" class="style-tile" data-id="${esc(x.id)}" aria-label="${esc(x.name)}を交換">
+              <span class="style-prev">${previewHtml(x)}</span>
+              <span class="style-name">${esc(x.name)}</span>
+              <span class="style-price">${fmtGumi(EXCHANGE_PRICE[x.rarity]!)}</span>
+            </button>`,
+              )
+              .join('')}</div>`
+          : `<p class="sns-lead">${rarityTag(shopRarity)} は全部持っています</p>`
+      }
+    </section>
+    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。シークレットと豪運は交換所に出ません。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
+  paintPatterns(el, currentTheme().light);
+  el.querySelectorAll<HTMLElement>('[data-draw]').forEach((b) => {
+    b.onclick = () => {
+      const results = drawGacha(b.dataset.draw === '10' ? 10 : 1);
+      if (!results) return toast('グミが足りません');
+      openGacha(results, setTag, () => document.dispatchEvent(new CustomEvent('style:show')));
+    };
+  });
+  $('[data-rates]', el).onclick = openRates;
+  bindLimitedEntries(el);
+  el.querySelectorAll<HTMLElement>('[data-r]').forEach((b) => {
+    b.onclick = () => {
+      shopRarity = b.dataset.r as Rarity;
+      paintShop(el);
+    };
+  });
+  el.querySelectorAll<HTMLElement>('.style-tile').forEach((b) => {
+    b.onclick = () => {
+      const item = itemById(b.dataset.id!);
+      if (item) void offerExchange(item);
+    };
+  });
+}
+
+// ---- ロッカー（着替え） ----
+
+function paintLocker(el: HTMLElement): void {
+  const theme = currentTheme();
+  const pattern = currentPattern();
+  const face = faceById(settings.face);
+  const layout = LAYOUTS.find((l) => l.id === settings.runLayout) ?? LAYOUTS[0];
+  const uid = api.user()?.uid;
+  const tags = uid ? shownTags(uid, api.cachedProfile()?.tag) : [];
+  const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
+  el.innerHTML = `
+    <div class="locker-top"><span>集めた ${owned} / ${GACHA_ITEMS.length}</span>${coinHtml(balance())}</div>
+    <div class="locker-grid">
+      <button type="button" class="lk-tile lk-run" data-genre="run" aria-label="計測画面（${esc(face.name)}・${esc(layout.name)}）">
+        <span class="lk-face" data-lkface="${face.id}"></span>
+        <span class="lk-label"><b>計測画面</b><small>${esc(face.name)}・${esc(layout.name)}</small></span>
+      </button>
+      <button type="button" class="lk-tile has-tb" data-genre="theme" aria-label="テーマ（${esc(theme.name)}）">
+        ${bannerHtml({ t: theme.id, p: 'p:none' }, true)}
+        <span class="lk-theme" style="--a:${esc(theme.light)};--b:${esc(theme.strong)}" aria-hidden="true"></span>
+        <span class="lk-label"><b>テーマ</b><small>${esc(theme.name)}</small></span>
+      </button>
+      <button type="button" class="lk-tile" data-genre="pattern" aria-label="模様（${esc(pattern.name)}）">
+        <span class="lk-pat">${previewHtml(pattern, true)}</span>
+        <span class="lk-label"><b>模様</b><small>${esc(pattern.name)}</small></span>
+      </button>
+      <button type="button" class="lk-tile lk-tags" data-genre="tag" aria-label="タグ（${tags.length}つ付けています）">
+        <span class="lk-tagbox">${tags.length ? tags.map((t) => tagHtml(t)).join('') : '<span class="lk-none">なし</span>'}</span>
+        <span class="lk-label"><b>タグ</b><small>${uid ? `${tags.length}/3 付けている` : 'ログインで付けられます'}</small></span>
+      </button>
+    </div>
+    <p class="settings-foot">押すと、そのジャンルの一覧を開きます。ボタンは、今使っているものの見た目です</p>`;
+  paintBanners(el);
+  paintPatterns(el, theme.light);
+  el.querySelectorAll<HTMLElement>('[data-lkface]').forEach((x) => x.append(facePreview(x.dataset.lkface as FaceId)));
+  el.querySelectorAll<HTMLElement>('[data-genre]').forEach((b) => {
+    b.onclick = () => {
+      const g = b.dataset.genre!;
+      if (g === 'run') openRunCfg('store');
+      else openGenre(g as 'theme' | 'pattern' | 'tag');
+    };
+  });
+}
+
+// ---- タブ ----
+
+function setPage(i: number, smooth = true): void {
+  page = i;
+  if (!pager) return;
+  pager.scrollTo({ left: pager.clientWidth * i, behavior: smooth ? 'smooth' : 'instant' });
+}
+
+export function initStorePage(view: HTMLElement): void {
+  view.innerHTML = `
+    <div class="store-top">
+      <div class="sns-seg small store-seg" role="group" aria-label="ストアとロッカー">
+        <button type="button" data-sp="0" aria-pressed="true">ストア</button>
+        <button type="button" data-sp="1" aria-pressed="false">ロッカー</button>
+      </div>
+    </div>
+    <div class="store-pager">
+      <section class="store-page" data-shop aria-label="ストア"></section>
+      <section class="store-page" data-locker aria-label="ロッカー"></section>
+    </div>`;
+  pager = $('.store-pager', view);
+  const shop = $('[data-shop]', view);
+  const locker = $('[data-locker]', view);
+  const segs = [...view.querySelectorAll<HTMLElement>('[data-sp]')];
+  const mark = () => segs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === page)));
+  segs.forEach((b, i) =>
+    (b.onclick = () => {
+      setPage(i);
+      mark();
+    }),
+  );
+  pager.addEventListener(
+    'scroll',
+    () => {
+      const i = Math.round(pager!.scrollLeft / Math.max(1, pager!.clientWidth));
+      if (i !== page) {
+        page = i;
+        mark();
+      }
+    },
+    { passive: true },
+  );
+  const paint = () => {
+    // 描き直しても、見ている位置はそのまま
+    const ys = [shop.scrollTop, locker.scrollTop];
+    paintShop(shop);
+    paintLocker(locker);
+    shop.scrollTop = ys[0];
+    locker.scrollTop = ys[1];
+  };
+  const onShow = () => {
+    paint();
+    setPage(page, false);
+    mark();
+  };
+  document.addEventListener(STORE_SHOW, onShow);
+  document.addEventListener(GUMI_CHANGE, () => view.classList.contains('active') && paint());
+  document.addEventListener('style:applied', () => paintLocker(locker));
+  document.addEventListener('style:show', () => view.classList.contains('active') && paint());
+  document.addEventListener(GRANTS_CHANGE, () => paintLocker(locker));
+  paint();
+}
+
+/** ストアを開いた状態にする（ホームのガチャから。このあとストアのタブを出す） */
+export function openShop(): void {
+  page = 0;
+  setPage(0, false);
+}
+
+/** ロッカーを開いた状態にする（ジャンルの一覧から戻るとき） */
+export function openLocker(): void {
+  page = 1;
+  setPage(1, false);
+}

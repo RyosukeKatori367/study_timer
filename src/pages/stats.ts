@@ -13,7 +13,8 @@ import { confirmRemove, openManual } from './manual';
 import { api } from '../cloud/api';
 import { openCompose } from './group/compose';
 import { bindCalendar, calendarHtml, setCalendarDay } from './calendar';
-import { dateOf, studyDayKey } from '../plans';
+import { dateOf, studyByDay, studyDayKey } from '../plans';
+import { monthBars, monthKey, sessionsIn, shiftMonth, yearBars, type PeriodBar } from '../periods';
 
 /** ログインしていてグループに入っていれば、手入力の記録をあとから投稿できる */
 const canPost = (): boolean => !!api.user() && (api.cachedProfile()?.groupIds.length ?? 0) > 0;
@@ -33,6 +34,12 @@ let detailTab: 'hour' | 'lap' = 'hour';
 
 /** 統計とカレンダーのどちらを出しているか */
 let statsTab: 'stats' | 'cal' = 'stats';
+
+/** 週・月・年のどれを出しているか */
+let period: 'week' | 'month' | 'year' = 'week';
+/** 何か月前・何年前を見ているか（0 = 今） */
+let monthOffset = 0;
+let yearOffset = 0;
 
 /** 何週前を見ているか（0 = 今週） */
 let weekOffset = 0;
@@ -276,6 +283,127 @@ const tabsHtml = (): string => `
     <button type="button" data-stats-tab="cal" aria-pressed="${statsTab === 'cal'}">カレンダー</button>
   </div>`;
 
+const PERIOD_NAME = { week: '週', month: '月', year: '年' } as const;
+const periodSegHtml = (): string => `
+  <div class="sns-seg small period-seg" role="group" aria-label="週・月・年">${(['week', 'month', 'year'] as const)
+    .map((p) => `<button type="button" data-period="${p}" aria-pressed="${p === period}">${PERIOD_NAME[p]}</button>`)
+    .join('')}</div>`;
+
+/** 期間の記録の、モードごとの時間 */
+function modeTotals(list: Session[]): { stopwatch: number; timer: number; pomodoro: number; manual: number } {
+  const t = { stopwatch: 0, timer: 0, pomodoro: 0, manual: 0 };
+  for (const x of list) {
+    if (x.mode === 'stopwatch') t.stopwatch += x.studyMs;
+    else if (x.mode === 'pomoCycle') t.pomodoro += x.studyMs;
+    else if (x.mode === 'manual') t.manual += x.studyMs;
+    else t.timer += x.studyMs;
+  }
+  return t;
+}
+
+const PCHART_H = 130;
+
+/** 月（日ごと）・年（月ごと）の棒グラフと、合計・平均・内訳 */
+function periodHtml(): { html: string; bars: PeriodBar[] } {
+  const now = new Date();
+  const by = studyByDay(getSessions(), settings.dayBoundaryMin);
+  const style = settings.durationStyle;
+  const todayKey = studyDayKey(Date.now(), settings.dayBoundaryMin);
+  let bars: PeriodBar[];
+  let label: string;
+  let title: string;
+  let prefix: string;
+  let avgUnit: string;
+  let avgCount: number;
+  let offset: number;
+  if (period === 'month') {
+    const { y, m } = shiftMonth(now, monthOffset);
+    bars = monthBars(by, y, m);
+    prefix = monthKey(y, m);
+    label = monthOffset === 0 ? '今月' : monthOffset === 1 ? '先月' : `${m + 1}月`;
+    title = `${y}年${m + 1}月`;
+    avgUnit = '1日';
+    // 今月は今日まで、ほかの月はその月の日数で割る
+    avgCount = monthOffset === 0 ? Math.max(1, bars.findIndex((b) => b.key === todayKey) + 1 || bars.length) : bars.length;
+    offset = monthOffset;
+  } else {
+    const y = now.getFullYear() - yearOffset;
+    bars = yearBars(by, y);
+    prefix = String(y);
+    label = yearOffset === 0 ? '今年' : yearOffset === 1 ? '去年' : `${y}年`;
+    title = `${y}年`;
+    avgUnit = '1か月';
+    avgCount = yearOffset === 0 ? now.getMonth() + 1 : 12;
+    offset = yearOffset;
+  }
+  const total = bars.reduce((a, b) => a + b.ms, 0);
+  const studied = period === 'month' ? bars.filter((b) => b.ms > 0).length : [...by.keys()].filter((k) => k.startsWith(`${prefix}-`)).length;
+  const goal = period === 'month' ? settings.dailyGoalMs : 0;
+  const axis = chartAxis(Math.max(1, ...bars.map((b) => b.ms), goal));
+  const y = (ms: number) => (ms / axis.top) * PCHART_H;
+  const lines = [0, ...axis.ticks]
+    .map((ms) => `<div class="grid-line" style="bottom:${y(ms)}px"><span>${ms === 0 ? '0' : fmtAxis(ms, style)}</span></div>`)
+    .join('');
+  const goalLine = goal > 0 ? `<div class="goal-line" style="bottom:${y(goal)}px"><span>目標</span></div>` : '';
+  const curKey = period === 'month' ? todayKey : todayKey.slice(0, 7);
+  const barHtml = bars
+    .map((b, i) => {
+      const segs = [...b.mats]
+        .filter(([, ms]) => ms >= 1000)
+        .sort((a, c) => keyOrder(a[0]) - keyOrder(c[0]))
+        .map(([key, ms]) => `<i style="flex-grow:${ms};background:${colorOf(key)}"></i>`)
+        .join('');
+      const name = period === 'month' ? `${b.n}日` : `${b.n}月`;
+      return `<button type="button" class="pbar${b.key === curKey && offset === 0 ? ' now' : ''}" data-pi="${i}" aria-label="${name} ${fmtHM(b.ms)}">
+        ${b.ms > 0 ? `<span class="pbar-fill" style="height:${Math.max(2, y(b.ms)).toFixed(1)}px">${segs}</span>` : ''}
+      </button>`;
+    })
+    .join('');
+  const labels = bars
+    .map((b) => {
+      const show = period === 'year' || b.n === 1 || b.n % 5 === 0;
+      return `<span>${show ? b.n : ''}</span>`;
+    })
+    .join('');
+  const list = sessionsIn(getSessions(), prefix, settings.dayBoundaryMin);
+  const modes = modeTotals(list);
+  const best = bars.reduce((a, b) => (b.ms > a.ms ? b : a), bars[0]);
+  const html = `
+    <div class="stat-cards">
+      <div class="stat-card"><span class="card-label">${label}の合計</span>${statValue(total)}</div>
+      <div class="stat-card"><span class="card-label">${avgUnit}の平均</span>${statValue(total / avgCount)}</div>
+    </div>
+    <div class="chart">
+      <div class="week-nav">
+        <button type="button" data-pnav="prev" aria-label="前へ">‹</button>
+        <span><b>${label}</b>${label === title ? '' : title}</span>
+        <button type="button" data-pnav="next" aria-label="次へ"${offset === 0 ? ' disabled' : ''}>›</button>
+      </div>
+      <div class="pchart ${period}" style="height:${PCHART_H}px">
+        ${lines}${goalLine}
+        <div class="pbars">${barHtml}</div>
+      </div>
+      <div class="plabels ${period}">${labels}</div>
+      <div class="pcaption">${period === 'month' ? '棒をタップすると、その日の時間が出ます' : '棒をタップすると、その月を出します'}</div>
+    </div>
+    <div class="pair">
+      <div><span class="label">勉強した日</span><span class="value">${studied}日</span></div>
+      <div><span class="label">${period === 'month' ? 'いちばん長い日' : 'いちばん長い月'}</span><span class="value">${
+        best.ms > 0 ? (period === 'month' ? `${best.n}日` : `${best.n}月`) : '—'
+      }</span>${best.ms > 0 ? `<span class="sub">${fmtHM(best.ms)}</span>` : ''}</div>
+      <div><span class="label">記録</span><span class="value">${list.filter(countsAsRecord).length}回</span></div>
+    </div>
+    ${materialsHtml(list, label)}
+    <div class="list">
+      <div class="section-label">${label}の内訳</div>
+      <div class="list-row"><span>ストップウォッチ</span><span>${fmtHM(modes.stopwatch)}</span></div>
+      <div class="list-row"><span>タイマー</span><span>${fmtHM(modes.timer)}</span></div>
+      <div class="list-row"><span>ポモドーロ</span><span>${fmtHM(modes.pomodoro)}</span></div>
+      ${modes.manual > 0 ? `<div class="list-row"><span>手入力</span><span>${fmtHM(modes.manual)}</span></div>` : ''}
+    </div>`;
+  return { html, bars };
+}
+
 /** 次に統計タブを開いたとき、カレンダーのその日を出す */
 export function openCalendarAt(key: string, mode?: 'month' | 'week'): void {
   statsTab = 'cal';
@@ -285,6 +413,7 @@ export function openCalendarAt(key: string, mode?: 'month' | 'week'): void {
 /** 統計のその日（'2026-11-29'）を出す */
 function showStatsDay(view: HTMLElement, key: string): void {
   statsTab = 'stats';
+  period = 'week';
   const now = Date.now();
   const opts = { boundaryMin: settings.dayBoundaryMin, weekStartsOn: settings.weekStartsOn };
   const thisWeek = summarize(getSessions(), now, opts);
@@ -301,6 +430,8 @@ function showStatsDay(view: HTMLElement, key: string): void {
 export function renderStats(view: HTMLElement, reset = false): void {
   if (reset) {
     weekOffset = 0;
+    monthOffset = 0;
+    yearOffset = 0;
     selected = null;
   }
   // 日を選んだりして描き直しても、見ている位置はそのまま
@@ -318,6 +449,61 @@ export function renderStats(view: HTMLElement, reset = false): void {
     view.scrollTop = keepY;
     bindTabs();
     bindCalendar(view, () => renderStats(view), (key) => showStatsDay(view, key));
+    return;
+  }
+  const bindPeriod = () =>
+    view.querySelectorAll<HTMLElement>('[data-period]').forEach((b) => {
+      b.onclick = () => {
+        period = b.dataset.period as typeof period;
+        monthOffset = 0;
+        yearOffset = 0;
+        renderStats(view);
+      };
+    });
+  if (period !== 'week') {
+    const { html, bars } = periodHtml();
+    view.innerHTML = tabsHtml() + periodSegHtml() + html;
+    view.scrollTop = keepY;
+    bindTabs();
+    bindPeriod();
+    view.querySelectorAll<HTMLElement>('[data-pnav]').forEach((b) => {
+      b.onclick = () => {
+        const d = b.dataset.pnav === 'prev' ? 1 : -1;
+        if (period === 'month') monthOffset = Math.max(0, monthOffset + d);
+        else yearOffset = Math.max(0, yearOffset + d);
+        renderStats(view);
+      };
+    });
+    const cap = view.querySelector<HTMLElement>('.pcaption');
+    view.querySelectorAll<HTMLElement>('.pbar').forEach((b) => {
+      b.onclick = () => {
+        const bar = bars[Number(b.dataset.pi)];
+        if (period === 'year') {
+          // その月を出す
+          const now = new Date();
+          const [yy, mm] = bar.key.split('-').map(Number);
+          monthOffset = (now.getFullYear() - yy) * 12 + now.getMonth() - (mm - 1);
+          if (monthOffset < 0) return;
+          period = 'month';
+          renderStats(view);
+          return;
+        }
+        view.querySelectorAll('.pbar.sel').forEach((x) => x.classList.remove('sel'));
+        b.classList.add('sel');
+        if (!cap) return;
+        const parts = [...bar.mats]
+          .filter(([, ms]) => ms >= MIN)
+          .sort((a, c) => c[1] - a[1])
+          .map(([key, ms]) => `${materialName(key || null)} ${fmtHM(ms)}`);
+        cap.innerHTML = `${fmtDate(dateOf(bar.key).getTime())} ${bar.ms > 0 ? fmtHM(bar.ms) : '記録なし'}${
+          parts.length > 1 ? `（${esc(parts.join('・'))}）` : ''
+        } <button type="button" class="link" data-goday="${bar.key}">この日を見る ›</button>`;
+        cap.querySelector<HTMLElement>('[data-goday]')!.onclick = () => {
+          period = 'week';
+          showStatsDay(view, bar.key);
+        };
+      };
+    });
     return;
   }
   const now = Date.now();
@@ -380,6 +566,7 @@ export function renderStats(view: HTMLElement, reset = false): void {
 
   view.innerHTML = `
     ${tabsHtml()}
+    ${periodSegHtml()}
     <div class="stat-cards">
       <div class="stat-card"><span class="card-label">今日</span>${statValue(s.todayMs)}${goalHtml(s.todayMs)}</div>
       <div class="stat-card"><span class="card-label">${weekLabel}</span>${statValue(s.weekMs)}</div>
@@ -417,6 +604,7 @@ export function renderStats(view: HTMLElement, reset = false): void {
 
   view.scrollTop = keepY;
   bindTabs();
+  bindPeriod();
   // 日をタップしたら、その日の詳細に切り替える
   view.querySelectorAll<HTMLElement>('.day').forEach((b) => {
     b.onclick = () => {

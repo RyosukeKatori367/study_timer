@@ -1,6 +1,6 @@
 // タイマーとストップウォッチの下段（前回の範囲と平均・次の番号＋start ボタン）。
 
-import { currentMaterialId, lastLapSession, nextLapNumber, setNextLap } from '../store';
+import { currentMaterialId, lastLapSession, nextLapNumber, setNextLap, settings } from '../store';
 import { range, unitFor } from '../units';
 import { MIN, SEC, fmtHM, fmtLap } from '../time';
 import { $, esc, html, setText } from '../ui/dom';
@@ -40,6 +40,8 @@ export function createStartRow(onStart: () => void): StartRow {
     </div>`);
 
   const refresh = () => {
+    // next（ラップ）を使わない設定なら、前回の範囲と次の番号は出さない
+    $('.lap-info', el).hidden = !settings.lapOn;
     const last = lastLapSession();
     const unit = unitFor(currentMaterialId());
     if (last) {
@@ -64,6 +66,7 @@ export function createStartRow(onStart: () => void): StartRow {
   $('.btn-start', el).onclick = onStart;
   document.addEventListener('lapinfo:change', refresh);
   document.addEventListener('material:change', refresh);
+  document.addEventListener('runcfg:change', refresh);
 
   refresh();
   return { el, refresh };
