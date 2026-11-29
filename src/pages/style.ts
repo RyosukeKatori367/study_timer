@@ -91,7 +91,13 @@ const profileTag = (): string | undefined => api.cachedProfile()?.tag;
 const back = () => document.dispatchEvent(new CustomEvent('view:show', { detail: 'my' }));
 
 export function initStylePage(view: HTMLElement): void {
+  // 描き直しても、見ている位置はそのまま（タグを付けるたびに上に戻らないように）
   const render = () => {
+    const y = view.scrollTop;
+    renderInner();
+    view.scrollTop = y;
+  };
+  const renderInner = () => {
     const theme = currentTheme();
     const pattern = currentPattern();
     const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
