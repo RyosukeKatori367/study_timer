@@ -17,11 +17,12 @@ import {
   type StyleItem,
 } from '../styles';
 import { FACES, faceById, facePreview, type FaceId } from '../ui/faces';
+import { fxOf } from '../ui/bgfx';
 import { saveSettings, settings } from '../store';
 import { api } from '../cloud/api';
 import { balance, fmtGumi } from '../gumi';
 import { exchange } from '../shop';
-import { TAGS, askTagText, shownTag, splitTag, tagById, tagHtml } from '../tags';
+import { TAGS, TAG_MAX, askTagText, joinTags, shownTags, splitTag, tagById, tagHtml, tagParts } from '../tags';
 import { ACHIEVEMENTS } from '../achievements';
 import { GRANTS_CHANGE } from '../grants';
 import { $, esc } from '../ui/dom';
@@ -73,7 +74,9 @@ function tileHtml(item: StyleItem, selected: boolean): string {
   return `
     <button type="button" class="style-tile${owned ? '' : ' locked'}" data-id="${esc(item.id)}" aria-pressed="${selected}"
       aria-label="${esc(item.name)}${owned ? '' : '（まだ持っていません）'}">
-      <span class="style-prev">${item.limited ? '<span class="lim-badge">限定</span>' : ''}${previewHtml(item)}${
+      <span class="style-prev">${item.limited ? '<span class="lim-badge">限定</span>' : ''}${
+        item.kind === 'theme' && fxOf(item.id) ? `<span class="fx-badge" title="${esc(fxOf(item.id)!.name)}">動く</span>` : ''
+      }${previewHtml(item)}${
         owned ? '' : item.kind === 'tag' ? `<span class="lock-mini">${LOCK}</span>` : `<span class="lock-badge">${LOCK}</span>`
       }${selected ? '<span class="sel-badge">✓</span>' : ''}</span>
       <span class="style-name">${esc(item.name)}</span>
@@ -93,10 +96,10 @@ export function initStylePage(view: HTMLElement): void {
     const pattern = currentPattern();
     const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
     const shown = (x: StyleItem) => filter === 'all' || (filter === 'owned') === isOwned(x.id);
-    const grid = (items: StyleItem[], sel: string) => {
+    const grid = (items: StyleItem[], sel: string | string[]) => {
       const list = byRarity(items.filter(shown));
       return list.length
-        ? `<div class="style-grid">${list.map((x) => tileHtml(x, x.id === sel)).join('')}</div>`
+        ? `<div class="style-grid">${list.map((x) => tileHtml(x, Array.isArray(sel) ? sel.includes(x.id) : x.id === sel)).join('')}</div>`
         : '<p class="sns-lead">ありません</p>';
     };
     const base = THEMES.filter((x) => x.rarity === 'BASE');
@@ -198,9 +201,10 @@ export function initStylePage(view: HTMLElement): void {
 }
 
 /** タグの一覧：開発者タグ・配られたタグ（古参など）と、ガチャのタグ */
-function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], sel: string) => string): string {
+function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], sel: string | string[]) => string): string {
   const uid = api.user()?.uid;
-  const now = uid ? shownTag(uid, profileTag())?.id : undefined;
+  // 付けているタグ（3つまで）
+  const wearing = uid ? shownTags(uid, profileTag()).map((d) => d.id) : [];
   const owned = ownedTags(uid);
   const extra = filter === 'locked' ? [] : owned.filter((t) => !TAG_ITEMS.some((x) => x.tag === t));
   const tiles = extra
@@ -208,8 +212,8 @@ function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], 
       const def = tagById(t);
       if (!def) return '';
       return `
-        <button type="button" class="style-tile" data-tag="${esc(t)}" aria-pressed="${now === t}" aria-label="${esc(def.name)}">
-          <span class="style-prev"><span class="tag-prev" aria-hidden="true">${tagHtml(def)}</span>${now === t ? '<span class="sel-badge">✓</span>' : ''}</span>
+        <button type="button" class="style-tile" data-tag="${esc(t)}" aria-pressed="${wearing.includes(t)}" aria-label="${esc(def.name)}">
+          <span class="style-prev"><span class="tag-prev" aria-hidden="true">${tagHtml(def)}</span>${wearing.includes(t) ? '<span class="sel-badge">✓</span>' : ''}</span>
           <span class="style-name">${esc(def.name)}</span>
         </button>`;
     })
@@ -229,7 +233,10 @@ function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], 
         </button>`;
           })
           .join('');
-  const gacha = grid(TAG_ITEMS.filter(isListed), TAG_ITEMS.find((x) => x.tag === now)?.id ?? '');
+  const gacha = grid(
+    TAG_ITEMS.filter(isListed),
+    TAG_ITEMS.filter((x) => wearing.includes(x.tag)).map((x) => x.id),
+  );
   if (!tiles && !locked) return gacha;
   if (!gacha.includes('class="style-grid"')) return `<div class="style-grid">${tiles}${locked}</div>`;
   // 持っているほかのタグはガチャのタグの一覧（style-grid）の頭に、まだの実績のタグは最後に足す
@@ -270,20 +277,34 @@ export async function setTag(tag: string): Promise<void> {
   try {
     const p = api.cachedProfile() ?? (await api.getProfile());
     if (!p) return toast('先にプロフィールを作ってください');
-    const [curId, curText] = splitTag(p.tag);
-    let next = curId === tag ? 'none' : tag;
-    // 後ろに文字を足せるタグは、付けるとき・付けているときに押したら、文字を聞く
+    // 今付けているタグ（決めていない開発者は、開発者タグを付けていることにする）
+    const parts = p.tag === undefined ? shownTags(api.user()!.uid, undefined).map((d) => d.id) : tagParts(p.tag);
+    const i = parts.findIndex((x) => splitTag(x)[0] === tag);
     const def = tagById(tag);
-    if (def?.custom) {
-      if (curId === tag) {
-        const i = await pickList(def.name + curText, [{ label: '後ろの文字を変える' }, { label: 'タグを外す', danger: true }]);
-        if (i === null) return;
-        next = i === 1 ? 'none' : ((await askTagText(tag, curText)) ?? '');
-      } else next = (await askTagText(tag, '')) ?? '';
-      if (!next) return;
+    let msg = '';
+    if (i >= 0) {
+      // 付けているタグを押したら外す（後ろに文字を足せるタグは、文字を変えるか聞く）
+      if (def?.custom) {
+        const cur = splitTag(parts[i])[1];
+        const k = await pickList(def.name + cur, [{ label: '後ろの文字を変える' }, { label: 'タグを外す', danger: true }]);
+        if (k === null) return;
+        if (k === 0) {
+          const v = await askTagText(tag, cur);
+          if (v === null) return;
+          parts[i] = v;
+          msg = `「${tagById(v)?.name}」に変えました`;
+        } else parts.splice(i, 1);
+      } else parts.splice(i, 1);
+      if (!msg) msg = `「${def?.name ?? 'タグ'}」を外しました`;
+    } else {
+      if (parts.length >= TAG_MAX) return toast(`タグは${TAG_MAX}つまでです。付けているタグを押して外してから付けてください`);
+      const v = def?.custom ? await askTagText(tag, '') : tag;
+      if (v === null) return;
+      parts.push(v);
+      msg = `「${tagById(v)?.name}」を付けました（${parts.length}/${TAG_MAX}）`;
     }
-    await api.saveProfile({ name: p.name, bio: p.bio, icon: p.icon, tag: next });
-    toast(next === 'none' ? 'タグを外しました' : `「${tagById(next)?.name}」を付けました`);
+    await api.saveProfile({ name: p.name, bio: p.bio, icon: p.icon, tag: joinTags(parts) });
+    toast(msg);
     document.dispatchEvent(new CustomEvent('style:show')); // 一覧の「付けている」を直す
   } catch {
     toast('付けられませんでした。オフラインかもしれません');

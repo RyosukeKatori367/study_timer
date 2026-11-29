@@ -98,6 +98,8 @@ export interface Settings {
   /** ホームのウィジェットの並び（知らないものは後ろに足す）と、出さないもの */
   homeOrder: string[];
   homeHidden: string[];
+  /** 背景のアニメーション（SR 以上のテーマなど。src/ui/bgfx.ts） */
+  bgAnim: boolean;
 }
 
 export interface PlanBlock {
@@ -148,6 +150,7 @@ const DEFAULTS: Settings = {
   plans: [],
   homeOrder: [],
   homeHidden: [],
+  bgAnim: true,
 };
 
 function read<T>(key: string): T | null {

@@ -108,7 +108,7 @@ export function splitTag(v: string | undefined): [string | undefined, string] {
 
 /** 足す文字をきれいにする（記号の ~ <> と前後の空白を取り、決まった文字数まで） */
 export function cleanSuffix(text: string, max: number): string {
-  return [...text.replace(/[~<>&"'\n\r]/g, '').trim()].slice(0, max).join('');
+  return [...text.replace(/[~|<>&"'\n\r]/g, '').trim()].slice(0, max).join('');
 }
 
 /** 保存する値（足す文字がなければ id だけ） */
@@ -136,15 +136,42 @@ export function tagById(v: string | undefined): TagDef | undefined {
   return t ? { ...def, name: def.name + t } : def;
 }
 
+// ---- タグは3つまで（2026-11-29、ユーザーの希望）----
+// 保存は1つの文字列に '|' でつなぐ：'dev|hayaoki~東京科学大|meroi'。なしは 'none'。
+
+export const TAG_MAX = 3;
+
+/** 付けているタグ（保存の値）を分ける */
+export const tagParts = (v: string | undefined): string[] =>
+  !v || v === 'none' ? [] : v.split('|').filter(Boolean).slice(0, TAG_MAX);
+
+/** タグの並びを保存の値にする（なければ 'none'） */
+export const joinTags = (parts: string[]): string => (parts.length ? parts.slice(0, TAG_MAX).join('|') : 'none');
+
+/** そのタグ（id）を付けているか */
+export const hasTag = (v: string | undefined, id: string): boolean => tagParts(v).some((p) => splitTag(p)[0] === id);
+
 /**
- * その人の名前の横に出すタグ。tag は本人が選んだもの（'none' なら出さない）。
+ * その人の名前の横に出すタグ（3つまで）。tag は本人が選んだもの（'none' なら出さない）。
  * 決めていなければ、開発者だけ開発者タグを出す。開発者タグは本人以外には出さない。
  */
-export function shownTag(uid: string, tag: string | undefined): TagDef | null {
-  if (tag === 'none') return null;
-  if (tag === 'dev' || (tag === undefined && isDeveloper(uid))) return isDeveloper(uid) ? TAGS[0] : null;
-  return tagById(tag) ?? null;
+export function shownTags(uid: string, tag: string | undefined): TagDef[] {
+  if (tag === undefined) return isDeveloper(uid) ? [TAGS[0]] : [];
+  const out: TagDef[] = [];
+  for (const p of tagParts(tag)) {
+    const def = p === 'dev' ? (isDeveloper(uid) ? TAGS[0] : undefined) : tagById(p);
+    if (def && !out.some((x) => x.id === def.id)) out.push(def);
+  }
+  return out;
 }
+
+/** 1つめのタグ（前のつくりとの互換） */
+export const shownTag = (uid: string, tag: string | undefined): TagDef | null => shownTags(uid, tag)[0] ?? null;
 
 const escTag = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const tagHtml = (t: TagDef): string => `<span class="tag tag-${t.look}">${escTag(t.name)}</span>`;
+/** 名前の横に並べるタグ */
+export const tagsHtml = (uid: string, tag: string | undefined): string => {
+  const list = shownTags(uid, tag);
+  return list.length ? `<span class="tags">${list.map(tagHtml).join('')}</span>` : '';
+};

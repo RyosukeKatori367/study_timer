@@ -42,11 +42,13 @@ service cloud.firestore {
     /** 配られたタグ（grants/{uid} の tags にある） */
     function granted(uid, tag) { return exists(grantPath(uid)) && get(grantPath(uid)).data.tags.hasAny([tag]); }
     /** 名前の横のタグ（あってもなくてもよい）。開発者タグは開発者だけ、古参は配られた人だけ */
+    /** タグは3つまで '|' でつなぐ（'dev|hayaoki~東京科学大|meroi'）。その中に id のタグがあるか */
+    function hasTagPart(tag, id) { return tag.matches('(.*[|])?' + id + '([|~].*)?'); }
     function validTag(data, uid) {
       return !('tag' in data)
-        || (data.tag is string && data.tag.size() <= 24
-            && (data.tag != 'dev' || uid == 'WrJppVm6T2VDHKUC1otLdn9rC7w1')
-            && (data.tag != 'kosan' || granted(uid, 'kosan')));
+        || (data.tag is string && data.tag.size() <= 80
+            && (!hasTagPart(data.tag, 'dev') || uid == 'WrJppVm6T2VDHKUC1otLdn9rC7w1')
+            && (!hasTagPart(data.tag, 'kosan') || granted(uid, 'kosan')));
     }
     /** 日ごと・教材ごとの内訳（あってもなくてもよい） */
     function validMats(data) { return !('mats' in data) || (data.mats is map && data.mats.size() <= 14); }

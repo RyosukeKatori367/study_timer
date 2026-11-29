@@ -488,6 +488,8 @@ export async function applyStyle(): Promise<void> {
   for (const [k, v] of Object.entries(themeVars(t))) root.style.setProperty(k, v);
   if (t.anim) root.dataset.anim = t.anim;
   else delete root.dataset.anim;
+  // 背景のアニメーション（src/bgfx-app.ts）に知らせる
+  document.dispatchEvent(new CustomEvent('style:applied'));
   const app = document.getElementById('app');
   if (!app) return;
   // 模様を上に、テーマの色のグラデーションを下に重ねる（計測中の画面は黒い背景で隠れる）

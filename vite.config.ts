@@ -15,6 +15,8 @@ export default defineConfig({
         main: 'index.html',
         // セキュリティルールの確かめ用（アプリからはリンクしない）
         cloudTest: 'cloud-test.html',
+        // アニメーションの確かめ用（アプリからはリンクしない）
+        lab: 'lab.html',
       },
     },
   },

@@ -15,7 +15,7 @@ import { questName } from '../quests';
 import { drawGacha } from '../shop';
 import { EXCHANGE_PRICE, GACHA10_COST, GACHA_COST, GACHA_ITEMS, currentPattern, currentTheme, isOwned, itemById, type Rarity } from '../styles';
 import { bannerHtml, paintBanners } from './banner';
-import { achTag, shownTag, tagHtml } from '../tags';
+import { achTag, tagHtml, tagsHtml } from '../tags';
 import { HOUR, MIN } from '../time';
 import { $, esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
@@ -73,7 +73,7 @@ function homeScreen(n: Nav, hooks: MyPageHooks): Screen {
         .then(() => el.isConnected && paint())
         .catch(() => undefined);
     }
-    const tag = u ? shownTag(u.uid, p?.tag) : null;
+    const tags = u ? tagsHtml(u.uid, p?.tag) : '';
     const total = totalStudyMs();
     const streak = currentStreak();
     const ach = achievements();
@@ -85,7 +85,7 @@ function homeScreen(n: Nav, hooks: MyPageHooks): Screen {
         ${bannerHtml({ t: currentTheme().id, p: currentPattern().id })}
         ${p ? avatar(p.icon, 56) : '<span class="av guest" style="--s:56px" aria-hidden="true"><span>？</span></span>'}
         <span class="my-prof-main">
-          <span class="my-prof-name">${esc(p?.name ?? (u ? 'プロフィールを作る' : 'ゲスト'))}${tag ? tagHtml(tag) : ''}</span>
+          <span class="my-prof-name">${esc(p?.name ?? (u ? 'プロフィールを作る' : 'ゲスト'))}${tags}</span>
           <span class="my-prof-sub">累計 ${Math.floor(total / HOUR).toLocaleString('ja-JP')}時間${Math.floor((total % HOUR) / MIN)}分・連続 ${streak}日</span>
           ${u ? '' : '<span class="my-prof-sub">ログインすると、グループやみんなのイベントに参加できます</span>'}
         </span>

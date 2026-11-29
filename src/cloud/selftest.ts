@@ -127,6 +127,15 @@ async function run(): Promise<void> {
     );
     await deny('開発者のタグは開発者しか付けられない', () => F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'dev' }));
     await allow('ほかのタグは付けられる', () => F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'gouun' }));
+    await allow('タグは3つまでつなげて付けられる', () =>
+      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'gouun|hayaoki~東京科学大|meroi' }),
+    );
+    await deny('つないだ中に開発者のタグは入れられない', () =>
+      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'gouun|dev' }),
+    );
+    await deny('つないだ中に古参のタグも（配られていなければ）入れられない', () =>
+      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'kosan|gouun' }),
+    );
     await deny('表示名が長すぎると保存できない', () =>
       F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('あ'.repeat(41)) }),
     );

@@ -20,7 +20,7 @@ import { SHOW_VIEW } from './group';
 import { HANDLE, bindDrag } from '../ui/drag';
 import { html } from '../ui/dom';
 import type { RankEntry } from '../cloud/events';
-import { tagById, tagHtml } from '../tags';
+import { tagsHtml } from '../tags';
 import { avatar } from './group/ui';
 import { bindLoginCard, loginCardHtml } from './login-card';
 import { bindLimitedEntries, limitedEntry } from './limited';
@@ -156,12 +156,12 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
   };
 
   const rankRow = (rank: number, e: RankEntry | null, ms: number, mine: boolean) => {
-    const t = e?.tag ? tagById(e.tag) : undefined;
+    const tags = e?.tag ? tagsHtml(e.uid, e.tag) : '';
     return `
       <div class="rk-row${mine ? ' me' : ''}">
         <span class="rk-no${rank <= 3 ? ` top${rank}` : ''}">${rank}</span>
         ${e?.name && e.icon ? avatar(e.icon, 30) : '<span class="av anon" style="--s:30px" aria-hidden="true"><span>？</span></span>'}
-        <span class="rk-name">${e?.name ? esc(e.name) : 'ひみつの参加者'}${t ? tagHtml(t) : ''}${mine ? '<small>あなた</small>' : ''}</span>
+        <span class="rk-name">${e?.name ? esc(e.name) : 'ひみつの参加者'}${tags}${mine ? '<small>あなた</small>' : ''}</span>
         <span class="rk-ms">${esc(fmtHM(ms))}</span>
       </div>`;
   };

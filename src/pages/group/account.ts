@@ -5,9 +5,10 @@ import { credentialError } from '../../cloud/account';
 import { BIO_MAX, GOAL_MAX, ICON_IMAGE_MAX, NAME_MAX, PASSWORD_MIN, firstGrapheme, type Icon } from '../../cloud/model';
 import { cropImage } from '../../ui/cropper';
 import { ownedTags } from '../../styles';
-import { askTagText, splitTag, tagById, tagHtml } from '../../tags';
+import { TAG_MAX, askTagText, joinTags, splitTag, tagById, tagHtml, tagParts } from '../../tags';
 import { $, html } from '../../ui/dom';
 import { toast } from '../../ui/toast';
+import { pickList } from '../../ui/sheet';
 import { avatar, busy, field, header, hueSlider, type Nav, type Screen } from './ui';
 
 /** ① ログインしていないとき */
@@ -199,7 +200,7 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
   };
   render();
 
-  // タグ：持っているものから選ぶ（なしも選べる）
+  // タグ：持っているものから3つまで選ぶ（なしも選べる）
   const owned = ownedTags(api.user()?.uid);
   let tag = p?.tag ?? (owned.includes('dev') ? 'dev' : 'none');
   const renderTags = () => {
@@ -208,23 +209,44 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
       box.innerHTML = '<span class="sns-note" style="margin:0">まだ持っていません。グミガチャなどで手に入ります</span>';
       return;
     }
+    const parts = tagParts(tag);
+    const partOf = (id: string) => parts.find((x) => splitTag(x)[0] === id);
     box.innerHTML = [
-      `<button type="button" class="chip" data-tag="none" aria-pressed="${tag === 'none'}">なし</button>`,
+      `<button type="button" class="chip" data-tag="none" aria-pressed="${parts.length === 0}">なし</button>`,
       ...owned.map((id) => {
         const t = tagById(id)!;
-        const sel = splitTag(tag)[0] === id;
-        return `<button type="button" class="chip chip-tag" data-tag="${id}" aria-pressed="${sel}">${tagHtml(sel ? (tagById(tag) ?? t) : t)}</button>`;
+        const cur = partOf(id);
+        return `<button type="button" class="chip chip-tag" data-tag="${id}" aria-pressed="${!!cur}">${tagHtml(cur ? (tagById(cur) ?? t) : t)}</button>`;
       }),
+      `<span class="sns-note tag-count" style="margin:0">${parts.length}/${TAG_MAX}</span>`,
     ].join('');
     box.querySelectorAll<HTMLElement>('[data-tag]').forEach((b) => {
       b.onclick = async () => {
         const id = b.dataset.tag!;
-        // 後ろに文字を足せるタグは、文字を聞く
-        if (tagById(id)?.custom) {
-          const v = await askTagText(id, splitTag(tag)[0] === id ? splitTag(tag)[1] : '');
-          if (v === null) return;
-          tag = v;
-        } else tag = id;
+        if (id === 'none') {
+          tag = 'none';
+          return renderTags();
+        }
+        const cur = partOf(id);
+        if (cur) {
+          // 付けているものは外す（文字を足せるタグは、文字を変えるか聞く）
+          if (tagById(id)?.custom) {
+            const k = await pickList(tagById(cur)?.name ?? '', [{ label: '後ろの文字を変える' }, { label: 'タグを外す', danger: true }]);
+            if (k === null) return;
+            if (k === 0) {
+              const v = await askTagText(id, splitTag(cur)[1]);
+              if (v === null) return;
+              tag = joinTags(parts.map((x) => (x === cur ? v : x)));
+              return renderTags();
+            }
+          }
+          tag = joinTags(parts.filter((x) => x !== cur));
+          return renderTags();
+        }
+        if (parts.length >= TAG_MAX) return toast(`タグは${TAG_MAX}つまでです。付けているものを押して外してください`);
+        const v = tagById(id)?.custom ? await askTagText(id, '') : id;
+        if (v === null) return;
+        tag = joinTags([...parts, v]);
         renderTags();
       };
     });

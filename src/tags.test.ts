@@ -50,3 +50,17 @@ describe('後ろに文字を足せるタグ', () => {
     expect(tagValue('hayaoki', 'あいうえおかきくけこさし').length).toBeLessThanOrEqual(24);
   });
 });
+
+describe('タグは3つまで', () => {
+  it('分ける・つなぐ・出す', async () => {
+    const { tagParts, joinTags, shownTags, hasTag } = await import('./tags');
+    expect(tagParts('gouun|hayaoki~東京|meroi|extra')).toEqual(['gouun', 'hayaoki~東京', 'meroi']);
+    expect(tagParts('none')).toEqual([]);
+    expect(joinTags([])).toBe('none');
+    expect(joinTags(['a', 'b'])).toBe('a|b');
+    expect(hasTag('gouun|hayaoki~東京', 'hayaoki')).toBe(true);
+    // 開発者でない人の 'dev' は出さない
+    expect(shownTags('someone', 'dev|gouun').map((t) => t.id)).toEqual(['gouun']);
+    expect(shownTags('someone', 'hayaoki~東京').map((t) => t.name)).toEqual([expect.stringContaining('東京')]);
+  });
+});
