@@ -146,6 +146,10 @@ export function initStylePage(view: HTMLElement): void {
     view.querySelectorAll<HTMLElement>('.style-tile[data-achtag]').forEach((b) => {
       b.onclick = () => {
         const t = tagById(b.dataset.achtag);
+        if (t?.tier) {
+          const [, sid, h] = t.tier.split(':');
+          return toast(`みんなのイベント（${sid.toUpperCase()}）の「みんなで ${Number(h).toLocaleString('ja-JP')}時間」の報酬で手に入ります`);
+        }
         const a = ACHIEVEMENTS.find((x) => x.id === t?.ach);
         if (!t || !a) return;
         toast(a.hidden ? 'ひみつの実績を達成すると手に入ります' : `実績「${a.title}」（${a.desc}）で手に入ります`);
@@ -194,14 +198,14 @@ function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], 
   const locked =
     filter === 'owned'
       ? ''
-      : TAGS.filter((t) => t.ach && !owned.includes(t.id))
+      : TAGS.filter((t) => (t.ach || t.tier) && !owned.includes(t.id))
           .map((t) => {
             const secret = t.ach === 'secret';
             return `
-        <button type="button" class="style-tile locked achtag" data-achtag="${esc(t.id)}" aria-label="${secret ? 'ひみつのタグ' : `${esc(t.name)}（実績で手に入る）`}">
+        <button type="button" class="style-tile locked achtag" data-achtag="${esc(t.id)}" aria-label="${secret ? 'ひみつのタグ' : `${esc(t.name)}（${t.tier ? 'イベント' : '実績'}で手に入る）`}">
           <span class="style-prev"><span class="tag-prev" aria-hidden="true">${secret ? '<span class="tag">？？？</span>' : tagHtml(t)}</span><span class="lock-mini">${LOCK}</span></span>
           <span class="style-name">${secret ? '？？？' : esc(t.name)}</span>
-          <span class="style-ach">実績</span>
+          <span class="style-ach">${t.tier ? 'イベント' : '実績'}</span>
         </button>`;
           })
           .join('');

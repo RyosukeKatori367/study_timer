@@ -20,7 +20,8 @@ import { SHOW_VIEW } from './group';
 import { HANDLE, bindDrag } from '../ui/drag';
 import { html } from '../ui/dom';
 import type { RankEntry } from '../cloud/events';
-import { tagsHtml } from '../tags';
+import { tagById, tagHtml, tagsHtml } from '../tags';
+import { setTag } from './style';
 import { avatar } from './group/ui';
 import { bindLoginCard, loginCardHtml } from './login-card';
 import { bindLimitedEntries, limitedEntry } from './limited';
@@ -95,14 +96,16 @@ function tierRows(list: TierState[], mine: number): string {
       const right = t.claimed
         ? '<span class="q-got">受け取り済み</span>'
         : t.ready
-          ? `<button type="button" class="q-claim" data-tier="${esc(t.key)}">+${t.reward} 受け取る</button>`
+          ? `<button type="button" class="q-claim" data-tier="${esc(t.key)}">+${t.reward - t.paid} 受け取る${t.paid ? '<small>（増えた分）</small>' : ''}</button>`
           : t.reached && mine < JOIN_MS
             ? '<span class="q-note">1時間 勉強すると受け取れる</span>'
             : `<span class="q-reward">+${t.reward}</span>`;
       return `
         <div class="q-row${t.claimed ? ' claimed' : t.reached ? ' done' : ''}">
           <span class="q-check" aria-hidden="true">${t.reached ? '✓' : ''}</span>
-          <span class="q-main"><span class="q-title">みんなで ${t.h.toLocaleString('ja-JP')}時間</span></span>
+          <span class="q-main"><span class="q-title">みんなで ${t.h.toLocaleString('ja-JP')}時間</span>${
+            t.tag && tagById(t.tag) ? `<span class="q-desc tier-tag">＋タグ ${tagHtml(tagById(t.tag)!)}</span>` : ''
+          }</span>
           ${right}
         </div>`;
     })
@@ -613,8 +616,12 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         const key = b.dataset.tier!;
         const { cur, prev } = liveSeasons();
         const s = [cur, prev].find((x) => x && key.startsWith(`e:${x.id}:`));
-        const got = s ? claimTiers(tiers(s, cachedTotal(s.id)?.total ?? null).filter((t) => t.key === key)) : 0;
-        if (got) toast(`+${fmtGumi(got)}グミ（みんなのおかげ！）`);
+        const list = s ? tiers(s, cachedTotal(s.id)?.total ?? null).filter((t) => t.key === key) : [];
+        const got = claimTiers(list);
+        const tag = list.find((t) => t.tag)?.tag;
+        const def = tag ? tagById(tag) : undefined;
+        if (def) toast(`+${fmtGumi(got)}グミ・「${def.name}」タグ（みんなのおかげ！）`, { label: '付ける', run: () => void setTag(def.id) });
+        else if (got) toast(`+${fmtGumi(got)}グミ（みんなのおかげ！）`);
         render();
       };
     });

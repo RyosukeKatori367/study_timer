@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addSession, settings } from './store';
+import { addSession, saveSettings, settings } from './store';
 import { claimQuest, dailyAllClear, dailyDefs, dailyQuests, weeklyDefs, weeklyQuests } from './quests';
 import { longestStreak } from './achievements';
 import { claimTiers, tiers } from './events';
@@ -55,8 +55,17 @@ describe('実績・イベント', () => {
     expect(t[0].key).toBe('e:c1s1:100');
     expect(tiers(s, 350 * HOUR, 30 * MIN).some((x) => x.ready)).toBe(false);
     expect(tiers(s, null, 2 * HOUR).some((x) => x.ready)).toBe(false);
-    expect(claimTiers(t)).toBe(150);
+    expect(claimTiers(t)).toBe(600);
     expect(tiers(s, 350 * HOUR, 2 * HOUR).filter((x) => x.ready)).toHaveLength(0);
+    // 報酬を増やす前に受け取った人は、差額を受け取れる
+    saveSettings({ gumi: { ...settings.gumi, 'e:c1s1:100': 50 } });
+    const again = tiers(s, 350 * HOUR, 2 * HOUR);
+    expect(again[0].ready).toBe(true);
+    expect(again[0].paid).toBe(50);
+    expect(claimTiers(again)).toBe(150);
+    expect(settings.gumi['e:c1s1:100']).toBe(200);
+    // 2000時間は C1S1 タグつき
+    expect(tiers(s, 2000 * HOUR, 2 * HOUR).at(-1)).toMatchObject({ h: 2000, reward: 1200, tag: 'c1s1' });
   });
 });
 

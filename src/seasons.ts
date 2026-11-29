@@ -5,6 +5,8 @@
 export interface Tier {
   h: number;
   reward: number;
+  /** その段階でもらえるタグ（src/tags.ts の id） */
+  tag?: string;
 }
 
 export interface Season {
@@ -31,12 +33,13 @@ export interface Season {
   look?: string;
 }
 
+// 2026-11-29 夜に4倍にした（ユーザーの指示。前は 50・100・150・200・300）。前に受け取った人は差額を受け取れる
 const TIERS: Tier[] = [
-  { h: 100, reward: 50 },
-  { h: 300, reward: 100 },
-  { h: 600, reward: 150 },
-  { h: 1000, reward: 200 },
-  { h: 2000, reward: 300 },
+  { h: 100, reward: 200 },
+  { h: 300, reward: 400 },
+  { h: 600, reward: 600 },
+  { h: 1000, reward: 800 },
+  { h: 2000, reward: 1200 },
 ];
 
 interface Def {
@@ -53,7 +56,17 @@ interface Def {
 
 /** 決めたシーズン（日付の順）。このあとは同じチャプターで自動で続く */
 export const SEASONS: Def[] = [
-  { chapter: 1, season: 1, start: '2026-11-28', days: 40, title: '虚空劫灰のプラーナ', en: 'PRANA OF THE VOID AND ASH', look: 'kuukou' },
+  {
+    chapter: 1,
+    season: 1,
+    start: '2026-11-28',
+    days: 40,
+    title: '虚空劫灰のプラーナ',
+    en: 'PRANA OF THE VOID AND ASH',
+    look: 'kuukou',
+    // 2000時間の報酬に「C1S1」タグ（ユーザーの指示）
+    tiers: TIERS.map((t) => (t.h === 2000 ? { ...t, tag: 'c1s1' } : t)),
+  },
 ];
 
 const DEFAULT_DAYS = 40;

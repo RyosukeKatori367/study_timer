@@ -14,12 +14,16 @@ export interface TagDef {
   ach?: string;
   /** 後ろに自分で文字を足せるタグなら、足せる文字数（保存は 'id~文字'） */
   custom?: number;
+  /** みんなのイベントの段階の報酬なら、その台帳のキー（'e:c1s1:2000'） */
+  tier?: string;
 }
 
 export const TAGS: TagDef[] = [
   { id: 'dev', name: '開発者', look: 'dev' },
   { id: 'gouun', name: '豪運', look: 'gold' },
   { id: 'kosan', name: '古参', look: 'silver' },
+  // みんなのイベントの報酬（シーズンの段階。src/seasons.ts）
+  { id: 'c1s1', name: 'C1S1', look: 'c1s1', tier: 'e:c1s1:2000' },
   // 実績の報酬
   { id: 'doryoku', name: '努力家', look: 'bronze', ach: 'total100' },
   { id: 'kyudo', name: '求道者', look: 'sapphire', ach: 'total500' },

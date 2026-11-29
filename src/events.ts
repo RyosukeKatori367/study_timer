@@ -34,6 +34,10 @@ export const tierKey = (s: Season, h: number): string => `e:${s.id}:${h}`;
 export interface TierState {
   h: number;
   reward: number;
+  /** もらえるタグ */
+  tag?: string;
+  /** もう受け取ったグミ（報酬を増やしたときは、差額を受け取れる） */
+  paid: number;
   key: string;
   reached: boolean;
   claimed: boolean;
@@ -42,20 +46,26 @@ export interface TierState {
 }
 
 export function tiers(s: Season, totalMs: number | null, mine = mySeasonMs(s)): TierState[] {
-  return s.tiers.map(({ h, reward }) => {
+  return s.tiers.map(({ h, reward, tag }) => {
     const key = tierKey(s, h);
     const reached = totalMs !== null && totalMs >= h * HOUR;
-    const claimed = hasEntry(key);
-    return { h, reward, key, reached, claimed, ready: reached && !claimed && mine >= JOIN_MS };
+    const paid = hasEntry(key) ? (settings.gumi[key] ?? 0) : 0;
+    const claimed = hasEntry(key) && paid >= reward;
+    return { h, reward, ...(tag ? { tag } : {}), paid, key, reached, claimed, ready: reached && !claimed && mine >= JOIN_MS };
   });
 }
 
 /** 受け取れる段階をまとめて受け取る。もらったグミ */
 export function claimTiers(list: TierState[]): number {
   const entries: Record<string, number> = {};
-  for (const t of list) if (t.ready) entries[t.key] = t.reward;
+  let got = 0;
+  for (const t of list) {
+    if (!t.ready) continue;
+    entries[t.key] = t.reward;
+    got += t.reward - t.paid;
+  }
   if (Object.keys(entries).length) addEntries(entries);
-  return Object.values(entries).reduce((a, b) => a + b, 0);
+  return got;
 }
 
 // ---- 合計（最後に読んだ値を覚えておく。オフラインでも出せるように） ----

@@ -519,6 +519,8 @@ export function ownedTags(uid: string | undefined): string[] {
   const out = TAG_ITEMS.filter((x) => isOwned(x.id)).map((x) => x.tag);
   // 実績の報酬のタグは、その実績を受け取っていれば持っている
   const ach = TAGS.filter((t) => t.ach && `a:${t.ach}` in settings.gumi).map((t) => t.id);
-  const extra = [...(uid && isDeveloper(uid) ? ['dev'] : []), ...grantedTags(uid), ...ach];
+  // みんなのイベントの報酬のタグは、その段階を受け取っていれば持っている
+  const tier = TAGS.filter((t) => t.tier && t.tier in settings.gumi).map((t) => t.id);
+  const extra = [...(uid && isDeveloper(uid) ? ['dev'] : []), ...grantedTags(uid), ...ach, ...tier];
   return [...new Set([...extra, ...out])];
 }
