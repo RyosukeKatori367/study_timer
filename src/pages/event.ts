@@ -10,7 +10,7 @@ import { emblemSvg, introUnseen, playSeasonIntro } from './season-intro';
 import { dateKey } from '../cloud/model';
 import { GUMI_CHANGE, STUDY_BLOCK, balance, STUDY_BONUS, fmtGumi, nextStudyBonusIn } from '../gumi';
 import { NEWS, isNewNews, markNewsSeen } from '../news';
-import { claimQuest, dailyAllClear, dailyQuests, sundayBonus, weekInfo, weeklyQuests, type Quest } from '../quests';
+import { SUNDAY_BONUS, claimQuest, claimSunday, dailyAllClear, dailyQuests, sundayBonus, weekInfo, weeklyQuests, type Quest } from '../quests';
 import { getSessions, saveSettings, settings } from '../store';
 import { summarize } from '../summary';
 import { PLANS_CHANGE, dayPlans, leftovers, todayKey } from '../planbook';
@@ -199,10 +199,19 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     const done = weekly.filter((q) => q.done).length;
     const open = boxOpen.week;
     const sunRow = sun.today
-      ? questRow({ key: sun.key, title: '日曜ボーナス：1時間 勉強する', reward: sun.reward, done: sun.done, claimed: sun.claimed, value: sun.value, target: sun.target, unit: 'ms' })
+      ? questRow({
+          key: sun.key,
+          title: `日曜ボーナス：1時間ごとに${SUNDAY_BONUS}（何回でも）${sun.got ? `・今日${sun.got}回` : ''}`,
+          reward: sun.reward,
+          done: sun.done,
+          claimed: false,
+          value: sun.value,
+          target: sun.target,
+          unit: 'ms',
+        })
       : `<div class="q-row later">
            <span class="q-check" aria-hidden="true"></span>
-           <span class="q-main"><span class="q-title">日曜ボーナス（${md(sun.day)}）</span><span class="q-prog">日曜日に1時間 勉強すると もらえる</span></span>
+           <span class="q-main"><span class="q-title">日曜ボーナス（${md(sun.day)}）</span><span class="q-prog">日曜日は1時間 勉強するごとに もらえる（何回でも）</span></span>
            <span class="q-reward">+${sun.reward}</span>
          </div>`;
     return `
@@ -570,6 +579,12 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         const now = Date.now();
         const all = dailyAllClear(now);
         const list: (Quest | typeof all)[] = [...dailyQuests(now), ...weeklyQuests(now), all, sundayBonus(now)];
+        if (b.dataset.claim!.startsWith('u:')) {
+          const got = claimSunday(now);
+          if (got) toast(`+${got}グミ（日曜ボーナス）`);
+          render();
+          return;
+        }
         const q = list.find((x) => x.key === b.dataset.claim);
         if (q && claimQuest(q)) toast(`+${q.reward}グミ`);
         render();

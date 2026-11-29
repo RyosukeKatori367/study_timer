@@ -89,6 +89,18 @@ describe('日曜ボーナス', () => {
     expect(sundayBonus(sun)).toMatchObject({ today: true, day: '2026-11-29', done: false, key: 'u:2026-11-29' });
     const start = new Date(2026, 10, 29, 10, 0).getTime();
     addSession({ id: 'sun1', mode: 'stopwatch', start, end: start + 61 * 60000, studyMs: 61 * 60000, laps: [], firstLap: 1 });
-    expect(sundayBonus(sun)).toMatchObject({ done: true, claimed: false });
+    expect(sundayBonus(sun)).toMatchObject({ done: true, claimed: false, hours: 1, reward: 30 });
+  });
+  it('1時間ごとに何回でも', async () => {
+    const { sundayBonus, claimSunday } = await import('./quests');
+    const { addSession } = await import('./store');
+    const sun = new Date(2026, 10, 29, 22, 0).getTime();
+    const start = new Date(2026, 10, 29, 12, 0).getTime();
+    addSession({ id: 'sun2', mode: 'stopwatch', start, end: start + 125 * 60000, studyMs: 125 * 60000, laps: [], firstLap: 1 });
+    // 61分 + 125分 = 3時間6分 → 3回
+    expect(sundayBonus(sun)).toMatchObject({ hours: 3, got: 0, reward: 90, done: true });
+    expect(claimSunday(sun)).toBe(90);
+    expect(sundayBonus(sun)).toMatchObject({ hours: 3, got: 3, done: false, key: 'u:2026-11-29:4' });
+    expect(claimSunday(sun)).toBe(0);
   });
 });

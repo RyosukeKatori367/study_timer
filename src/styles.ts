@@ -326,55 +326,95 @@ export interface DrawResult {
   refund: number;
 }
 
+/**
+ * かぶらない引き方（2026-11-29、ユーザーの希望）。
+ * レア度ごとの重みは「もとの確率 × まだ持っていない数 / そのレア度の数」。集めるほど、そのレア度は出にくくなり、
+ * 持っていないものだけが出る（かぶりは、全部そろったあとだけ）。
+ */
+function weights<R extends string>(rarities: readonly R[], rate: Record<R, number>, pool: (r: R) => StyleItem[], owned: (id: string) => boolean) {
+  return rarities.map((r) => {
+    const all = pool(r);
+    const fresh = all.filter((x) => !owned(x.id));
+    return { r, all, fresh, w: all.length ? (rate[r] * fresh.length) / all.length : 0 };
+  });
+}
+
+function pickWeighted<R extends string>(
+  rarities: readonly R[],
+  rate: Record<R, number>,
+  pool: (r: R) => StyleItem[],
+  owned: (id: string) => boolean,
+  rand: () => number,
+  refund: (r: R) => number,
+): DrawResult {
+  const ws = weights(rarities, rate, pool, owned);
+  const total = ws.reduce((t, x) => t + x.w, 0);
+  if (total <= 0) {
+    // 全部そろっていたら、もとの確率でかぶり
+    let roll = rand() * rarities.reduce((t, r) => t + rate[r], 0);
+    let pick = ws.find((x) => x.all.length) ?? ws[0];
+    for (const x of ws) {
+      if (!x.all.length) continue;
+      roll -= rate[x.r];
+      if (roll < 0) {
+        pick = x;
+        break;
+      }
+    }
+    const item = pick.all[Math.min(pick.all.length - 1, Math.floor(rand() * pick.all.length))];
+    return { item, dupe: true, refund: refund(pick.r) };
+  }
+  let roll = rand() * total;
+  let pick = ws.filter((x) => x.w > 0).at(-1)!;
+  for (const x of ws) {
+    if (x.w <= 0) continue;
+    roll -= x.w;
+    if (roll < 0) {
+      pick = x;
+      break;
+    }
+  }
+  const item = pick.fresh[Math.min(pick.fresh.length - 1, Math.floor(rand() * pick.fresh.length))];
+  return { item, dupe: false, refund: 0 };
+}
+
+/** 次に引くときの確率（%）：レア度ごと・1つずつ・かぶり */
+function ratesOf<R extends string>(rarities: readonly R[], rate: Record<R, number>, pool: (r: R) => StyleItem[], owned: (id: string) => boolean) {
+  const ws = weights(rarities, rate, pool, owned);
+  const total = ws.reduce((t, x) => t + x.w, 0);
+  const rarity: Record<string, number> = {};
+  const item = new Map<string, number>();
+  for (const x of ws) {
+    rarity[x.r] = total > 0 ? (x.w / total) * 100 : 0;
+    for (const y of x.fresh) item.set(y.id, total > 0 ? (x.w / total / x.fresh.length) * 100 : 0);
+  }
+  return { rarity, item, dupe: total > 0 ? 0 : 100 };
+}
+
 /** 1回引く（持っているかどうかは owned で調べる） */
 export function pickReward(owned: (id: string) => boolean, rand: () => number = Math.random): DrawResult {
-  const rarity = pickRarity(rand);
-  const pool = GACHA_ITEMS.filter((x) => x.rarity === rarity);
-  const fresh = pool.filter((x) => !owned(x.id));
-  const list = fresh.length ? fresh : pool;
-  const item = list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
-  const dupe = fresh.length === 0;
-  return { item, dupe, refund: dupe ? REFUND[rarity] : 0 };
+  return pickWeighted(GACHA_RARITIES, RARITY_RATE, (r) => GACHA_ITEMS.filter((x) => x.rarity === r), owned, rand, (r) => REFUND[r]);
 }
 
 // ---- 期間限定ガチャ ----
-// そのシーズンのあいだだけ引ける。出るのはそのシーズンの限定のもの（R・SR・SSR）だけ。値段はいつものガチャと同じ。
+// そのシーズン（バナー）のあいだだけ引ける。出るのはそのバナーの限定のもの（R・SR・SSR）だけ。値段はいつものガチャと同じ。
 
 export const LIMITED_RARITIES = ['R', 'SR', 'SSR'] as const;
-/** 期間限定ガチャのレア度ごとの確率（%） */
+/** 期間限定ガチャのレア度ごとのもとの確率（%） */
 export const LIMITED_RATE: Record<(typeof LIMITED_RARITIES)[number], number> = { R: 60, SR: 32, SSR: 8 };
 
 /** 期間限定ガチャを1回引く */
 export function pickLimited(season: string, owned: (id: string) => boolean, rand: () => number = Math.random): DrawResult {
-  let roll = rand() * 100;
-  let rarity: (typeof LIMITED_RARITIES)[number] = 'R';
-  for (const r of LIMITED_RARITIES) {
-    roll -= LIMITED_RATE[r];
-    if (roll < 0) {
-      rarity = r;
-      break;
-    }
-  }
-  const pool = limitedItems(season).filter((x) => x.rarity === rarity);
-  const fresh = pool.filter((x) => !owned(x.id));
-  const list = fresh.length ? fresh : pool;
-  const item = list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
-  const dupe = fresh.length === 0;
-  return { item, dupe, refund: dupe ? REFUND[rarity] : 0 };
+  return pickWeighted(LIMITED_RARITIES, LIMITED_RATE, (r) => limitedItems(season).filter((x) => x.rarity === r), owned, rand, (r) => REFUND[r]);
 }
+
+/** 期間限定ガチャの、次に引くときの確率 */
+export const limitedRates = (season: string, owned: (id: string) => boolean = isOwned) =>
+  ratesOf(LIMITED_RARITIES, LIMITED_RATE, (r) => limitedItems(season).filter((x) => x.rarity === r), owned);
 
 /** 次に引くときの確率（レア度ごと・1つずつ・かぶり） */
 export function currentRates(owned: (id: string) => boolean = isOwned): { rarity: Record<string, number>; item: Map<string, number>; dupe: number } {
-  const rarity: Record<string, number> = {};
-  const item = new Map<string, number>();
-  let dupe = 0;
-  for (const r of GACHA_RARITIES) {
-    rarity[r] = RARITY_RATE[r];
-    const fresh = GACHA_ITEMS.filter((x) => x.rarity === r && !owned(x.id));
-    if (fresh.length === 0) dupe += RARITY_RATE[r];
-    for (const x of fresh) item.set(x.id, RARITY_RATE[r] / fresh.length);
-  }
-  return { rarity, item, dupe };
+  return ratesOf(GACHA_RARITIES, RARITY_RATE, (r) => GACHA_ITEMS.filter((x) => x.rarity === r), owned);
 }
 
 /** まだ持っていないもの（ガチャで出るもののうち） */

@@ -164,14 +164,21 @@ export function weeklyQuests(now = Date.now()): Quest[] {
 }
 
 // ---- 日曜ボーナス ----
-// 日曜日（1日の区切りで数えた日）に1時間 勉強すると 30グミ。
+// 日曜日（1日の区切りで数えた日）は、1時間 勉強するごとに 30グミ（何回でも。日曜だけ効率アップ、2026-11-29 ユーザーの指定）。
+// 台帳のキーは 1時間目 u:<日>、2時間目から u:<日>:2, u:<日>:3 …
 
 export const SUNDAY_BONUS = 30;
 export const SUNDAY_TARGET = HOUR;
 
 export interface SundayBonus {
+  /** 次に受け取るキー */
   key: string;
+  /** 今受け取れるグミ（なければ1回分） */
   reward: number;
+  /** 今日、勉強した時間で受け取れる回数（時間） */
+  hours: number;
+  /** もう受け取った回数 */
+  got: number;
   /** 今日が日曜日 */
   today: boolean;
   /** 次の（今日が日曜なら今日の）日曜日 '2026-11-29' */
@@ -191,8 +198,33 @@ export function sundayBonus(now = Date.now()): SundayBonus {
   const isSunday = dow === 0;
   const k = dayKeyFn();
   const value = isSunday ? getSessions().reduce((t, s) => t + (k(s.start) === today ? s.studyMs : 0), 0) : 0;
-  const key = `u:${day}`;
-  return { key, reward: SUNDAY_BONUS, today: isSunday, day, value, target: SUNDAY_TARGET, done: isSunday && value >= SUNDAY_TARGET, claimed: hasEntry(key) };
+  const hours = isSunday ? Math.floor(value / SUNDAY_TARGET) : 0;
+  let got = 0;
+  while (hasEntry(sundayKey(day, got + 1))) got++;
+  const ready = Math.max(0, hours - got);
+  return {
+    key: sundayKey(day, got + 1),
+    reward: SUNDAY_BONUS * Math.max(1, ready),
+    hours,
+    got,
+    today: isSunday,
+    day,
+    value,
+    // 受け取れるものがあればそこまで、なければ次の1時間まで
+    target: ready ? hours * SUNDAY_TARGET : (hours + 1) * SUNDAY_TARGET,
+    done: ready > 0,
+    claimed: false,
+  };
+}
+
+const sundayKey = (day: string, n: number) => (n <= 1 ? `u:${day}` : `u:${day}:${n}`);
+
+/** 日曜ボーナスをまとめて受け取る。もらえたグミ */
+export function claimSunday(now = Date.now()): number {
+  const s = sundayBonus(now);
+  let total = 0;
+  for (let n = s.got + 1; n <= s.hours; n++) if (earn(sundayKey(s.day, n), SUNDAY_BONUS)) total += SUNDAY_BONUS;
+  return total;
 }
 
 /** 受け取る。もらえたら true */

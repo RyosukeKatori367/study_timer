@@ -141,7 +141,7 @@ export function openRates(): void {
     const all = GACHA_ITEMS.filter((x) => x.rarity === r);
     const left = all.filter((x) => !isOwned(x.id));
     return `<tr><td>${rarityTag(r)}</td><td>${RARITY_RATE[r]}%</td><td>${left.length}/${all.length}</td><td class="now">${
-      left.length ? 'まだのもの' : `かぶり +${REFUND[r]}`
+      left.length ? pct(now.rarity[r] ?? 0) : 'そろった'
     }</td></tr>`;
   }).join('');
   const lists = GACHA_RARITIES.map((r) => {
@@ -168,13 +168,14 @@ export function openRates(): void {
       </div>
       <div class="prose">
         <p>グミガチャは1回 ${GACHA_COST}グミ、10回 ${GACHA10_COST.toLocaleString()}グミです。テーマ・模様・タグのどれかが出ます。</p>
-        <p>先にレア度を下の確率で決め、そのレア度のまだ持っていないものから、同じ確率で1つ選びます。そのレア度を全部持っていたら「かぶり」になり、グミが少し返ってきます。レア度の確率は、集めても変わりません。ベースカラーは、はじめから使えるのでガチャには出ません。</p>
+        <p><b>かぶりません。</b>出るのは、まだ持っていないものだけです。</p>
+        <p>レア度は「もとの確率 × まだ持っていない数の割合」で決まります。集めたレア度ほど出にくくなり、そろったレア度は出なくなります（そのぶん、ほかのレア度が出やすくなります）。レア度が決まったら、そのレア度のまだ持っていないものから同じ確率で1つ。全部そろったあとだけ「かぶり」になり、グミが返ってきます（N ${REFUND.N}・R ${REFUND.R}・SR ${REFUND.SR}・SSR ${REFUND.SSR}・SECRET ${REFUND.SECRET}・LEGEND ${REFUND.LEGEND}）。ベースカラーは、はじめから使えるのでガチャには出ません。</p>
       </div>
       <table class="rate-table">
-        <thead><tr><th>レア度</th><th>確率</th><th>残り</th><th>出るもの</th></tr></thead>
+        <thead><tr><th>レア度</th><th>もと</th><th>残り</th><th>今の確率</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      <p class="sns-note">今のあなたが次に引いたとき、かぶりになる確率は ${pct(now.dupe)} です</p>
+      <p class="sns-note">今の確率は、あなたが次に引いたときの確率です${now.dupe ? '（全部そろったので、かぶりになります）' : ''}</p>
       <div class="sns-card rate-lists">${lists}</div>
       <p class="sns-note">1つずつの確率は、次に引くときにそれが出る確率です</p>
     </div>`;

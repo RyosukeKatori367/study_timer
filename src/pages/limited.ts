@@ -10,7 +10,7 @@ import {
   GACHA_COST,
   LIMITED_RARITIES,
   LIMITED_RATE,
-  REFUND,
+  limitedRates,
   currentTheme,
   isOwned,
   limitedItems,
@@ -33,6 +33,7 @@ function flakeSvg(size: number): string {
   return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${arms}<circle cx="24" cy="24" r="3" fill="currentColor" stroke="none"/></svg>`;
 }
 
+const pct1 = (p: number): string => (p >= 1 ? `${p.toFixed(1)}%` : `${p.toFixed(2)}%`);
 const emblemOf = (b: Banner, size: number): string => (b.kind === 'pickup' ? flakeSvg(size) : emblemSvg(size, b.look));
 const lookClass = (b: Banner): string => (b.kind === 'pickup' ? ` pickup-${esc(b.look ?? '')}` : ` season-${esc(b.look ?? '')}`);
 const kindName = (b: Banner): string => (b.kind === 'pickup' ? 'ピックアップガチャ' : '期間限定ガチャ');
@@ -74,6 +75,7 @@ export function openLimitedGacha(id?: string): void {
     const have = balance();
     const owned = items.filter((x) => isOwned(x.id)).length;
     const order = [...LIMITED_RARITIES].reverse();
+    const rates = limitedRates(s.id);
     root.innerHTML = `
       <div class="sns">
         <div class="sns-head">
@@ -98,7 +100,7 @@ export function openLimitedGacha(id?: string): void {
             const list = items.filter((x) => x.rarity === r);
             return `
           <section class="lim-group">
-            <div class="lim-group-head">${rarityTag(r)}<span>${LIMITED_RATE[r]}%</span><span class="head-note">全部そろったら かぶり +${REFUND[r]}</span></div>
+            <div class="lim-group-head">${rarityTag(r)}<span>${pct1(rates.rarity[r] ?? 0)}</span><span class="head-note">もと ${LIMITED_RATE[r]}%・かぶらない</span></div>
             <div class="style-grid">${list
               .map(
                 (x) => `

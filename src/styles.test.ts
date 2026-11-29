@@ -41,9 +41,27 @@ describe('グミガチャ', () => {
     expect(fresh.dupe).toBe(0);
     const ownN = new Set(GACHA_ITEMS.filter((x) => x.rarity === 'N').map((x) => x.id));
     const noN = currentRates((id) => ownN.has(id));
-    expect(noN.dupe).toBeCloseTo(50);
-    expect(noN.rarity.R).toBe(30); // ほかのレア度の確率は変わらない
-    expect(sum(noN.item) + noN.dupe).toBeCloseTo(100, 6);
+    // N がそろったら N は出ず、かぶりもない。ほかのレア度が出やすくなる
+    expect(noN.dupe).toBe(0);
+    expect(noN.rarity.N).toBe(0);
+    expect(noN.rarity.R).toBeCloseTo(60, 6);
+    expect(sum(noN.item)).toBeCloseTo(100, 6);
+  });
+  it('かぶらない：N を全部持っていたら、N 以外のまだ持っていないものが出る', () => {
+    const ownN = new Set(GACHA_ITEMS.filter((x) => x.rarity === 'N').map((x) => x.id));
+    for (const v of [0, 0.3, 0.6, 0.99]) {
+      const r = pickReward((id) => ownN.has(id), () => v);
+      expect(r.dupe).toBe(false);
+      expect(r.item.rarity).not.toBe('N');
+    }
+  });
+  it('集めたレア度ほど出にくい（残りの割合）', () => {
+    const half = new Set(GACHA_ITEMS.filter((x) => x.rarity === 'N').filter((_, i) => i % 2 === 0).map((x) => x.id));
+    const n = GACHA_ITEMS.filter((x) => x.rarity === 'N').length;
+    const left = n - half.size;
+    const r = currentRates((id) => half.has(id));
+    const wN = (50 * left) / n;
+    expect(r.rarity.N).toBeCloseTo((wN / (wN + 50)) * 100, 6);
   });
   it('全部で176種類（テーマと模様が100・タグ52・期間限定9・ピックアップ15）、ベースカラー12・シークレット1', () => {
     expect(ALL_ITEMS.length).toBe(176);
