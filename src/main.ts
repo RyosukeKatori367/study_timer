@@ -23,6 +23,7 @@ import { GUMI_CHANGE, fmtGumi, loginStatus, syncStudyBonus } from './gumi';
 import { unseenNews } from './news';
 import { PLANS_CHANGE } from './planbook';
 import { initBgFx } from './bgfx-app';
+import { openGifts } from './gifts';
 import { claimableQuests } from './quests';
 import { applyStyle } from './styles';
 import { requestPersistence } from './store';
@@ -163,7 +164,7 @@ function setBadge(view: ViewName, on: boolean): void {
 
 function updateBadges(): void {
   try {
-    setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() > 0);
+    setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() + openGifts().length > 0);
     setBadge('my', claimableAchievements().length > 0);
   } catch (e) {
     console.warn(e);
