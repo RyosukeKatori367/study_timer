@@ -2330,6 +2330,94 @@ textarea.input {
   margin-bottom: 4px;
 }
 
+/* 今いるかどうか（アイコンの右下の点と、「勉強中・32分」などの文字） */
+.av-pres {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.sns-hero .av-pres .av {
+  margin-bottom: 0;
+}
+
+.sns-hero .av-pres {
+  margin-bottom: 4px;
+}
+
+.pres-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 30%;
+  height: 30%;
+  min-width: 10px;
+  min-height: 10px;
+  max-width: 16px;
+  max-height: 16px;
+  border-radius: 50%;
+  border: 2px solid #1c1c1e;
+  box-sizing: border-box;
+}
+
+.pres-dot.none,
+.pres-dot.away {
+  display: none;
+}
+
+.pres-dot.on {
+  background: #30d158;
+}
+
+.pres-dot.run {
+  background: #30d158;
+  box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.7);
+  animation: pres-pulse 2s ease-out infinite;
+}
+
+@keyframes pres-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.6); }
+  70% { box-shadow: 0 0 0 6px rgba(48, 209, 88, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pres-dot.run { animation: none; }
+}
+
+.pres-text.none {
+  display: none;
+}
+
+.pres-text.on,
+.pres-text.run {
+  color: #30d158;
+}
+
+.pres-text.away {
+  color: #8e8e93;
+}
+
+.sns-row-main > .pres-text {
+  display: block;
+  font-size: 12px;
+}
+
+.sns-row-main > .pres-text.none {
+  display: none;
+}
+
+.pres-text.mem-pres {
+  position: relative;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pres-now {
+  color: #30d158;
+}
+
 /* 一覧の行 */
 .sns-row {
   width: 100%;
@@ -2654,7 +2742,8 @@ button.sns-row:active {
 }
 
 .rank-row .rank,
-.rank-row > .av {
+.rank-row > .av,
+.rank-row > .av-pres {
   margin-top: 2px;
 }
 
@@ -2663,7 +2752,8 @@ button.sns-row:active {
 }
 
 .rank-row.zero .rank,
-.rank-row.zero > .av {
+.rank-row.zero > .av,
+.rank-row.zero > .av-pres {
   margin-top: 0;
 }
 

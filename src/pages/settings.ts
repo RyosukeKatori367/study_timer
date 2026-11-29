@@ -20,7 +20,7 @@ import { pickDrums, pickOption } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { disableTilt, enableTilt } from '../tilt';
 
-type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'leaveTrack' | 'bgAnim';
+type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'leaveTrack' | 'bgAnim' | 'presence';
 
 interface ToggleRow {
   kind: 'toggle';

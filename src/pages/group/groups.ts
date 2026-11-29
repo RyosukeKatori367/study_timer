@@ -9,7 +9,7 @@ import { toast } from '../../ui/toast';
 import { profileScreen } from './account';
 import { chatSeenKey } from './chat';
 import { rememberGroups } from './compose';
-import { badgeText } from './fmt';
+import { badgeText, presenceOf } from './fmt';
 import { timelineScreen } from './timeline';
 import { busy, field, groupIcon, header, hueSlider, type Nav, type Screen } from './ui';
 
@@ -102,7 +102,8 @@ export async function listScreen(nav: Nav): Promise<Screen> {
       .getMembers(g.id)
       .then((ms) => {
         const n = ms.filter((m) => (m.days?.[today] ?? 0) > 0).length;
-        $('[data-sub]', row).textContent = `${ms.length}人・今日 ${n}人が勉強`;
+        const now = ms.filter((m) => presenceOf(m).kind === 'run').length;
+        $('[data-sub]', row).textContent = `${ms.length}人・今日 ${n}人が勉強${now ? `・いま${now}人が勉強中` : ''}`;
       })
       .catch(() => undefined);
     // 新しい投稿とメッセージの数（初めて見るグループは、入ったときより前を新着にしない）

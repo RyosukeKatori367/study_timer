@@ -4,6 +4,7 @@ import { api } from '../../cloud/api';
 import { errorMessage } from '../../cloud/account';
 import { firstGrapheme, iconColors, type Icon } from '../../cloud/model';
 import { tagsHtml } from '../../tags';
+import { presenceOf } from './fmt';
 import { esc, html } from '../../ui/dom';
 import { toast } from '../../ui/toast';
 
@@ -14,6 +15,57 @@ export function avatar(icon: Icon, size = 36): string {
     ? `<img src="${esc(icon.img)}" alt="" draggable="false">`
     : `<span>${esc(icon.c || '?')}</span>`;
   return `<span class="av" style="--s:${size}px;background:${bg};color:${fg}" aria-hidden="true">${inner}</span>`;
+}
+
+// ---- 今いるかどうか ----
+
+type Pres = { uid: string; seen?: unknown; act?: string; runFrom?: number };
+
+/** アイコンの右下の点（勉強中＝光る緑、オンライン＝緑、それ以外は出さない） */
+export function presenceDot(m: Pres): string {
+  const p = presenceOf(m);
+  return `<span class="pres-dot ${p.kind}" data-pres-dot="${esc(m.uid)}" aria-hidden="true"></span>`;
+}
+
+/** 「勉強中・32分」「オンライン」「5分前」 */
+export function presenceLabel(m: Pres, cls = ''): string {
+  const p = presenceOf(m);
+  return `<span class="pres-text ${p.kind}${cls ? ` ${cls}` : ''}" data-pres-text="${esc(m.uid)}">${esc(p.text)}</span>`;
+}
+
+/** アイコンに点を付けたもの */
+export const avatarWithPresence = (icon: Icon, m: Pres, size = 36): string =>
+  `<span class="av-pres">${avatar(icon, size)}${presenceDot(m)}</span>`;
+
+/** 点と文字だけ今の様子に直す（描き直さないので、スクロールの位置も画像もそのまま） */
+export function patchPresence(root: HTMLElement, get: (uid: string) => Pres | undefined): void {
+  root.querySelectorAll<HTMLElement>('[data-pres-dot]').forEach((el) => {
+    const m = get(el.dataset.presDot!);
+    if (m) el.className = `pres-dot ${presenceOf(m).kind}`;
+  });
+  root.querySelectorAll<HTMLElement>('[data-pres-text]').forEach((el) => {
+    const m = get(el.dataset.presText!);
+    if (!m) return;
+    const p = presenceOf(m);
+    el.className = el.className.replace(/\b(run|on|away|none)\b/, p.kind);
+    el.textContent = p.text;
+  });
+}
+
+/** 1分ごとに点と文字を直す。止める関数を返す */
+export function tickPresence(root: HTMLElement, get: (uid: string) => Pres | undefined): () => void {
+  const t = setInterval(() => patchPresence(root, get), 60_000);
+  return () => clearInterval(t);
+}
+
+/** メンバーの一覧のうち、今いるかどうか（seen・act・runFrom）のほかは変わっていないか */
+export function onlyPresenceChanged(a: readonly object[], b: readonly object[]): boolean {
+  if (a.length !== b.length) return false;
+  const strip = (m: object) => {
+    const { seen: _s, act: _a, runFrom: _r, ...rest } = m as Record<string, unknown>;
+    return JSON.stringify(rest);
+  };
+  return a.every((m, i) => strip(m) === strip(b[i]));
 }
 
 /** 角の丸い四角のアイコン（グループ）。名前の最初の1文字 */

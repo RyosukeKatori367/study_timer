@@ -169,6 +169,12 @@ export interface MemberDoc {
   bio?: string;
   goal?: string;
   lastStudyAt: number;
+  /** 今いるかどうか（src/cloud/presence.ts）。seen は最後に送った時刻（サーバーの時刻） */
+  seen?: unknown;
+  /** on＝開いている・run＝計測中・off＝閉じた・hide＝見せない */
+  act?: 'on' | 'run' | 'off' | 'hide';
+  /** 計測を始めた時刻（act が run のとき） */
+  runFrom?: number;
 }
 
 /** invites/{code}。参加前のプレビューに出すもの */

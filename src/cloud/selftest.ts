@@ -251,6 +251,18 @@ async function run(): Promise<void> {
         mats: Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, {}])),
       }),
     );
+    await allow('今いるかどうかを書ける（サーバーの時刻）', () =>
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { seen: F.serverTimestamp(), act: 'run', runFrom: Date.now() }),
+    );
+    await deny('今いるかどうかの時刻はごまかせない', () =>
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { seen: F.Timestamp.fromMillis(Date.now() + 3600_000), act: 'on' }),
+    );
+    await deny('知らない様子は書けない', () =>
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { act: 'sleep' }),
+    );
+    await allow('見せないにすると時刻を消せる', () =>
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { act: 'hide', seen: F.deleteField(), runFrom: F.deleteField() }),
+    );
     await deny('日ごとの時間は14日分まで', () =>
       F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), {
         days: Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, 1])),

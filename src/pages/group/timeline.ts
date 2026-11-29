@@ -15,10 +15,10 @@ import { memberScreen } from './member';
 import { $, esc, html } from '../../ui/dom';
 import { pickList } from '../../ui/sheet';
 import { toast } from '../../ui/toast';
-import { MODE_LABEL, likeNames, postTime, timeRange } from './fmt';
+import { MODE_LABEL, likeNames, postTime, presenceOf, timeRange } from './fmt';
 import { chatSeenKey, createChat } from './chat';
 import { codeScreen, editScreen, markSeen, seenAt } from './groups';
-import { avatar, busy, groupIcon, header, nameHtml, type Nav, type Screen } from './ui';
+import { avatar, avatarWithPresence, busy, groupIcon, header, nameHtml, onlyPresenceChanged, patchPresence, presenceLabel, tickPresence, type Nav, type Screen } from './ui';
 
 let tab: 'timeline' | 'ranking' | 'chat' = 'timeline';
 
@@ -206,6 +206,7 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
     const rows = ranking([...ctx.members.values()], keys);
     const active = rows.filter((r) => r.ms > 0);
     const total = active.reduce((a, r) => a + r.ms, 0);
+    const studyingNow = rows.filter((r) => presenceOf(r.item).kind === 'run').length;
     // 横軸（時間）は、いちばん長い人に合わせたきりのいい目盛り
     const axis = chartAxis(Math.max(1, ...rows.map((r) => r.ms)));
     const ticks = [0, ...axis.ticks];
@@ -223,7 +224,9 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
         <button type="button" data-range="today" aria-pressed="${range === 'today'}">今日</button>
         <button type="button" data-range="week" aria-pressed="${range === 'week'}">今週</button>
       </div>
-      <div class="sns-summary" style="margin-bottom:8px"><span>${active.length}人が勉強</span><span>みんなで ${esc(fmtHM(total))}</span></div>
+      <div class="sns-summary" style="margin-bottom:8px"><span>${active.length}人が勉強${
+        studyingNow ? `<span class="pres-now">・いま${studyingNow}人が勉強中</span>` : ''
+      }</span><span>みんなで ${esc(fmtHM(total))}</span></div>
       <div class="sns-card rank-chart">
         <div class="rank-axis" aria-hidden="true">${tickHtml}</div>
         ${rows
@@ -235,7 +238,7 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
           <button type="button" class="sns-row rank-row has-tb${r.ms > 0 && r.rank <= 3 ? ' top' : ''}${r.item.uid === me() ? ' mine' : ''}${r.ms === 0 ? ' zero' : ''}" data-rank="${esc(r.item.uid)}" aria-label="${esc(r.item.name)} ${esc(fmtHM(r.ms))}・統計を見る">
             ${bannerHtml(r.item.style)}
             <span class="rank">${r.ms > 0 ? r.rank : '–'}</span>
-            ${avatar(r.item.icon, 36)}
+            ${avatarWithPresence(r.item.icon, r.item, 36)}
             <span class="sns-row-main">
               <span class="rank-line">
                 <span class="sns-row-title">${nameHtml(r.item.uid, r.item.name, { owner: ctx.group?.ownerId === r.item.uid, tag: r.item.tag })}</span>
@@ -289,8 +292,13 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
       render();
     }),
     api.watchMembers(gid, (list) => {
+      // 今いるかどうかだけ変わったときは、点と文字だけ直す（タイムラインを描き直さない）
+      const same = onlyPresenceChanged([...ctx.members.values()], list);
       ctx.members = new Map(list.map((m) => [m.uid, m]));
-      render();
+      if (same) {
+        patchPresence(el, (uid) => ctx.members.get(uid));
+        if (tab === 'ranking') render();
+      } else render();
     }),
     api.watchTimeline(gid, (list) => {
       posts = list;
@@ -311,10 +319,12 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
     el.closest('.view')?.scrollTo({ top: 0, behavior: 'smooth' });
   };
   document.addEventListener(GROUP_TOP, toTop);
+  const stopTick = tickPresence(el, (uid) => ctx.members.get(uid));
   return {
     el,
     dispose: () => {
       stops.forEach((s) => s());
+      stopTick();
       chat.dispose();
       document.removeEventListener(GROUP_TOP, toTop);
     },
@@ -447,8 +457,8 @@ export async function groupSettingsScreen(nav: Nav, gid: string): Promise<Screen
               const ms = sumDays(m.days, today);
               return `<button type="button" class="sns-row has-tb" data-uid="${esc(m.uid)}">
                 ${bannerHtml(m.style)}
-                ${avatar(m.icon, 36)}
-                <span class="sns-row-main"><span class="sns-row-title">${nameHtml(m.uid, m.name, { owner: m.uid === group!.ownerId, tag: m.tag })}</span></span>
+                ${avatarWithPresence(m.icon, m, 36)}
+                <span class="sns-row-main"><span class="sns-row-title">${nameHtml(m.uid, m.name, { owner: m.uid === group!.ownerId, tag: m.tag })}</span>${presenceLabel(m, 'sns-row-sub')}</span>
                 <span class="sns-row-end">${ms > 0 ? `今日 ${esc(fmtHM(ms))}` : '—'}<span class="chevron" aria-hidden="true">›</span></span>
               </button>`;
             })
@@ -505,9 +515,18 @@ export async function groupSettingsScreen(nav: Nav, gid: string): Promise<Screen
       render();
     }),
     api.watchMembers(gid, (list) => {
+      const same = onlyPresenceChanged(members, list);
       members = list;
-      render();
+      if (same) patchPresence(el, (uid) => members.find((m) => m.uid === uid));
+      else render();
     }),
   ]);
-  return { el, dispose: () => stops.forEach((s) => s()) };
+  const stopTick = tickPresence(el, (uid) => members.find((m) => m.uid === uid));
+  return {
+    el,
+    dispose: () => {
+      stops.forEach((s) => s());
+      stopTick();
+    },
+  };
 }

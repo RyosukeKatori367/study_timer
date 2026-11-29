@@ -1,13 +1,14 @@
 // グループ機能とバックアップの入り口。main.ts から initCloud を呼ぶ。
 // 画面（グループタブ・投稿の確認など）は、ここに並べた関数を使う。
 
-import { onStoreChange } from '../store';
+import { onStoreChange, settings } from '../store';
 import { USER_CHANGE, cloudUser, deleteLogin, reauth, startCloud } from './account';
 import { fb } from './firebase';
 import { leaveGroup, publishStudy } from './groups';
 import { deleteMyMessages } from './chat';
 import { deleteMyEvents, publishEvent } from './events';
 import { loadGrants } from './grants';
+import { presenceChanged, startPresence, stopPresence } from './presence';
 import { deleteMyPosts } from './posts';
 import { getProfile } from './profile';
 import { deleteBackup, onLocalChange, startSync, stopSync, syncSoon } from './sync';
@@ -20,13 +21,21 @@ export function initCloud(refresh: () => void): void {
   document.addEventListener(USER_CHANGE, () => {
     const u = cloudUser();
     if (u) void startSync(u.uid, refresh).then(afterSync);
-    else stopSync();
+    else {
+      stopSync();
+      stopPresence();
+    }
   });
 
   let publishTimer: ReturnType<typeof setTimeout> | undefined;
+  let presenceWas = settings.presence;
   onStoreChange((c) => {
     if (!cloudUser()) return;
     onLocalChange(c);
+    if (presenceWas !== settings.presence) {
+      presenceWas = settings.presence;
+      presenceChanged();
+    }
     if (c.kind !== 'state') publishAll();
     else {
       // 教材の名前や色を変えたときも、ランキングの色分けを直す（まとめて少しあとに送る）
@@ -66,6 +75,7 @@ function publishAll(): void {
 /** 起動・ログインしたとき（バックアップの読み込みのあと）。送るものと、配られたタグ */
 function afterSync(): void {
   publishAll();
+  startPresence();
   void loadGrants().catch((e) => console.warn('配られたタグを読めませんでした', e));
 }
 

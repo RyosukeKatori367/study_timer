@@ -55,3 +55,43 @@ export function likeNames(names: string[]): string {
 
 /** 新着の数（10 以上は 9+） */
 export const badgeText = (n: number): string => (n > 9 ? '9+' : String(n));
+
+// ---- 今いるかどうか（メンバー文書の seen・act・runFrom から） ----
+
+/** アプリを開いているあいだに「今いる」を送る間かく。これの2倍より古ければオンラインとは出さない */
+export const PRESENCE_BEAT_MS = 3 * MIN;
+const ONLINE_MS = 2 * PRESENCE_BEAT_MS + MIN;
+/** 計測中は送らない（画面を消して勉強していても「勉強中」のまま）。ただしこれより古ければ出さない */
+const RUN_MAX_MS = 5 * HOUR;
+
+export type PresenceKind = 'run' | 'on' | 'away' | 'none';
+export interface Presence {
+  kind: PresenceKind;
+  /** 「勉強中・32分」「オンライン」「5分前」（none は空） */
+  text: string;
+}
+
+const msOf = (v: unknown): number => {
+  if (typeof v === 'number') return v;
+  const t = v as { toMillis?: () => number } | null;
+  return typeof t?.toMillis === 'function' ? t.toMillis() : 0;
+};
+
+const shortDur = (ms: number): string => {
+  const m = Math.max(1, Math.floor(ms / MIN));
+  return m < 60 ? `${m}分` : `${Math.floor(m / 60)}時間${m % 60 ? `${m % 60}分` : ''}`;
+};
+
+export function presenceOf(m: { seen?: unknown; act?: string; runFrom?: number }, now = Date.now()): Presence {
+  const seen = msOf(m.seen);
+  if (!seen || m.act === 'hide') return { kind: 'none', text: '' };
+  const age = now - seen;
+  if (m.act === 'run' && age < RUN_MAX_MS) {
+    const from = m.runFrom && m.runFrom <= now ? m.runFrom : 0;
+    return { kind: 'run', text: from ? `勉強中・${shortDur(now - from)}` : '勉強中' };
+  }
+  if (m.act === 'on' && age < ONLINE_MS) return { kind: 'on', text: 'オンライン' };
+  // 計測中のまま閉じた人は、最後に計っていたところまでいたことにする
+  const rel = relTime(m.act === 'run' && m.runFrom ? Math.max(seen, Math.min(now, m.runFrom + RUN_MAX_MS)) : seen, now);
+  return rel ? { kind: 'away', text: rel === 'たった今' ? 'たった今' : rel } : { kind: 'none', text: '' };
+}

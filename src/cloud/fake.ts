@@ -96,7 +96,15 @@ function member(uid: string, todayMin: number, weekMin: number, joined: number):
     haru: { bio: '朝型。毎日5時起き', goal: '大阪大学 工学部' },
     dev: { bio: 'グミ勉つくってます', goal: '東京科学大学' },
   };
-  return { uid, name: p.name, icon: p.icon, joinedAt: joined, joinCode: '', days, mats: split(uid, days), sums, lastStudyAt: now, ...(matImgs ? { matImgs } : {}), ...tag, ...style, ...(prof[uid] ?? {}) };
+  // 今いるかどうか（見本）
+  const pres: Record<string, { seen: number; act: 'on' | 'run' | 'off'; runFrom?: number }> = {
+    me: { seen: now, act: 'on' },
+    haru: { seen: now - 20 * 60000, act: 'run', runFrom: now - 47 * 60000 },
+    dev: { seen: now - 60000, act: 'on' },
+    yuu: { seen: now - 25 * 60000, act: 'off' },
+    rin: { seen: now - 3 * 3600000, act: 'off' },
+  };
+  return { uid, name: p.name, icon: p.icon, joinedAt: joined, joinCode: '', days, mats: split(uid, days), sums, lastStudyAt: now, ...(matImgs ? { matImgs } : {}), ...tag, ...style, ...(prof[uid] ?? {}), ...(pres[uid] ?? {}) };
 }
 
 interface FakeGroup {

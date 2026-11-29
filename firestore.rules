@@ -177,7 +177,11 @@ service cloud.firestore {
           && getAfter(userPath(uid)).data.groupIds.size() <= 10;
 
         allow update: if isMe(uid)
-          && changed().hasOnly(['name', 'icon', 'tag', 'days', 'mats', 'matImgs', 'sums', 'style', 'bio', 'goal', 'lastStudyAt'])
+          && changed().hasOnly(['name', 'icon', 'tag', 'days', 'mats', 'matImgs', 'sums', 'style', 'bio', 'goal', 'lastStudyAt', 'seen', 'act', 'runFrom'])
+          // 今いるかどうか：時刻はサーバーの今だけ（消すのはいい）、様子は4つのどれか、計測の開始は数
+          && (!changed().hasAny(['seen']) || !('seen' in request.resource.data) || request.resource.data.seen == request.time)
+          && (!('act' in request.resource.data) || request.resource.data.act in ['on', 'run', 'off', 'hide'])
+          && (!('runFrom' in request.resource.data) || request.resource.data.runFrom is number)
           // ひとことと志望大学（プロフィールの写し。グループの人が見る）
           && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 120))
           && (!('goal' in request.resource.data) || (request.resource.data.goal is string && request.resource.data.goal.size() <= 30))

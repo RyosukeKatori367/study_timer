@@ -11,7 +11,7 @@ import { MATERIAL_CHANGE } from '../material';
 import { fmtHM } from '../../time';
 import { columnsHtml, donutHtml } from '../../ui/charts';
 import { $, esc, html } from '../../ui/dom';
-import { avatar, header, nameHtml, type Nav, type Screen } from './ui';
+import { avatarWithPresence, header, nameHtml, onlyPresenceChanged, patchPresence, presenceLabel, tickPresence, type Nav, type Screen } from './ui';
 
 /** その人の直近2週間の教材（名前と色。教材なしは除く） */
 function theirMaterials(m: Member): { key: string; n: string; c: string }[] {
@@ -79,8 +79,9 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
       <div class="sns">
         <div class="sns-card sns-hero has-tb" style="padding:20px 16px">
           ${bannerHtml(m.style, true)}
-          ${avatar(m.icon, 64)}
+          ${avatarWithPresence(m.icon, m, 64)}
           <div class="sns-row-title" style="font-size:18px;justify-content:center">${nameHtml(m.uid, m.name, { owner: m.uid === ownerId, tag: m.tag })}</div>
+          ${presenceLabel(m, 'mem-pres')}
           ${m.goal ? `<div class="mem-goal">🎯 ${esc(m.goal)}</div>` : ''}
           ${m.bio ? `<div class="mem-bio">${esc(m.bio)}</div>` : ''}
         </div>
@@ -171,10 +172,20 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
       render();
     }),
     api.watchMembers(gid, (list) => {
-      member = list.find((x) => x.uid === uid) ?? null;
+      const next = list.find((x) => x.uid === uid) ?? null;
+      const same = !!member && !!next && onlyPresenceChanged([member], [next]);
+      member = next;
       if (member) $('.sns-head-title', el).textContent = `${member.name}の統計`;
-      render();
+      if (same) patchPresence(el, () => member ?? undefined);
+      else render();
     }),
   ]);
-  return { el, dispose: () => stops.forEach((s) => s()) };
+  const stopTick = tickPresence(el, () => member ?? undefined);
+  return {
+    el,
+    dispose: () => {
+      stops.forEach((s) => s());
+      stopTick();
+    },
+  };
 }

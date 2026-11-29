@@ -4,6 +4,7 @@
 import { api } from '../../cloud/api';
 import { USER_CHANGE } from '../../cloud/account';
 import { SYNC_CHANGE } from '../../cloud/sync';
+import { saveSettings, settings } from '../../store';
 import { esc, html } from '../../ui/dom';
 import { toast } from '../../ui/toast';
 import { authScreen, deleteScreen, passwordScreen, profileScreen } from './account';
@@ -70,6 +71,10 @@ export function initAccountSection(view: HTMLElement, open: (fn: ScreenFn) => vo
       <button type="button" class="row" role="switch" data-ask aria-checked="${p?.postPrefs.ask ?? true}">
         <span class="row-label">終えたら投稿画面を出す</span><span class="switch" aria-hidden="true"></span>
       </button>
+      <button type="button" class="row" role="switch" data-presence aria-checked="${settings.presence}">
+        <span class="row-label">オンライン・勉強中をグループに見せる</span><span class="switch" aria-hidden="true"></span>
+      </button>
+      <div class="row-note">オンにすると、グループの人に「オンライン」「勉強中・32分」「5分前」のように出ます</div>
       <button type="button" class="row" data-password><span class="row-label">パスワードを変える</span><span class="chevron" aria-hidden="true">›</span></button>
       <button type="button" class="row" data-logout><span class="row-label">ログアウト</span></button>
       <button type="button" class="row danger" data-delete><span class="row-label">アカウントを削除</span></button>
@@ -84,6 +89,10 @@ export function initAccountSection(view: HTMLElement, open: (fn: ScreenFn) => vo
       prof.postPrefs.ask = ask;
       render();
       void api.savePostPrefs({ ask }).catch(() => toast('保存できませんでした'));
+    };
+    card.querySelector<HTMLElement>('[data-presence]')!.onclick = () => {
+      saveSettings({ presence: !settings.presence });
+      render();
     };
     card.querySelector<HTMLElement>('[data-password]')!.onclick = () => open(passwordScreen);
     card.querySelector<HTMLElement>('[data-logout]')!.onclick = async () => {

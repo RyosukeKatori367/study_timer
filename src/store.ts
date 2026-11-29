@@ -100,6 +100,8 @@ export interface Settings {
   homeHidden: string[];
   /** 背景のアニメーション（SR 以上のテーマなど。src/ui/bgfx.ts） */
   bgAnim: boolean;
+  /** グループの人に、オンライン・勉強中を見せる（src/cloud/presence.ts） */
+  presence: boolean;
 }
 
 export interface PlanBlock {
@@ -151,6 +153,7 @@ const DEFAULTS: Settings = {
   homeOrder: [],
   homeHidden: [],
   bgAnim: true,
+  presence: true,
 };
 
 function read<T>(key: string): T | null {
