@@ -7,6 +7,8 @@ export interface PollChoice {
   name: string;
   /** ひとことの説明 */
   note?: string;
+  /** おまけ（名前の横に小さな札で出す） */
+  bonus?: string;
 }
 
 export interface Poll {
@@ -24,10 +26,11 @@ export const POLLS: Poll[] = [
     title: '今週末に作ってほしい機能',
     until: '2026-12-04',
     choices: [
-      { id: 'video-bg', name: '動画背景', note: '背景に動画を流せる' },
-      { id: 'premium-gacha', name: 'プレミアムガチャ', note: '特別なものが出るガチャ' },
-      { id: 'gacha-fx', name: 'ガチャ演出進化', note: '引くときの演出をもっと派手に' },
-      { id: 'spotify', name: 'Spotifyの再生中の曲', note: '聞いている曲がグループで分かる' },
+      { id: 'video-bg', name: '動画背景', note: '背景に動画を流せる', bonus: '＋10連無料' },
+      { id: 'premium-gacha', name: 'プレミアムガチャ', note: '特別なものが出るガチャ', bonus: '＋10連無料' },
+      { id: 'gacha-fx', name: 'ガチャ演出進化', note: '引くときの演出をもっと派手に', bonus: '＋10連無料' },
+      { id: 'spotify', name: 'Spotifyの再生中の曲', note: '聞いている曲がグループで分かる', bonus: '＋10連無料' },
+      { id: 'all', name: '全部', note: '4つとも作る' },
     ],
   },
 ];

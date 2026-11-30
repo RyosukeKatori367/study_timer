@@ -9927,6 +9927,19 @@ button.ev-season {
   font-weight: 600;
 }
 
+.poll-bonus {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: 2px;
+  color: var(--start-ink, #000);
+  background: var(--start-bg, #fff);
+}
+
 .poll-name small {
   font-size: 11px;
   color: #aaa;

@@ -33,7 +33,9 @@ function cardHtml(poll: Poll, open: boolean): string {
           aria-pressed="${mine}" aria-label="${esc(c.name)} ${r ? `${pct[i]}%` : ''}${mine ? '（投票済み）' : ''}">
           <span class="poll-bar" style="width:${r ? pct[i] : 0}%"></span>
           <span class="poll-check" aria-hidden="true">${mine ? '✓' : ''}</span>
-          <span class="poll-name"><b>${esc(c.name)}</b>${
+          <span class="poll-name"><b>${esc(c.name)}${
+            c.bonus ? `<em class="poll-bonus">${esc(c.bonus)}</em>` : ''
+          }</b>${
             c.note ? `<small>${esc(c.note)}</small>` : ''
           }</span>
           <span class="poll-pct">${r ? `${pct[i]}%` : ''}</span>
