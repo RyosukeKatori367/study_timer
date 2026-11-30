@@ -32,31 +32,31 @@ from mathutils import Euler, Matrix, Vector
 # ===================== 設定 =====================
 FPS = 30
 # 時間（フレーム）：四芒星 → 少し待つ → 彗星が飛んでくる → 通り過ぎる → 地球へ → 八芒星が瞬いて消える
-INTRO_FRAMES = 18  # はじめの四芒星（大きくなりながら2回転して小さく消える）
+INTRO_FRAMES = 18  # はじめの四芒星（大きくなりながら回転して小さく消える）
 COMET_DELAY = 0.1  # 四芒星が消えてから、彗星が動きだすまで（秒）＝ t
 APPROACH_FRAMES = 59  # 動きだしてから、カメラのそばを通り過ぎるまで
 AFTER_FRAMES = 60  # 通り過ぎてから、地球へ消えはじめるまで
 OUTRO_FRAMES = 26  # 地球へ消えるときの八芒星（瞬きながら消える）
-STAR_TURNS = 2.0  # 四芒星の回転の数
+STAR_TURNS = 0.5  # 四芒星の回転の数
 STAR_SIZE = 0.32  # 四芒星の大きさ（画面の横に対して）
 GLINT_SIZE = 0.3  # 八芒星の大きさ（画面の横に対して）
 MOVE_START = 1 + INTRO_FRAMES + round(COMET_DELAY * FPS)
 PASS_FRAME = MOVE_START + APPROACH_FRAMES  # カメラのそばを通り過ぎるフレーム
 OUTRO_START = PASS_FRAME + AFTER_FRAMES
 END_FRAME = OUTRO_START + OUTRO_FRAMES
-APPROACH_FROM = Vector((2.4, 240.0, 30.0))  # 彗星が出てくるところ（カメラの前・遠く・少し上）
+APPROACH_FROM = Vector((2.4, 140.0, 150.0))  # 彗星が出てくるところ（カメラの前・遠く・上）
 PASS_POINT = Vector((2.4, 0.0, 1.8))  # カメラのそばを通る点（右に2.4m・上に1.8m＝約3m）
-DIVE_ANGLE = 72.0  # 地球へ入っていく角度（水平から下へ、度）。大きいほど深く突っ込む
-DIVE_LENGTH = 520.0  # 通り過ぎてから進む長さ（m）。長いほどカーブがゆるい
-EASE_IN = 3.0  # 向かってくるときのイーズ。大きいほど「遠くはゆっくり → 通り過ぎで一気に」が極端
+DIVE_ANGLE = 90.0  # 地球へ入っていく角度（水平から下へ、度）。大きいほど深く突っ込む
+DIVE_LENGTH = 720.0  # 通り過ぎてから進む長さ（m）。長いほどカーブがゆるい
+EASE_IN = 2.0  # 向かってくるときのイーズ。大きいほど「遠くはゆっくり → 通り過ぎで一気に」が極端
 AFTER_SLOW = 0.55  # 通り過ぎたあと、最後の速さ（通り過ぎたときの何倍か）。1 で同じ速さのまま、小さいほど減速
-TAIL_LENGTH = 34.0  # 尾の長さ（m）
+TAIL_LENGTH = 84.0  # 尾の長さ（m）
 HEAD_SIZE = 1.0  # 頭の大きさ（倍）
 
-LENS = 24.0  # レンズ（mm）。小さいほど広角で、通り過ぎるときの迫力が出る
-FOLLOW = 0.42  # カメラが彗星を追いかける速さ（0〜1。大きいほどすぐ追いつく）
+LENS = 18.0  # レンズ（mm）。小さいほど広角で、通り過ぎるときの迫力が出る
+FOLLOW = 0.3  # カメラが彗星を追いかける速さ（0〜1。大きいほどすぐ追いつく）
 FOLLOW_PASS = 0.6  # 通り過ぎるあいだの追いかける速さ
-END_LOOK_DOWN = -6.0  # 最後に彗星より下を見る角度（度）。＋で地球が多く映り彗星は上のほうに、－で地平線が入り彗星は下のほうに
+END_LOOK_DOWN = -5.0  # 最後に彗星より下を見る角度（度）。＋で地球が多く映り彗星は上のほうに、－で地平線が入り彗星は下のほうに
 SHAKE = 0.035  # 通り過ぎるときの揺れ（ラジアン）
 
 # 地球：カメラは回るだけで動かないので、地球を縮めても見た目は同じ（1/1000 にして描きやすくしている）
@@ -771,8 +771,29 @@ def star_material(name, kind):
     mp.inputs[1].default_value = (2, 2, 0)
     mp.inputs[2].default_value = (-1, -1, 0)
     L(tc.outputs["UV"], mp.inputs[0])
-    sep = node(nt, "ShaderNodeSeparateXYZ", -800, 0)
-    L(mp.outputs[0], sep.inputs[0])
+    # 大きさと回転は、物体ではなくここ（シェーダー）で動かす＝モーションブラーでぼやけない
+    size_v = node(nt, "ShaderNodeValue", -1200, -300)
+    size_v.name = size_v.label = "StarSize"  # 0〜1（1 で板いっぱい）
+    angle_v = node(nt, "ShaderNodeValue", -1200, -400)
+    angle_v.name = angle_v.label = "StarAngle"  # ラジアン
+    rot = node(nt, "ShaderNodeVectorRotate", -900, -100)
+    rot.rotation_type = "Z_AXIS"
+    L(mp.outputs[0], rot.inputs["Vector"])
+    L(angle_v.outputs[0], rot.inputs["Angle"])
+    smax = node(nt, "ShaderNodeMath", -1000, -300)
+    smax.operation = "MAXIMUM"
+    smax.inputs[1].default_value = 0.0005
+    L(size_v.outputs[0], smax.inputs[0])
+    inv = node(nt, "ShaderNodeMath", -900, -300)
+    inv.operation = "DIVIDE"
+    inv.inputs[0].default_value = 1.0
+    L(smax.outputs[0], inv.inputs[1])
+    scl = node(nt, "ShaderNodeVectorMath", -750, -100)
+    scl.operation = "SCALE"
+    L(rot.outputs[0], scl.inputs[0])
+    L(inv.outputs[0], scl.inputs["Scale"])
+    sep = node(nt, "ShaderNodeSeparateXYZ", -600, 0)
+    L(scl.outputs[0], sep.inputs[0])
 
     def M(op, a, b=None, x=0, y=0, clamp=False):
         nd = node(nt, "ShaderNodeMath", x, y)
@@ -792,8 +813,8 @@ def star_material(name, kind):
     r = M("SQRT", M("ADD", M("MULTIPLY", X, X), M("MULTIPLY", Y, Y)), x=-400, y=-300)
     if kind == "four":
         d = M("ADD", M("POWER", ax, 0.45), M("POWER", ay, 0.45), x=-400, y=0)  # 1 がふち（小さい数ほど角がとがる）
-        body = M("SUBTRACT", 1.0, M("POWER", d, 6.0), x=-200, y=0, clamp=True)  # 中は明るく、ふちで消える
-        glow = M("POWER", M("SUBTRACT", 1.0, r, clamp=True), 3.0, x=-200, y=-300)
+        body = M("SUBTRACT", 1.0, M("POWER", d, 16.0), x=-200, y=0, clamp=True)  # 中は明るく、ふちはくっきり
+        glow = M("POWER", M("SUBTRACT", 1.0, r, clamp=True), 6.0, x=-200, y=-300)
         val = M("ADD", M("MULTIPLY", body, 0.5), M("MULTIPLY", glow, 0.15), x=0, y=0)
     else:
 
@@ -840,20 +861,38 @@ def screen_size(frac, dist):
     return 2 * dist * math.tan(math.atan(18.0 / LENS * RES[0] / RES[1])) * frac
 
 
-# 四芒星：彗星が生まれるところ（カーブのはじめ）
+def key_star(mat, keys, interp):
+    """keys: (フレーム, 大きさ 0〜1, 回転ラジアン) をマテリアルの StarSize・StarAngle に打つ"""
+    nt = mat.node_tree
+    sv, av = nt.nodes["StarSize"].outputs[0], nt.nodes["StarAngle"].outputs[0]
+    for f, sz, ang in keys:
+        sv.default_value = sz
+        av.default_value = ang
+        sv.keyframe_insert("default_value", frame=f)
+        av.keyframe_insert("default_value", frame=f)
+    for fc in fcurves_of(nt):
+        for k in fc.keyframe_points:
+            interp(fc, k)
+
+
+# 四芒星：彗星が生まれるところ（カーブのはじめ）。板は動かさず、中の星だけ大きく・回す
 star4 = star_plane("StarIntro", star_material("M_StarIntro", "four"))
 star4.location = point_at(0.0)
-big = screen_size(STAR_SIZE, (star4.location - Vector((0, 0, 0))).length)
+big = screen_size(STAR_SIZE, star4.location.length)
+star4.scale = (big, big, big)
 peak = 1 + int(INTRO_FRAMES * 0.45)
-for f, sz, rot in ((1, 0.0, 0.0), (peak, big, 0.55), (INTRO_FRAMES + 1, 0.0, 1.0)):
-    star4.scale = (sz, sz, sz)
-    star4.rotation_euler = (0, 0, -STAR_TURNS * math.tau * rot)
-    star4.keyframe_insert("scale", frame=f)
-    star4.keyframe_insert("rotation_euler", index=2, frame=f)
-for fc in fcurves_of(star4):
-    for k in fc.keyframe_points:
-        k.interpolation = "SINE"
-        k.easing = "EASE_IN_OUT" if fc.data_path == "rotation_euler" else ("EASE_OUT" if k.co[0] <= peak else "EASE_IN")
+
+
+def _i4(fc, k):
+    k.interpolation = "SINE"
+    k.easing = "EASE_OUT" if k.co[0] <= peak else "EASE_IN"
+
+
+key_star(
+    star4.active_material,
+    ((1, 0.0, 0.0), (peak, 1.0, -STAR_TURNS * math.tau * 0.55), (INTRO_FRAMES + 1, 0.0, -STAR_TURNS * math.tau)),
+    _i4,
+)
 
 # 八芒星：彗星が地球へ消えるところで瞬く
 star8 = star_plane("StarGlint", star_material("M_StarGlint", "eight"))
@@ -861,15 +900,22 @@ _cl = star8.constraints.new("COPY_LOCATION")
 _cl.target = head
 glint_at = point_at(s_at(OUTRO_START + 6))
 gbig = screen_size(GLINT_SIZE, glint_at.length)
-for f, sz in ((1, 0.0), (OUTRO_START - 2, 0.0), (OUTRO_START + 6, gbig), (OUTRO_START + 12, gbig * 0.75), (OUTRO_START + 17, gbig * 0.95), (END_FRAME, 0.0)):
-    star8.scale = (sz, sz, sz)
-    star8.keyframe_insert("scale", frame=f)
-for f, rz in ((OUTRO_START - 2, 0.0), (END_FRAME, math.radians(35))):
-    star8.rotation_euler = (0, 0, rz)
-    star8.keyframe_insert("rotation_euler", index=2, frame=f)
-for fc in fcurves_of(star8):
-    for k in fc.keyframe_points:
-        k.interpolation = "BEZIER"
+star8.scale = (gbig, gbig, gbig)
+_r = math.radians(35) / (END_FRAME - OUTRO_START + 2)
+key_star(
+    star8.active_material,
+    tuple(
+        (f, sz, (f - OUTRO_START + 2) * _r if f >= OUTRO_START - 2 else 0.0)
+        for f, sz in ((1, 0.0), (OUTRO_START - 2, 0.0), (OUTRO_START + 6, 1.0), (OUTRO_START + 12, 0.75), (OUTRO_START + 17, 0.95), (END_FRAME, 0.0))
+    ),
+    lambda fc, k: setattr(k, "interpolation", "BEZIER"),
+)
+# 念のため、Cycles では物体のモーションブラーも切る
+for _s in (star4, star8):
+    try:
+        _s.cycles.use_motion_blur = False
+    except Exception:
+        pass
 
 # ---------- 地球 ----------
 R = EARTH_RADIUS
