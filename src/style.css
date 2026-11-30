@@ -10193,13 +10193,15 @@ button.ev-season {
     linear-gradient(#1b1a22, #0e0d12);
 }
 
-/* 出きった瞬間に真ん中から広がるレア度の色（clip-path の円で広げる） */
-.rv-wave {
+/* 後光：アイテムを中心に、ふちが濃く内側へ薄くなる円（大きさ・濃さは reveal.ts の Tune） */
+.rv-halo {
   position: absolute;
-  inset: 0;
-  clip-path: circle(0% at 50% 42%);
-  background:
-    radial-gradient(circle at var(--cx, 50%) var(--cy, 42%), color-mix(in srgb, var(--rc) 55%, #fff) 0%, var(--rc) 20%, color-mix(in srgb, var(--rc) 75%, #000) 55%, color-mix(in srgb, var(--rc) 40%, #000) 100%);
+  left: var(--cx, 50%);
+  top: var(--cy, 42%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  pointer-events: none;
 }
 
 .rv-shake {
@@ -10429,4 +10431,46 @@ button.ev-season {
 
 .lab-body > .seg {
   margin-top: 10px;
+}
+
+/* ラボの調節（出た後の演出） */
+.lab-tune {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lab-tune-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lab-tune-head .btn {
+  width: auto;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.lab-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.lab-slider span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lab-slider b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-slider input {
+  width: 100%;
 }

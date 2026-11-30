@@ -1,10 +1,12 @@
 // ガチャの「出た後」の演出（2026-11-30、ユーザーの案。今はラボだけで使う）。
 // 星ごとの動画（public/gacha/star3.mp4〜star6.mp4、ユーザーが作る）を流したあと、
 //   暗い背景に、黒いシルエットのアイテムが大きいところから急に小さくなって出る（最後だけゆっくり）
-//   → 出きった瞬間、真ん中からレア度の色が画面全体に広がる（同時に小さな光の粒が少し広がる）
-//   → 0.5秒たったらシルエットが消えてアイテムが見える（弱い光だけ、ズームはしない）
+//   → t：アイテムを中心に後光が広がる（直径はスマホの横くらい。ふちが濃く、内側へ r の長さで薄くなる。不透明度 d）
+//   → t2：小さな光の粒が少し広がる
+//   → t3：筆で描いたような光の筋が、中心を向いたまま大きくなりながら外へ広がり、中心側から消えていく（シルエットが消える前に消え終わる）
+//   → シルエットが消えてアイテムが見える（弱い光だけ、ズームはしない）
 //   → 下に名前と星が付く
-// 2026-11-30 夕方、ユーザーの指摘で直した：後光（光の筋・輪）と漂う粒をやめ、色が広がる形に。
+// 2026-11-30 夕方、ユーザーの指摘で2回直した。時間と後光の大きさなどは Tune で変えられる（ラボで調節できる）。
 // 動画がないとき（まだ置いていない・読めない）は、すぐ始まる。
 // 途中でタップすると、そのアイテムの演出の最後まで飛ばす。複数なら1つずつ（タップで次へ）。
 
@@ -41,12 +43,54 @@ const LOOKS: Record<Rarity, Look> = {
   LEGEND: { main: '#d42a35', colors: ['#ff4d4f', '#ffb3ab', '#ffffff'], ink: '#ffe0dd', burst: 55, sparkle: 0.6, shake: true },
 };
 
+/** 時間と後光の調節（ラボで変えられる。ms は演出のはじまりからの時間） */
+export interface Tune {
+  /** シルエットが大きいところから小さくなるまで（ms） */
+  zoom: number;
+  /** シルエットが消えはじめる（ms） */
+  show: number;
+  /** t：後光が出る（ms） */
+  haloT: number;
+  /** 後光が広がるのにかかる時間（ms） */
+  haloGrow: number;
+  /** 後光の直径（画面の横に対する%） */
+  haloSize: number;
+  /** r：ふちから内側へ薄くなる長さ（半径に対する%。100 なら中心まで） */
+  haloR: number;
+  /** d：後光の不透明度（%） */
+  haloD: number;
+  /** t2：小さな粒が広がる（ms） */
+  sparkT: number;
+  /** t3：光の筋が出る（ms）。シルエットが消えるまでに消え終わる */
+  shardT: number;
+  /** 光の筋の本数 */
+  shards: number;
+  /** 光の筋の大きさ（%） */
+  shardSize: number;
+}
+
+export const DEFAULT_TUNE: Tune = {
+  zoom: 650,
+  show: 1150,
+  haloT: 575,
+  haloGrow: 350,
+  haloSize: 100,
+  haloR: 100,
+  haloD: 40,
+  sparkT: 575,
+  shardT: 450,
+  shards: 12,
+  shardSize: 100,
+};
+
 /** 星ごとの動画の場所（まだないものは飛ばす） */
 export const introVideoUrl = (r: Rarity): string => `${import.meta.env.BASE_URL}gacha/star${STARS[r]}.mp4`;
 
 export interface RevealOptions {
   /** 前に動画を流す（既定 true。ないときは自動で飛ばす） */
   video?: boolean;
+  /** 時間と後光の調節（なければ DEFAULT_TUNE） */
+  tune?: Partial<Tune>;
   /** 最後のボタン「もう一度」（ラボ用） */
   again?: () => void;
   /** 閉じたとき */
@@ -63,7 +107,8 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
   const host = html<HTMLDivElement>(`
     <div id="reveal" role="dialog" aria-modal="true" aria-label="ガチャの結果">
       <div class="rv-bg"></div>
-      <div class="rv-wave" aria-hidden="true"></div>
+      <div class="rv-halo" aria-hidden="true"></div>
+      <canvas class="rv-fx" aria-hidden="true"></canvas>
       <div class="rv-shake">
         <div class="rv-core">
           <div class="rv-shape"></div>
@@ -74,7 +119,6 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
           <div class="rv-kind"></div>
         </div>
       </div>
-      <canvas class="rv-fx" aria-hidden="true"></canvas>
       <div class="rv-flash" aria-hidden="true"></div>
       <div class="rv-foot"></div>
     </div>`);
@@ -95,7 +139,7 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
 
   for (let i = 0; i < results.length; i++) {
     const last = i === results.length - 1;
-    await revealOne(host, fx, results[i]);
+    await revealOne(host, fx, results[i], { ...DEFAULT_TUNE, ...opts.tune });
     if (closed) return;
     const foot = host.querySelector<HTMLElement>('.rv-foot')!;
     if (!last) {
@@ -170,7 +214,7 @@ function shapeHtml(item: StyleItem): string {
 }
 
 /** 1つ分の演出。最後まで（または飛ばして）終わったら resolve */
-function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void> {
+function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult, tune: Tune): Promise<void> {
   const { item } = res;
   const look = LOOKS[item.rarity];
   const stars = STARS[item.rarity];
@@ -194,13 +238,16 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void
   host.getAnimations({ subtree: true }).forEach((a) => !(a instanceof CSSAnimation) && a.cancel());
   fx.setLook(look);
 
-  // 色が広がる中心＝アイテムの真ん中
+  // 後光の中心＝アイテムの真ん中
   const box = host.getBoundingClientRect();
   const core = $('.rv-core').getBoundingClientRect();
-  const cx = `${(((core.left + core.width / 2 - box.left) / box.width) * 100).toFixed(1)}%`;
-  const cy = `${(((core.top + core.height / 2 - box.top) / box.height) * 100).toFixed(1)}%`;
-  host.style.setProperty('--cx', cx);
-  host.style.setProperty('--cy', cy);
+  host.style.setProperty('--cx', `${(core.left + core.width / 2 - box.left).toFixed(1)}px`);
+  host.style.setProperty('--cy', `${(core.top + core.height / 2 - box.top).toFixed(1)}px`);
+  // 後光：直径は画面の横の haloSize%、ふちが濃く、内側へ r の長さで透明になる
+  const halo = $('.rv-halo');
+  const r = Math.max(0, Math.min(100, tune.haloR));
+  halo.style.width = `${((box.width * tune.haloSize) / 100).toFixed(1)}px`;
+  halo.style.background = `radial-gradient(circle closest-side, transparent ${100 - r}%, var(--rc) 100%, transparent calc(100% + 1px))`;
 
   const anims: Animation[] = [];
   const timers: number[] = [];
@@ -211,10 +258,9 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void
     return a;
   };
 
-  // 時間の割り振り（ms）
-  const IN = 650; // 大きいところから急に小さくなって出てくる
-  const WAIT = 500; // 色が広がってから、シルエットのまま待つ
-  const SHOW = IN + WAIT; // シルエットが消えはじめる
+  // 時間の割り振り（ms、演出のはじまりから）
+  const IN = tune.zoom; // 大きいところから急に小さくなって出てくる
+  const SHOW = tune.show; // シルエットが消えはじめる
   const FADE = 450; // シルエットが消えるまで
   const NAME = SHOW + 300;
   const STAR0 = NAME + 220;
@@ -242,13 +288,18 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void
     { duration: SHOW + FADE, easing: 'linear' },
   );
 
-  // 2. 出きった瞬間、真ん中からレア度の色が画面全体に広がる（同時に小さな粒）
+  // 2. t：後光が広がる／t2：小さな粒／t3：光の筋（シルエットが消えるまでに消え終わる）
+  const d = Math.max(0, Math.min(100, tune.haloD)) / 100;
   play(
-    $('.rv-wave'),
-    [{ clipPath: `circle(0% at ${cx} ${cy})` }, { clipPath: `circle(150% at ${cx} ${cy})` }],
-    { duration: 700, delay: IN, easing: 'cubic-bezier(.2,.75,.3,1)' },
+    halo,
+    [
+      { transform: 'translate(-50%,-50%) scale(0)', opacity: d },
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: d },
+    ],
+    { duration: Math.max(1, tune.haloGrow), delay: tune.haloT, easing: 'cubic-bezier(.2,.75,.3,1)' },
   );
-  at(IN, () => fx.burst());
+  at(tune.sparkT, () => fx.burst());
+  if (tune.shards > 0 && SHOW - tune.shardT > 120) at(tune.shardT, () => fx.shards(Math.round(tune.shards), SHOW - tune.shardT - 30, tune.shardSize / 100));
 
   // 3. シルエットが消えてアイテムが見える（弱い光だけ）
   at(SHOW, () => {
@@ -289,7 +340,10 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void
       over = true;
       host.removeEventListener('pointerdown', skip);
       timers.forEach(clearTimeout);
-      if (skipped) anims.forEach((a) => a.finish());
+      if (skipped) {
+        anims.forEach((a) => a.finish());
+        fx.clearShards();
+      }
       done();
     };
     const skip = () => finish(true);
@@ -325,6 +379,7 @@ class Sparks {
   private w = 0;
   private h = 0;
   private dpr = 1;
+  private sh: Shard[] = [];
   private onResize = () => this.resize();
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -400,6 +455,83 @@ class Sparks {
     }
   }
 
+  /** 光の筋：中心を向いたまま、大きくなりながら外へ。中心側から消えていき、ms で消え終わる */
+  shards(n: number, ms: number, size = 1): void {
+    const t0 = performance.now();
+    const light = mixHex(this.look.main, '#ffffff', 0.55);
+    const mid = mixHex(this.look.main, '#ffffff', 0.2);
+    const dark = mixHex(this.look.main, '#000000', 0.3);
+    const W = Math.min(this.w, 520) * size;
+    for (let i = 0; i < n; i++) {
+      const L = W * (0.28 + Math.random() * 0.2);
+      this.sh.push({
+        t0: t0 + Math.random() * 60,
+        dur: ms,
+        a: ((i + Math.random() * 0.7) / n) * Math.PI * 2,
+        L,
+        from: W * (0.04 + Math.random() * 0.05),
+        to: W * (0.26 + Math.random() * 0.14),
+        body: shardPath(L, L * (0.08 + Math.random() * 0.06)),
+        smudge: shardPath(L * 0.5, L * (0.05 + Math.random() * 0.04)),
+        side: (Math.random() - 0.5) * L * 0.05,
+        light,
+        mid,
+        dark,
+      });
+    }
+  }
+
+  clearShards(): void {
+    this.sh = [];
+  }
+
+  private drawShards(now: number): void {
+    const { ctx } = this;
+    const [cx, cy] = this.center();
+    ctx.globalCompositeOperation = 'source-over';
+    const keep: Shard[] = [];
+    for (const s of this.sh) {
+      const p = (now - s.t0) / s.dur;
+      if (p >= 1) continue;
+      keep.push(s);
+      if (p < 0) continue;
+      const e = 1 - Math.pow(1 - p, 3);
+      const dist = s.from + (s.to - s.from) * e;
+      const sc = 0.35 + 0.85 * e;
+      // 中心側から消える：消える前のふちが、中心側（0）から外側（1）へ進む
+      const front = p < 0.3 ? -0.3 : ((p - 0.3) / 0.7) * 1.35 - 0.3;
+      const fadeIn = Math.min(1, p / 0.08);
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.translate(cx, cy);
+      ctx.rotate(s.a);
+      ctx.translate(dist, 0);
+      ctx.scale(sc, sc);
+      const grad = (x0: number, len: number, cols: [number, string][], alpha: number) => {
+        const g = ctx.createLinearGradient(x0, 0, x0 + len, 0);
+        for (let k = 0; k <= 8; k++) {
+          const u = k / 8;
+          const at = (x0 + u * len) / s.L; // 筋全体での位置 0〜1
+          const m = Math.max(0, Math.min(1, (at - front) / 0.3)) * alpha * fadeIn;
+          g.addColorStop(u, rgbaOf(pickColor(cols, u), m));
+        }
+        return g;
+      };
+      // ふちを少しぼかす
+      ctx.shadowColor = rgba(s.mid, 0.5 * fadeIn * Math.max(0, 1 - Math.max(0, front)));
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = grad(0, s.L, [[0, s.light], [0.55, s.light], [0.8, s.mid], [1, s.dark]], 0.95);
+      ctx.fill(s.body);
+      // アイテムと反対側（外側）に、同じ色の暗い色をにじませる
+      ctx.translate(s.L * 0.5, s.side);
+      ctx.fillStyle = grad(s.L * 0.5, s.L * 0.5, [[0, s.mid], [0.4, s.dark], [1, s.dark]], 0.75);
+      ctx.fill(s.smudge);
+    }
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.sh = keep;
+  }
+
   /** 星が付いたときの小さなきらめき */
   pop(el: HTMLElement): void {
     const box = this.canvas.getBoundingClientRect();
@@ -417,6 +549,7 @@ class Sparks {
     const { ctx, w, h } = this;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    if (this.sh.length) this.drawShards(performance.now());
     if (!this.ps.length) return;
     ctx.globalCompositeOperation = 'lighter';
     const keep: P[] = [];
@@ -439,6 +572,66 @@ class Sparks {
     this.ps = keep;
   }
 }
+
+interface Shard {
+  t0: number;
+  dur: number;
+  /** 向き（中心から見た角度） */
+  a: number;
+  /** 長さ */
+  L: number;
+  /** 中心からの距離（はじめ・おわり） */
+  from: number;
+  to: number;
+  body: Path2D;
+  smudge: Path2D;
+  side: number;
+  light: string;
+  mid: string;
+  dark: string;
+}
+
+/** 筆で描いたような筋の形（中心側＝x=0 がとがり、外側は細くなって終わる。ふちはぎざぎざ） */
+function shardPath(L: number, w: number): Path2D {
+  const prof = (u: number) => (u < 0.6 ? Math.pow(u / 0.6, 0.7) : 1 - Math.pow((u - 0.6) / 0.4, 1.6));
+  const N = 12;
+  const top: [number, number][] = [];
+  const bot: [number, number][] = [];
+  for (let i = 1; i < N; i++) {
+    const u = i / N;
+    const x = u * L;
+    top.push([x, -w * prof(u) * (0.7 + Math.random() * 0.5)]);
+    bot.push([x + (Math.random() - 0.5) * L * 0.03, w * prof(u) * (0.6 + Math.random() * 0.5)]);
+    // ときどき、ふちに段をつける（筆のかすれ）
+    if (Math.random() < 0.25) top.push([x - L * 0.025, -w * prof(u) * 0.55]);
+  }
+  const path = new Path2D();
+  path.moveTo(0, 0);
+  for (const [x, y] of top) path.lineTo(x, y);
+  path.lineTo(L, (Math.random() - 0.5) * w * 0.3);
+  for (const [x, y] of bot.reverse()) path.lineTo(x, y);
+  path.closePath();
+  return path;
+}
+
+/** 色を混ぜる（#rrggbb どうし、k は b の割合） */
+function mixHex(a: string, b: string, k: number): string {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** 色の並び（位置と色）から、u の位置の色 */
+function pickColor(cols: [number, string][], u: number): string {
+  for (let i = 1; i < cols.length; i++) {
+    const [u1, c1] = cols[i];
+    const [u0, c0] = cols[i - 1];
+    if (u <= u1) return mixHex(c0, c1, u1 === u0 ? 1 : (u - u0) / (u1 - u0));
+  }
+  return cols[cols.length - 1][1];
+}
+
+const rgbaOf = (hex: string, a: number): string => rgba(hex, Math.round(a * 1000) / 1000);
 
 /** ぼんやり光る丸、または4つ角のきらめき（先に描いておいて使い回す） */
 function sprite(color: string, star: boolean): HTMLCanvasElement {

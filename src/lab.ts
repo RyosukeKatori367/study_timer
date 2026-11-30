@@ -7,7 +7,7 @@ import { FxPlayer, fxOf } from './ui/bgfx';
 import { bannerHtml, paintBanners } from './pages/banner';
 import { playSeasonIntro } from './pages/season-intro';
 import { openGacha } from './pages/gacha';
-import { playReveal } from './pages/reveal';
+import { DEFAULT_TUNE, playReveal, type Tune } from './pages/reveal';
 import { seasonAt } from './seasons';
 import { esc } from './ui/dom';
 
@@ -19,6 +19,79 @@ let cards = true;
 let player: FxPlayer | null = null;
 /** 出た後の演出で見る種類 */
 let rvKind: 'any' | 'theme' | 'pattern' | 'tag' = 'any';
+
+// 出た後の演出の調節（この端末のラボだけで覚える）
+const TUNE_KEY = 'gumiben-lab:reveal-tune';
+const loadTune = (): Tune => {
+  try {
+    return { ...DEFAULT_TUNE, ...(JSON.parse(localStorage.getItem(TUNE_KEY) ?? '{}') as Partial<Tune>) };
+  } catch {
+    return { ...DEFAULT_TUNE };
+  }
+};
+let tune: Tune = loadTune();
+const saveTune = () => {
+  try {
+    localStorage.setItem(TUNE_KEY, JSON.stringify(tune));
+  } catch {
+    /* 覚えられなくても動く */
+  }
+};
+/** [キー, 名前, 単位, 最小, 最大, きざみ] */
+const TUNE_UI: [keyof Tune, string, string, number, number, number][] = [
+  ['haloT', '後光が出る t', 'ms', 0, 2000, 25],
+  ['haloGrow', '後光が広がるのにかかる時間', 'ms', 0, 1500, 25],
+  ['haloSize', '後光の直径（画面の横に対して）', '%', 20, 200, 5],
+  ['haloR', 'ふちから内側へ薄くなる長さ r（半径に対して。100で中心まで）', '%', 0, 100, 5],
+  ['haloD', '後光の不透明度 d', '%', 0, 100, 5],
+  ['sparkT', '小さな粒が広がる t2', 'ms', 0, 2000, 25],
+  ['shardT', '光の筋が出る t3（シルエットが消えるまでに消え終わる）', 'ms', 0, 2000, 25],
+  ['shards', '光の筋の本数', '本', 0, 30, 1],
+  ['shardSize', '光の筋の大きさ', '%', 30, 250, 10],
+  ['zoom', 'シルエットが小さくなるまで', 'ms', 100, 2000, 25],
+  ['show', 'シルエットが消えはじめる', 'ms', 200, 3000, 25],
+];
+const tuneText = (): string => TUNE_UI.map(([k, name, unit]) => `${name.replace(/（.*）/, '')} ${tune[k]}${unit}`).join('、');
+
+function tuneHtml(): string {
+  return `
+    <div class="sns-card lab-tune">
+      <div class="lab-tune-head"><b>調節</b><button type="button" class="btn ghost" data-tune-reset>初期値に戻す</button></div>
+      <p class="lab-note">時間は演出のはじまり（シルエットが出はじめる）からです。この端末のラボだけで覚えます</p>
+      ${TUNE_UI.map(
+        ([k, name, unit, min, max, step]) => `
+        <label class="lab-slider">
+          <span>${esc(name)}<b data-tune-val="${k}">${tune[k]}${unit}</b></span>
+          <input type="range" min="${min}" max="${max}" step="${step}" value="${tune[k]}" data-tune="${k}">
+        </label>`,
+      ).join('')}
+      <button type="button" class="btn dark" data-tune-copy>今の値をコピー（Claude に送る用）</button>
+    </div>`;
+}
+
+function bindTune(): void {
+  app.querySelectorAll<HTMLInputElement>('[data-tune]').forEach((el) => {
+    el.oninput = () => {
+      const k = el.dataset.tune as keyof Tune;
+      tune = { ...tune, [k]: Number(el.value) };
+      const unit = TUNE_UI.find((x) => x[0] === k)![2];
+      app.querySelector(`[data-tune-val="${k}"]`)!.textContent = `${tune[k]}${unit}`;
+      saveTune();
+    };
+  });
+  app.querySelector<HTMLElement>('[data-tune-reset]')!.onclick = () => {
+    tune = { ...DEFAULT_TUNE };
+    saveTune();
+    render();
+  };
+  app.querySelector<HTMLElement>('[data-tune-copy]')!.onclick = (e) => {
+    const b = e.currentTarget as HTMLElement;
+    void navigator.clipboard?.writeText(tuneText()).then(
+      () => (b.textContent = 'コピーしました'),
+      () => (b.textContent = tuneText()),
+    );
+  };
+}
 
 const RANK: Record<string, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, UR: 5, LEGEND: 6 };
 
@@ -110,7 +183,7 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="legend">ガチャ 1回（豪運）</button>
     </div>
     <h2 class="lab-h">出た後の演出（新しい案）</h2>
-    <p class="lab-note">シルエットが大きいところから出る → 真ん中から色が広がる → 0.5秒 → 色が付いて、名前と星。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5・★6 はタグしかありません</p>
+    <p class="lab-note">シルエットが大きいところから出る → 後光・粒・光の筋 → 色が付いて、名前と星。下の「調節」で時間や後光を変えられます。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5・★6 はタグしかありません</p>
     <div class="seg lab-tabs" role="group">
       ${(['any', 'theme', 'pattern', 'tag'] as const)
         .map((k) => `<button type="button" data-rvkind="${k}" aria-pressed="${rvKind === k}">${{ any: 'おまかせ', theme: 'テーマ', pattern: '模様', tag: 'タグ' }[k]}</button>`)
@@ -122,7 +195,8 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-rv="UR">★5</button>
       <button type="button" class="btn dark" data-rv="LEGEND">★6</button>
     </div>
-    <button type="button" class="btn dark" data-rv="all">★3 → ★6 を続けて（タップで次へ）</button>`;
+    <button type="button" class="btn dark" data-rv="all">★3 → ★6 を続けて（タップで次へ）</button>
+    ${tuneHtml()}`;
 }
 
 function fake(items: StyleItem[]): DrawResult[] {
@@ -139,7 +213,7 @@ function revealItem(r: string): StyleItem {
 
 function playRv(k: string): void {
   const items = k === 'all' ? ['SR', 'SSR', 'UR', 'LEGEND'].map(revealItem) : [revealItem(k)];
-  void playReveal(fake(items), { again: () => playRv(k) });
+  void playReveal(fake(items), { tune, again: () => playRv(k) });
 }
 
 function bindShow(): void {
@@ -150,6 +224,7 @@ function bindShow(): void {
     };
   });
   app.querySelectorAll<HTMLElement>('[data-rv]').forEach((b) => (b.onclick = () => playRv(b.dataset.rv!)));
+  bindTune();
   const by = (r: string) => GACHA_ITEMS.filter((x) => x.rarity === r);
   app.querySelectorAll<HTMLElement>('[data-show]').forEach((b) => {
     b.onclick = () => {
