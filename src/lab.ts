@@ -19,8 +19,6 @@ let cards = true;
 let player: FxPlayer | null = null;
 /** 出た後の演出で見る種類 */
 let rvKind: 'any' | 'theme' | 'pattern' | 'tag' = 'any';
-/** 出た後の演出：粒が集まってはじける */
-let rvGather = true;
 
 const RANK: Record<string, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, UR: 5, LEGEND: 6 };
 
@@ -112,13 +110,12 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="legend">ガチャ 1回（豪運）</button>
     </div>
     <h2 class="lab-h">出た後の演出（新しい案）</h2>
-    <p class="lab-note">後光とシルエット → 0.5秒 → 色が付いて、名前と星。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5・★6 はタグしかありません</p>
+    <p class="lab-note">シルエットが大きいところから出る → 真ん中から色が広がる → 0.5秒 → 色が付いて、名前と星。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5・★6 はタグしかありません</p>
     <div class="seg lab-tabs" role="group">
       ${(['any', 'theme', 'pattern', 'tag'] as const)
         .map((k) => `<button type="button" data-rvkind="${k}" aria-pressed="${rvKind === k}">${{ any: 'おまかせ', theme: 'テーマ', pattern: '模様', tag: 'タグ' }[k]}</button>`)
         .join('')}
     </div>
-    <label class="lab-check"><input type="checkbox" data-rvgather ${rvGather ? 'checked' : ''}> 粒が集まってはじける</label>
     <div class="lab-row">
       <button type="button" class="btn dark" data-rv="SR">★3</button>
       <button type="button" class="btn dark" data-rv="SSR">★4</button>
@@ -142,7 +139,7 @@ function revealItem(r: string): StyleItem {
 
 function playRv(k: string): void {
   const items = k === 'all' ? ['SR', 'SSR', 'UR', 'LEGEND'].map(revealItem) : [revealItem(k)];
-  void playReveal(fake(items), { gather: rvGather, again: () => playRv(k) });
+  void playReveal(fake(items), { again: () => playRv(k) });
 }
 
 function bindShow(): void {
@@ -152,7 +149,6 @@ function bindShow(): void {
       app.querySelectorAll<HTMLElement>('[data-rvkind]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     };
   });
-  app.querySelector<HTMLInputElement>('[data-rvgather]')!.onchange = (e) => (rvGather = (e.target as HTMLInputElement).checked);
   app.querySelectorAll<HTMLElement>('[data-rv]').forEach((b) => (b.onclick = () => playRv(b.dataset.rv!)));
   const by = (r: string) => GACHA_ITEMS.filter((x) => x.rarity === r);
   app.querySelectorAll<HTMLElement>('[data-show]').forEach((b) => {
