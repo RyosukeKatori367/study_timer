@@ -19,6 +19,8 @@ let cards = true;
 let player: FxPlayer | null = null;
 /** 出た後の演出で見る種類 */
 let rvKind: 'any' | 'theme' | 'pattern' | 'tag' = 'any';
+/** 出た後の演出：粒が集まってはじける */
+let rvGather = true;
 
 const RANK: Record<string, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, UR: 5, LEGEND: 6 };
 
@@ -116,6 +118,7 @@ function showHtml(): string {
         .map((k) => `<button type="button" data-rvkind="${k}" aria-pressed="${rvKind === k}">${{ any: 'おまかせ', theme: 'テーマ', pattern: '模様', tag: 'タグ' }[k]}</button>`)
         .join('')}
     </div>
+    <label class="lab-check"><input type="checkbox" data-rvgather ${rvGather ? 'checked' : ''}> 粒が集まってはじける</label>
     <div class="lab-row">
       <button type="button" class="btn dark" data-rv="SR">★3</button>
       <button type="button" class="btn dark" data-rv="SSR">★4</button>
@@ -139,7 +142,7 @@ function revealItem(r: string): StyleItem {
 
 function playRv(k: string): void {
   const items = k === 'all' ? ['SR', 'SSR', 'UR', 'LEGEND'].map(revealItem) : [revealItem(k)];
-  void playReveal(fake(items), { again: () => playRv(k) });
+  void playReveal(fake(items), { gather: rvGather, again: () => playRv(k) });
 }
 
 function bindShow(): void {
@@ -149,6 +152,7 @@ function bindShow(): void {
       app.querySelectorAll<HTMLElement>('[data-rvkind]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     };
   });
+  app.querySelector<HTMLInputElement>('[data-rvgather]')!.onchange = (e) => (rvGather = (e.target as HTMLInputElement).checked);
   app.querySelectorAll<HTMLElement>('[data-rv]').forEach((b) => (b.onclick = () => playRv(b.dataset.rv!)));
   const by = (r: string) => GACHA_ITEMS.filter((x) => x.rarity === r);
   app.querySelectorAll<HTMLElement>('[data-show]').forEach((b) => {

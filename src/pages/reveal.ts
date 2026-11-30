@@ -75,6 +75,8 @@ export const introVideoUrl = (r: Rarity): string => `${import.meta.env.BASE_URL}
 export interface RevealOptions {
   /** 前に動画を流す（既定 true。ないときは自動で飛ばす） */
   video?: boolean;
+  /** 光の粒が真ん中に集まって、出た瞬間にはじける（既定 true） */
+  gather?: boolean;
   /** 最後のボタン「もう一度」（ラボ用） */
   again?: () => void;
   /** 閉じたとき */
@@ -123,7 +125,7 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
 
   for (let i = 0; i < results.length; i++) {
     const last = i === results.length - 1;
-    await revealOne(host, fx, results[i]);
+    await revealOne(host, fx, results[i], opts.gather !== false);
     if (closed) return;
     const foot = host.querySelector<HTMLElement>('.rv-foot')!;
     if (!last) {
@@ -218,7 +220,7 @@ function raysCss(look: Look, seed: number, alpha: number): string {
 }
 
 /** 1つ分の演出。最後まで（または飛ばして）終わったら resolve */
-function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void> {
+function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult, gather: boolean): Promise<void> {
   const { item } = res;
   const look = LOOKS[item.rarity];
   const stars = STARS[item.rarity];
@@ -293,7 +295,7 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void
   );
 
   // 2. 待つあいだ：光の粒が集まり、後光がふくらむ
-  at(IN - 100, () => fx.charge(WAIT + 100));
+  if (gather) at(IN - 100, () => fx.charge(WAIT + 100));
   // 出たあとは真ん中の白さを少し落として、アイテムを見やすくする
   const GD = WAIT + 900;
   play(
@@ -309,7 +311,7 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void
 
   // 3. 見える：光がはじける
   at(SHOW, () => {
-    fx.burst();
+    if (gather) fx.burst();
     play($('.rv-flash'), [{ opacity: 0 }, { opacity: stars >= 5 ? 0.95 : 0.75, offset: 0.18 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
     play(shape, [{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.35 }, { transform: 'scale(1)' }], {
       duration: 520,
@@ -354,7 +356,7 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult): Promise<void
       timers.forEach(clearTimeout);
       if (skipped) {
         anims.forEach((a) => a.finish());
-        fx.burst(0.5);
+        if (gather) fx.burst(0.5);
       }
       done();
     };
