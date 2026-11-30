@@ -9,8 +9,15 @@ import { TAGS } from './tags';
 import { GENERATED_PATTERNS } from './patterns.gen';
 import { saveSettings, settings } from './store';
 
-/** BASE ははじめから使えるもの（ガチャには出ない）。SECRET は1つだけの隠しもの。LEGEND は豪運タグ */
-export type Rarity = 'BASE' | 'N' | 'R' | 'SR' | 'SSR' | 'SECRET' | 'LEGEND';
+/**
+ * レア度。見せるときは星の数（N=★1・R=★2・SR=★3・SSR=★4・UR=★5・LEGEND=★6、2026-11-30 から）。
+ * BASE ははじめから使えるもの（ガチャには出ない）。UR（★5）は 0.3%、LEGEND（★6、豪運）は 0.05% の決まった確率。
+ * シークレットは 2026-11-30 にやめた（にじいろグミは ★4 に）。
+ */
+export type Rarity = 'BASE' | 'N' | 'R' | 'SR' | 'SSR' | 'UR' | 'LEGEND';
+
+/** 星の数 */
+export const STARS: Record<Rarity, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, UR: 5, LEGEND: 6 };
 
 export interface ThemeItem {
   kind: 'theme';
@@ -29,7 +36,7 @@ export interface ThemeItem {
   nav?: string;
   /** 計測の円の色（なければ strong） */
   ring?: string;
-  /** 動くテーマ（シークレット） */
+  /** 動くテーマ（にじいろグミ） */
   anim?: 'rainbow';
   /** 期間限定（そのシーズンの期間限定ガチャだけで出る。交換所には出ない） */
   limited?: string;
@@ -114,6 +121,17 @@ const GACHA_TAGS: [string, Rarity][] = [
   ['tenka', 'SSR'],
   ['mugen', 'SSR'],
   ['gouun', 'LEGEND'],
+  // ★5（2026-11-30、ユーザーの希望。0.3% で、今後は背景も足す）
+  ['ur-keisetsu', 'UR'],
+  ['ur-ihen', 'UR'],
+  ['ur-meikyo', 'UR'],
+  ['ur-shinra', 'UR'],
+  ['ur-shoshi', 'UR'],
+  ['ur-taiki', 'UR'],
+  ['ur-sessa', 'UR'],
+  ['ur-ichii', 'UR'],
+  ['ur-kendo', 'UR'],
+  ['ur-kenkon', 'UR'],
 ];
 /** 期間限定ガチャで出るタグ [タグ, レア度, シーズン] */
 const LIMITED_TAGS: [string, Rarity, string][] = [
@@ -224,8 +242,8 @@ export const THEMES: ThemeItem[] = [
     ring: '#ff6bf0',
     nav: lg(90, '#ff7be8', '#9d7bff'),
   }),
-  // SECRET：動く虹色
-  t('rainbow', 'にじいろグミ', 'SECRET', '#ffd1ec', '#ffffff', {
+  // 動く虹色（前はシークレット。2026-11-30 から ★4）
+  t('rainbow', 'にじいろグミ', 'SSR', '#ffd1ec', '#ffffff', {
     start: lg(90, ...RAINBOW, ...RAINBOW, RAINBOW[0]),
     nav: lg(90, ...RAINBOW, ...RAINBOW, RAINBOW[0]),
     anim: 'rainbow',
@@ -290,25 +308,28 @@ export const currentTheme = (): ThemeItem => THEMES.find((x) => x.id === setting
 export const currentPattern = (): PatternItem => PATTERNS.find((p) => p.id === settings.pattern && isOwned(p.id)) ?? PATTERNS[0];
 
 // ---- ガチャ ----
-// 1回 GACHA_COST グミ。先にレア度を決まった確率で選び、そのレア度のまだ持っていないものから同じ確率で選ぶ。
-// そのレア度を全部持っていたら「かぶり」で、グミが少し返ってくる（レア度の確率は、いつでも書いてあるとおり）。
+// 1回 GACHA_COST グミ。★5・★6 は決まった確率（まだ持っていないものがあるあいだだけ。そろったら出ない＝かぶらない）。
+// ★1〜★4 は残りの確率を「もとの確率 × まだ持っていない数の割合」で分ける（かぶらない引き方）。
+// ★1〜★4 を全部持っていたら、その分は「かぶり」でグミが少し返ってくる。
 
-export const GACHA_RARITIES = ['N', 'R', 'SR', 'SSR', 'SECRET', 'LEGEND'] as const;
+export const GACHA_RARITIES = ['N', 'R', 'SR', 'SSR', 'UR', 'LEGEND'] as const;
 export type GachaRarity = (typeof GACHA_RARITIES)[number];
-/** レア度ごとの確率（%） */
-export const RARITY_RATE: Record<GachaRarity, number> = { N: 50, R: 30, SR: 14, SSR: 4.95, SECRET: 1, LEGEND: 0.05 };
+/** レア度ごとのもとの確率（%）。★5・★6 は決まった確率 */
+export const RARITY_RATE: Record<GachaRarity, number> = { N: 50, R: 30, SR: 14.65, SSR: 5, UR: 0.3, LEGEND: 0.05 };
+/** 集めても変わらない確率のレア度（★5・★6） */
+export const FIXED_RARITIES: readonly GachaRarity[] = ['UR', 'LEGEND'];
 export const GACHA_COST = 120;
 /** 10回はまとめて引くと安い（2026-11-28 に 1200 から 1000 に） */
 export const GACHA10_COST = 1000;
-/** かぶったときに返ってくるグミ */
-export const REFUND: Record<GachaRarity, number> = { N: 20, R: 40, SR: 80, SSR: 200, SECRET: 400, LEGEND: 1000 };
-/** 交換所の値段（シークレットと豪運は交換できない） */
+/** かぶったときに返ってくるグミ（★5・★6 はかぶらない） */
+export const REFUND: Record<GachaRarity, number> = { N: 20, R: 40, SR: 80, SSR: 200, UR: 0, LEGEND: 0 };
+/** 交換所の値段（★5・★6 は交換できない） */
 export const EXCHANGE_PRICE: Partial<Record<Rarity, number>> = { N: 300, R: 600, SR: 1200, SSR: 3000 };
 
 /** 交換の値段（期間限定は交換できない） */
 export const exchangePrice = (item: StyleItem): number | undefined => (item.limited ? undefined : EXCHANGE_PRICE[item.rarity]);
 
-/** レア度を確率で選ぶ */
+/** レア度をもとの確率で選ぶ */
 export function pickRarity(rand: () => number = Math.random): GachaRarity {
   let roll = rand() * 100;
   for (const r of GACHA_RARITIES) {
@@ -326,17 +347,48 @@ export interface DrawResult {
   refund: number;
 }
 
+interface Outcome<R> {
+  r: R;
+  /** ここから同じ確率で1つ */
+  items: StyleItem[];
+  dupe: boolean;
+  /** 確率（%） */
+  p: number;
+}
+
 /**
- * かぶらない引き方（2026-11-29、ユーザーの希望）。
- * レア度ごとの重みは「もとの確率 × まだ持っていない数 / そのレア度の数」。集めるほど、そのレア度は出にくくなり、
- * 持っていないものだけが出る（かぶりは、全部そろったあとだけ）。
+ * 次に引いたときに起こりうること（レア度ごと）と、その確率。
+ * fixed のレア度は、まだ持っていないものがあればもとの確率のまま、そろったら 0。
+ * ほかのレア度は残りの確率を「もとの確率 × まだ持っていない数 / そのレア度の数」で分ける（2026-11-29 のかぶらない引き方）。
+ * ほかのレア度を全部持っていたら、残りの確率はもとの確率の割合でかぶりになる。
  */
-function weights<R extends string>(rarities: readonly R[], rate: Record<R, number>, pool: (r: R) => StyleItem[], owned: (id: string) => boolean) {
-  return rarities.map((r) => {
+function outcomes<R extends string>(
+  rarities: readonly R[],
+  rate: Record<R, number>,
+  pool: (r: R) => StyleItem[],
+  owned: (id: string) => boolean,
+  fixed: readonly string[] = [],
+): Outcome<R>[] {
+  const ws = rarities.map((r) => {
     const all = pool(r);
     const fresh = all.filter((x) => !owned(x.id));
-    return { r, all, fresh, w: all.length ? (rate[r] * fresh.length) / all.length : 0 };
+    const isFixed = fixed.includes(r);
+    return { r, all, fresh, isFixed, w: !all.length ? 0 : isFixed ? (fresh.length ? rate[r] : 0) : (rate[r] * fresh.length) / all.length };
   });
+  // 並びは ★1 → ★4、そのあと ★5・★6（乱数が大きいほど高い星。pickRarity と同じ向き）
+  const out: Outcome<R>[] = [];
+  const fixedOut = ws.filter((x) => x.isFixed && x.w > 0).map((x): Outcome<R> => ({ r: x.r, items: x.fresh, dupe: false, p: x.w }));
+  const left = 100 - fixedOut.reduce((t, x) => t + x.p, 0);
+  const rest = ws.filter((x) => !x.isFixed);
+  const restW = rest.reduce((t, x) => t + x.w, 0);
+  if (restW > 0) {
+    for (const x of rest) if (x.w > 0) out.push({ r: x.r, items: x.fresh, dupe: false, p: (left * x.w) / restW });
+  } else {
+    const can = rest.filter((x) => x.all.length);
+    const base = can.reduce((t, x) => t + rate[x.r], 0);
+    for (const x of can) out.push({ r: x.r, items: x.all, dupe: true, p: base > 0 ? (left * rate[x.r]) / base : 0 });
+  }
+  return [...out, ...fixedOut];
 }
 
 function pickWeighted<R extends string>(
@@ -346,54 +398,51 @@ function pickWeighted<R extends string>(
   owned: (id: string) => boolean,
   rand: () => number,
   refund: (r: R) => number,
+  fixed: readonly string[] = [],
 ): DrawResult {
-  const ws = weights(rarities, rate, pool, owned);
-  const total = ws.reduce((t, x) => t + x.w, 0);
-  if (total <= 0) {
-    // 全部そろっていたら、もとの確率でかぶり
-    let roll = rand() * rarities.reduce((t, r) => t + rate[r], 0);
-    let pick = ws.find((x) => x.all.length) ?? ws[0];
-    for (const x of ws) {
-      if (!x.all.length) continue;
-      roll -= rate[x.r];
-      if (roll < 0) {
-        pick = x;
-        break;
-      }
-    }
-    const item = pick.all[Math.min(pick.all.length - 1, Math.floor(rand() * pick.all.length))];
-    return { item, dupe: true, refund: refund(pick.r) };
-  }
+  const os = outcomes(rarities, rate, pool, owned, fixed);
+  const total = os.reduce((t, x) => t + x.p, 0);
   let roll = rand() * total;
-  let pick = ws.filter((x) => x.w > 0).at(-1)!;
-  for (const x of ws) {
-    if (x.w <= 0) continue;
-    roll -= x.w;
+  let pick = os.at(-1)!;
+  for (const x of os) {
+    roll -= x.p;
     if (roll < 0) {
       pick = x;
       break;
     }
   }
-  const item = pick.fresh[Math.min(pick.fresh.length - 1, Math.floor(rand() * pick.fresh.length))];
-  return { item, dupe: false, refund: 0 };
+  const item = pick.items[Math.min(pick.items.length - 1, Math.floor(rand() * pick.items.length))];
+  return pick.dupe ? { item, dupe: true, refund: refund(pick.r) } : { item, dupe: false, refund: 0 };
 }
 
 /** 次に引くときの確率（%）：レア度ごと・1つずつ・かぶり */
-function ratesOf<R extends string>(rarities: readonly R[], rate: Record<R, number>, pool: (r: R) => StyleItem[], owned: (id: string) => boolean) {
-  const ws = weights(rarities, rate, pool, owned);
-  const total = ws.reduce((t, x) => t + x.w, 0);
-  const rarity: Record<string, number> = {};
+function ratesOf<R extends string>(
+  rarities: readonly R[],
+  rate: Record<R, number>,
+  pool: (r: R) => StyleItem[],
+  owned: (id: string) => boolean,
+  fixed: readonly string[] = [],
+) {
+  const os = outcomes(rarities, rate, pool, owned, fixed);
+  const rarity: Record<string, number> = Object.fromEntries(rarities.map((r) => [r, 0]));
   const item = new Map<string, number>();
-  for (const x of ws) {
-    rarity[x.r] = total > 0 ? (x.w / total) * 100 : 0;
-    for (const y of x.fresh) item.set(y.id, total > 0 ? (x.w / total / x.fresh.length) * 100 : 0);
+  let dupe = 0;
+  for (const x of os) {
+    if (x.dupe) {
+      dupe += x.p;
+      continue;
+    }
+    rarity[x.r] = x.p;
+    for (const y of x.items) item.set(y.id, x.p / x.items.length);
   }
-  return { rarity, item, dupe: total > 0 ? 0 : 100 };
+  return { rarity, item, dupe };
 }
+
+const gachaPool = (r: GachaRarity) => GACHA_ITEMS.filter((x) => x.rarity === r);
 
 /** 1回引く（持っているかどうかは owned で調べる） */
 export function pickReward(owned: (id: string) => boolean, rand: () => number = Math.random): DrawResult {
-  return pickWeighted(GACHA_RARITIES, RARITY_RATE, (r) => GACHA_ITEMS.filter((x) => x.rarity === r), owned, rand, (r) => REFUND[r]);
+  return pickWeighted(GACHA_RARITIES, RARITY_RATE, gachaPool, owned, rand, (r) => REFUND[r], FIXED_RARITIES);
 }
 
 // ---- 期間限定ガチャ ----
@@ -414,7 +463,7 @@ export const limitedRates = (season: string, owned: (id: string) => boolean = is
 
 /** 次に引くときの確率（レア度ごと・1つずつ・かぶり） */
 export function currentRates(owned: (id: string) => boolean = isOwned): { rarity: Record<string, number>; item: Map<string, number>; dupe: number } {
-  return ratesOf(GACHA_RARITIES, RARITY_RATE, (r) => GACHA_ITEMS.filter((x) => x.rarity === r), owned);
+  return ratesOf(GACHA_RARITIES, RARITY_RATE, gachaPool, owned, FIXED_RARITIES);
 }
 
 /** まだ持っていないもの（ガチャで出るもののうち） */

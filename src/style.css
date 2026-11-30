@@ -4056,7 +4056,7 @@ nav {
 }
 
 #gacha.r-SSR,
-#gacha.r-SECRET {
+#gacha.r-UR {
   --rc: #ff8bd8;
 }
 
@@ -4147,7 +4147,7 @@ nav {
 }
 
 #gacha.r-SSR .g-rays,
-#gacha.r-SECRET .g-rays {
+#gacha.r-UR .g-rays {
   background: repeating-conic-gradient(from 0deg, #ff8bd8 0deg 6deg, transparent 6deg 12deg, #ffd36a 12deg 18deg, transparent 18deg 24deg, #6ab7ff 24deg 30deg, transparent 30deg 36deg);
 }
 
@@ -4193,7 +4193,7 @@ nav {
 }
 
 #gacha.r-SSR .g-rarity,
-#gacha.r-SECRET .g-rarity {
+#gacha.r-UR .g-rarity {
   background: linear-gradient(90deg, #ff8bd8, #ffd36a, #7de3c3, #6ab7ff, #ff8bd8);
   background-size: 200% 100%;
   -webkit-background-clip: text;
@@ -4370,11 +4370,6 @@ html[data-anim='rainbow'] .ring-on {
   }
 }
 
-.rarity.r-SECRET {
-  background: #111;
-  box-shadow: inset 0 0 0 1px #ff8bd8;
-  color: #ff8bd8;
-}
 
 .gacha-foot {
   display: flex;
@@ -5382,7 +5377,7 @@ nav button {
 }
 
 .g-cell.r-SSR,
-.g-cell.r-SECRET {
+.g-cell.r-UR {
   --c: #ff8bd8;
 }
 
@@ -9964,4 +9959,133 @@ button.ev-season {
   margin: 10px 0 0;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* ★5 のタグ（2026-11-30）：暗い地に色の光が流れ、前に ✦。輪郭がゆっくり光る */
+.tag.tag-ur-firefly {
+  --ur-glow: rgba(217,255,106, 0.55);
+  background: linear-gradient(110deg, #0c1a10 0%, #1d3b1f 36%, #d9ff6a 50%, #1d3b1f 64%, #0c1a10 100%);
+  background-size: 260% 100%;
+  color: #f4ffb8;
+  text-shadow: 0 0 6px rgba(217,255,106, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(217,255,106, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-scroll {
+  --ur-glow: rgba(243,217,164, 0.55);
+  background: linear-gradient(110deg, #2a1c0e 0%, #5c3d1c 36%, #f3d9a4 50%, #5c3d1c 64%, #2a1c0e 100%);
+  background-size: 260% 100%;
+  color: #fff1d0;
+  text-shadow: 0 0 6px rgba(243,217,164, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(243,217,164, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-mirror {
+  --ur-glow: rgba(191, 243, 255, 0.55);
+  background: linear-gradient(110deg, #0e1a22 0%, #2b4a5c 36%, #4fa9c9 50%, #2b4a5c 64%, #0e1a22 100%);
+  background-size: 260% 100%;
+  color: #ffffff;
+  text-shadow: 0 0 6px rgba(191, 243, 255, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(191, 243, 255, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-cosmos {
+  --ur-glow: rgba(158,240,255, 0.55);
+  background: linear-gradient(110deg, #0d0624 0%, #3a1670 36%, #9ef0ff 50%, #3a1670 64%, #0d0624 100%);
+  background-size: 260% 100%;
+  color: #ffd6ff;
+  text-shadow: 0 0 6px rgba(158,240,255, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(158,240,255, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-crimson {
+  --ur-glow: rgba(255,107,125, 0.55);
+  background: linear-gradient(110deg, #200608 0%, #5c0f18 36%, #ff6b7d 50%, #5c0f18 64%, #200608 100%);
+  background-size: 260% 100%;
+  color: #ffd0d6;
+  text-shadow: 0 0 6px rgba(255,107,125, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255,107,125, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-amber {
+  --ur-glow: rgba(255,193,77, 0.55);
+  background: linear-gradient(110deg, #231505 0%, #5a3608 36%, #ffc14d 50%, #5a3608 64%, #231505 100%);
+  background-size: 260% 100%;
+  color: #fff0c2;
+  text-shadow: 0 0 6px rgba(255,193,77, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255,193,77, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-jade {
+  --ur-glow: rgba(95,255,200, 0.55);
+  background: linear-gradient(110deg, #04201a 0%, #0f4d3e 36%, #5fffc8 50%, #0f4d3e 64%, #04201a 100%);
+  background-size: 260% 100%;
+  color: #d6fff0;
+  text-shadow: 0 0 6px rgba(95,255,200, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(95,255,200, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-indigo {
+  --ur-glow: rgba(143,164,255, 0.55);
+  background: linear-gradient(110deg, #070a2a 0%, #1c2380 36%, #8fa4ff 50%, #1c2380 64%, #070a2a 100%);
+  background-size: 260% 100%;
+  color: #e1e6ff;
+  text-shadow: 0 0 6px rgba(143,164,255, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(143,164,255, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-storm {
+  --ur-glow: rgba(255,179,107, 0.55);
+  background: linear-gradient(110deg, #121418 0%, #3b3f48 36%, #ffb36b 50%, #3b3f48 64%, #121418 100%);
+  background-size: 260% 100%;
+  color: #e8eef7;
+  text-shadow: 0 0 6px rgba(255,179,107, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255,179,107, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-yinyang {
+  --ur-glow: rgba(255, 224, 138, 0.55);
+  background: linear-gradient(110deg, #050505 0%, #3a3a3a 36%, #8a8a8a 50%, #3a3a3a 64%, #050505 100%);
+  background-size: 260% 100%;
+  color: #ffe08a;
+  text-shadow: 0 0 6px rgba(255, 224, 138, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.6), 0 0 8px var(--ur-glow);
+}
+.tag.tag-ur-firefly, .tag.tag-ur-scroll, .tag.tag-ur-mirror, .tag.tag-ur-cosmos, .tag.tag-ur-crimson, .tag.tag-ur-amber, .tag.tag-ur-jade, .tag.tag-ur-indigo, .tag.tag-ur-storm, .tag.tag-ur-yinyang {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  animation: gold-shine 3.6s linear infinite, ur-pulse 2.8s ease-in-out infinite;
+  /* 光が文字の下を通っても読めるように、暗い縁どり */
+  text-shadow: 0 0 1px rgba(0, 0, 0, 0.95), 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px var(--ur-glow);
+}
+.tag[class*='tag-ur-']::before {
+  content: '✦';
+  margin-right: 3px;
+  font-weight: 400;
+}
+@keyframes ur-pulse {
+  50% {
+    filter: brightness(1.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag[class*='tag-ur-'] {
+    animation: none;
+  }
+}
+
+/* ★5 のレア度の札（星）とガチャの演出 */
+.rarity.r-UR {
+  background: linear-gradient(110deg, #ff8bd8, #b18bff, #7de3ff, #b18bff, #ff8bd8);
+  background-size: 200% 100%;
+  color: #1a0630;
+  animation: gold-shine 2.4s linear infinite;
+}
+
+/* ★5 のタグは見本の枠に収まるように少し詰める（✦ のぶん） */
+.tag-prev .tag[class*='tag-ur-'] {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  padding: 4px 9px;
+}
+.tag-prev.big .tag[class*='tag-ur-'] {
+  font-size: 24px;
+  padding: 8px 16px;
+}
+
+/* 10回の結果のマスでは、星が多くても NEW と並ぶように詰める */
+.g-cell-foot .rarity {
+  letter-spacing: -0.1em;
+  padding: 1px 6px 1px 4px;
 }

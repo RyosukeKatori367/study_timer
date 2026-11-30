@@ -1,6 +1,6 @@
 // 名前の横に出すタグ（グループで見える）。
 // 開発者タグは UID で決まり、ほかの人は付けられない（ルールでも止める）。
-// 豪運はグミガチャで 0.05% で出る。ほかにも N〜SSR のタグがグミガチャで出る（src/styles.ts の TAG_ITEMS）。古参は 2026-11-28 にアカウントがあった人に配った（grants、ルールで守る）。
+// 豪運（★6）はグミガチャで 0.05%、★5 のタグは 0.3% で出る。ほかにも ★1〜★4 のタグがグミガチャで出る（src/styles.ts の TAG_ITEMS）。古参は 2026-11-28 にアカウントがあった人に配った（grants、ルールで守る）。
 // ach があるタグは、その実績の報酬（実績を受け取ったら使える）。
 
 import { isDeveloper } from './cloud/model';
@@ -21,6 +21,17 @@ export interface TagDef {
 export const TAGS: TagDef[] = [
   { id: 'dev', name: '開発者', look: 'dev' },
   { id: 'gouun', name: '豪運', look: 'gold' },
+  // ★5（グミガチャ 0.3%、2026-11-30）：四字熟語。暗い地に色の光が流れ、前に ✦
+  { id: 'ur-keisetsu', name: '蛍雪之功', look: 'ur-firefly' },
+  { id: 'ur-ihen', name: '韋編三絶', look: 'ur-scroll' },
+  { id: 'ur-meikyo', name: '明鏡止水', look: 'ur-mirror' },
+  { id: 'ur-shinra', name: '森羅万象', look: 'ur-cosmos' },
+  { id: 'ur-shoshi', name: '初志貫徹', look: 'ur-crimson' },
+  { id: 'ur-taiki', name: '大器晩成', look: 'ur-amber' },
+  { id: 'ur-sessa', name: '切磋琢磨', look: 'ur-jade' },
+  { id: 'ur-ichii', name: '一意専心', look: 'ur-indigo' },
+  { id: 'ur-kendo', name: '捲土重来', look: 'ur-storm' },
+  { id: 'ur-kenkon', name: '乾坤一擲', look: 'ur-yinyang' },
   { id: 'kosan', name: '古参', look: 'silver' },
   // みんなのイベントの報酬（シーズンの段階。src/seasons.ts）
   { id: 'c1s1', name: 'C1S1', look: 'c1s1', tier: 'e:c1s1:2000' },

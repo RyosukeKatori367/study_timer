@@ -69,11 +69,11 @@ describe('ショップ', () => {
     expect(r[0].dupe).toBe(true);
     expect(balance()).toBe(20);
   });
-  it('交換所は値段どおり。シークレットは交換できない', () => {
+  it('交換所は値段どおり。★5 は交換できない', () => {
     settings.unlocked = [];
     settings.gumi = { b: 1000 };
     const n = GACHA_ITEMS.find((x) => x.rarity === 'N')!;
-    const secret = GACHA_ITEMS.find((x) => x.rarity === 'SECRET')!;
+    const secret = GACHA_ITEMS.find((x) => x.rarity === 'UR')!;
     expect(exchange(n)).toBe(true);
     expect(isOwned(n.id)).toBe(true);
     expect(balance()).toBe(700);

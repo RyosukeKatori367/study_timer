@@ -17,7 +17,7 @@ let cur = fxThemes[0];
 let cards = true;
 let player: FxPlayer | null = null;
 
-const RANK: Record<string, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, SECRET: 5 };
+const RANK: Record<string, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, UR: 5, LEGEND: 6 };
 
 function render(): void {
   player?.stop();
@@ -103,6 +103,7 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="intro">シーズンのはじまり</button>
       <button type="button" class="btn dark" data-show="g1">ガチャ 1回（SSR）</button>
       <button type="button" class="btn dark" data-show="g10">ガチャ 10回</button>
+      <button type="button" class="btn dark" data-show="ur">ガチャ 1回（★5）</button>
       <button type="button" class="btn dark" data-show="legend">ガチャ 1回（豪運）</button>
     </div>`;
 }
@@ -126,7 +127,9 @@ function bindShow(): void {
           ? fake([by('SSR')[0]])
           : k === 'legend'
             ? fake([by('LEGEND')[0]])
-            : fake([...by('N').slice(0, 5), ...by('R').slice(0, 3), by('SR')[0], by('SSR')[1]]);
+            : k === 'ur'
+              ? fake([by('UR')[Math.floor(Math.random() * by('UR').length)]])
+              : fake([...by('N').slice(0, 5), ...by('R').slice(0, 3), by('SR')[0], by('UR')[3]]);
       openGacha(res, async () => undefined, () => undefined);
     };
   });

@@ -1,6 +1,6 @@
 // スタイルの見本・レア度・グミのしるしなど、スタイル・ショップ・ガチャの画面で共通の部品。
 
-import { PATTERNS, patternUrl, themeVars, type PatternItem, type Rarity, type StyleItem, type ThemeItem } from '../styles';
+import { PATTERNS, STARS, patternUrl, themeVars, type PatternItem, type Rarity, type StyleItem, type ThemeItem } from '../styles';
 import { fmtGumi } from '../gumi';
 import { tagById, tagHtml } from '../tags';
 import { esc } from '../ui/dom';
@@ -10,7 +10,10 @@ export const LOCK =
 
 export const KIND_NAME = { theme: 'テーマ', pattern: '模様', tag: 'タグ' } as const;
 
-export const rarityTag = (r: Rarity): string => (r === 'BASE' ? '' : `<span class="rarity r-${r}">${r}</span>`);
+/** レア度の星（★1〜★6） */
+export const starsOf = (r: Rarity): string => '★'.repeat(STARS[r]);
+export const rarityTag = (r: Rarity): string =>
+  r === 'BASE' ? '' : `<span class="rarity r-${r}" aria-label="星${STARS[r]}">${starsOf(r)}</span>`;
 
 /** テーマの見本（円・start ボタン・下のメニュー） */
 export function themePreview(t: ThemeItem): string {
@@ -43,8 +46,8 @@ export function paintPatterns(root: HTMLElement, color: string): void {
 
 /** グミの立方体（上・左・右の面の色）。SSR は虹色 */
 export function cubeSvg(rarity0: Rarity | 'jar', size: number, fill?: [string, string, string]): string {
-  // シークレットは SSR と同じ虹色の立方体（演出のほうで、さらに特別にする）
-  const rarity = rarity0 === 'SECRET' ? 'SSR' : rarity0 === 'BASE' ? 'N' : rarity0 === 'LEGEND' ? 'SR' : rarity0;
+  // ★5 は ★4 と同じ虹色の立方体（演出のほうで、さらに特別にする）
+  const rarity = rarity0 === 'UR' ? 'SSR' : rarity0 === 'BASE' ? 'N' : rarity0 === 'LEGEND' ? 'SR' : rarity0;
   const k = Math.cos(Math.PI / 6);
   const s = 40;
   const c = 50;

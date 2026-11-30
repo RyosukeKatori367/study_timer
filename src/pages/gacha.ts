@@ -7,6 +7,7 @@ import {
   GACHA_RARITIES,
   REFUND,
   RARITY_RATE,
+  FIXED_RARITIES,
   currentRates,
   currentTheme,
   isOwned,
@@ -17,9 +18,17 @@ import {
 } from '../styles';
 import { $, esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
-import { KIND_NAME, cubeSvg, jarSvg, paintPatterns, previewHtml, rarityTag } from './styleparts';
+import { KIND_NAME, cubeSvg, jarSvg, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
 
-const ORDER: Rarity[] = ['N', 'R', 'SR', 'SSR', 'SECRET', 'LEGEND'];
+const ORDER: Rarity[] = ['N', 'R', 'SR', 'SSR', 'UR', 'LEGEND'];
+
+/** ★5・★6 を引いたときのひとこと */
+const bigWin = (r: Rarity): string =>
+  r === 'UR'
+    ? '<div class="g-secret">★5！ 0.3%を引きました</div>'
+    : r === 'LEGEND'
+      ? '<div class="g-secret gold">★6 豪運！ 0.05%を引きました</div>'
+      : '';
 
 /** タグを付ける（スタイルのページから渡してもらう。ログインやプロフィールのことはそちらで） */
 export type SetTag = (tag: string) => Promise<void>;
@@ -78,16 +87,15 @@ function oneHtml({ item, dupe, refund }: DrawResult): string {
   const prev = previewHtml(item, true);
   if (dupe) {
     return `
-      <div class="g-rarity">${item.rarity}</div>
+      <div class="g-rarity">${starsOf(item.rarity)}</div>
       <div class="g-prev">${prev}</div>
       <div class="g-name">${esc(item.name)}</div>
       <div class="g-kind">もう持っていたので、<b class="g-refund">${refund}グミ</b> 返ってきました</div>
       <div class="g-buttons"><button type="button" class="btn primary" data-close>閉じる</button></div>`;
   }
   return `
-    <div class="g-rarity">${item.rarity}</div>
-    ${item.rarity === 'SECRET' ? '<div class="g-secret">シークレットを引きました！</div>' : ''}
-    ${item.rarity === 'LEGEND' ? '<div class="g-secret gold">豪運！ 0.05%を引きました</div>' : ''}
+    <div class="g-rarity">${starsOf(item.rarity)}</div>
+    ${bigWin(item.rarity)}
     <div class="g-prev">${prev}</div>
     <div class="g-name">${esc(item.name)}</div>
     <div class="g-kind">${
@@ -113,9 +121,8 @@ function manyHtml(results: DrawResult[], best: Rarity): string {
     )
     .join('');
   return `
-    <div class="g-rarity small">${best}</div>
-    ${best === 'SECRET' ? '<div class="g-secret">シークレットを引きました！</div>' : ''}
-    ${best === 'LEGEND' ? '<div class="g-secret gold">豪運！ 0.05%を引きました</div>' : ''}
+    <div class="g-rarity small">${starsOf(best)}</div>
+    ${bigWin(best)}
     <div class="g-multi">${cells}</div>
     <div class="g-kind">新しく ${fresh}個${refund ? `・かぶりのお返し <b class="g-refund">${refund}グミ</b>` : ''}</div>
     <div class="g-buttons"><button type="button" class="btn primary" data-close>閉じる</button></div>`;
@@ -128,7 +135,7 @@ const RARITY_NOTE: Record<string, string> = {
   R: 'やわらかいグラデーション・和柄や小物の模様',
   SR: 'あざやかなグラデーション・動物や理科の模様',
   SSR: '特別なグラデーション・文字や宇宙の模様',
-  SECRET: '1つだけの隠しもの',
+  UR: '名前の横に出る、光が流れる四字熟語のタグ',
   LEGEND: '名前の横に出る金色のタグ「豪運」',
 };
 
@@ -140,7 +147,7 @@ export function openRates(): void {
   const rows = GACHA_RARITIES.map((r) => {
     const all = GACHA_ITEMS.filter((x) => x.rarity === r);
     const left = all.filter((x) => !isOwned(x.id));
-    return `<tr><td>${rarityTag(r)}</td><td>${RARITY_RATE[r]}%</td><td>${left.length}/${all.length}</td><td class="now">${
+    return `<tr><td>${rarityTag(r)}</td><td>${RARITY_RATE[r]}%${FIXED_RARITIES.includes(r) ? '<small>固定</small>' : ''}</td><td>${left.length}/${all.length}</td><td class="now">${
       left.length ? pct(now.rarity[r] ?? 0) : 'そろった'
     }</td></tr>`;
   }).join('');
@@ -151,8 +158,7 @@ export function openRates(): void {
         <summary>${rarityTag(r)}<span>${esc(RARITY_NOTE[r])}（${items.length}種）</span></summary>
         ${items
           .map((x) => {
-            const hidden = x.rarity === 'SECRET' && !isOwned(x.id);
-            const name = hidden ? '？？？' : `${esc(x.name)}<small>${KIND_NAME[x.kind]}</small>`;
+            const name = `${esc(x.name)}<small>${KIND_NAME[x.kind]}</small>`;
             const p = isOwned(x.id) ? '持っている' : pct(now.item.get(x.id) ?? 0);
             return `<div class="rate-row${isOwned(x.id) ? ' owned' : ''}"><span>${name}</span><span>${p}</span></div>`;
           })
@@ -169,13 +175,14 @@ export function openRates(): void {
       <div class="prose">
         <p>グミガチャは1回 ${GACHA_COST}グミ、10回 ${GACHA10_COST.toLocaleString()}グミです。テーマ・模様・タグのどれかが出ます。</p>
         <p><b>かぶりません。</b>出るのは、まだ持っていないものだけです。</p>
-        <p>レア度は「もとの確率 × まだ持っていない数の割合」で決まります。集めたレア度ほど出にくくなり、そろったレア度は出なくなります（そのぶん、ほかのレア度が出やすくなります）。レア度が決まったら、そのレア度のまだ持っていないものから同じ確率で1つ。全部そろったあとだけ「かぶり」になり、グミが返ってきます（N ${REFUND.N}・R ${REFUND.R}・SR ${REFUND.SR}・SSR ${REFUND.SSR}・SECRET ${REFUND.SECRET}・LEGEND ${REFUND.LEGEND}）。ベースカラーは、はじめから使えるのでガチャには出ません。</p>
+        <p>レア度は星の数（★1〜★6）です。★5（${RARITY_RATE.UR}%）と★6（${RARITY_RATE.LEGEND}%）は、集めても確率が変わりません。全部持つと出なくなります（かぶりません）。</p>
+        <p>★1〜★4 は、残りの確率を「もとの確率 × まだ持っていない数の割合」で分けます。集めた星ほど出にくくなり、そろった星は出なくなります（そのぶん、ほかの星が出やすくなります）。星が決まったら、その星のまだ持っていないものから同じ確率で1つ。★1〜★4 が全部そろったあとだけ「かぶり」になり、グミが返ってきます（★1 ${REFUND.N}・★2 ${REFUND.R}・★3 ${REFUND.SR}・★4 ${REFUND.SSR}）。ベースカラーは、はじめから使えるのでガチャには出ません。</p>
       </div>
       <table class="rate-table">
-        <thead><tr><th>レア度</th><th>もと</th><th>残り</th><th>今の確率</th></tr></thead>
+        <thead><tr><th>星</th><th>もと</th><th>残り</th><th>今の確率</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      <p class="sns-note">今の確率は、あなたが次に引いたときの確率です${now.dupe ? '（全部そろったので、かぶりになります）' : ''}</p>
+      <p class="sns-note">今の確率は、あなたが次に引いたときの確率です${now.dupe ? '（★1〜★4 はそろったので、そのぶんはかぶりになります）' : ''}</p>
       <div class="sns-card rate-lists">${lists}</div>
       <p class="sns-note">1つずつの確率は、次に引くときにそれが出る確率です</p>
     </div>`;

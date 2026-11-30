@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_ITEMS, GACHA_ITEMS, REFUND, TAG_ITEMS, THEMES, currentRates, pickRarity, pickReward } from './styles';
+
+const ids = (r: string) => GACHA_ITEMS.filter((x) => x.rarity === r).map((x) => x.id);
+const REST = 30 + 14.65 + 5;
 import { tagById } from './tags';
 
 const none = () => false;
 
 describe('グミガチャ', () => {
-  it('レア度は書いてある確率で決まる（乱数 0 → N、0.999 → シークレット、0.9996 → 豪運）', () => {
+  it('レア度は書いてある確率で決まる（乱数 0 → ★1、0.999 → ★5、0.9996 → ★6 豪運）', () => {
     expect(pickRarity(() => 0)).toBe('N');
     expect(pickRarity(() => 0.5)).toBe('R');
-    expect(pickRarity(() => 0.999)).toBe('SECRET');
+    expect(pickRarity(() => 0.999)).toBe('UR');
+    expect(pickReward(none, () => 0.999).item.rarity).toBe('UR');
     expect(pickRarity(() => 0.9996)).toBe('LEGEND');
     expect(pickReward(none, () => 0.9996).item.name).toBe('豪運');
   });
@@ -28,7 +32,7 @@ describe('グミガチャ', () => {
   it('回数を重ねると N のほうが SSR より多い', () => {
     let seed = 1;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const count: Record<string, number> = { N: 0, R: 0, SR: 0, SSR: 0, SECRET: 0, LEGEND: 0 };
+    const count: Record<string, number> = { N: 0, R: 0, SR: 0, SSR: 0, UR: 0, LEGEND: 0 };
     for (let i = 0; i < 3000; i++) count[pickReward(none, rand).item.rarity]++;
     expect(count.N).toBeGreaterThan(count.R);
     expect(count.R).toBeGreaterThan(count.SR);
@@ -44,7 +48,8 @@ describe('グミガチャ', () => {
     // N がそろったら N は出ず、かぶりもない。ほかのレア度が出やすくなる
     expect(noN.dupe).toBe(0);
     expect(noN.rarity.N).toBe(0);
-    expect(noN.rarity.R).toBeCloseTo(60, 6);
+    expect(noN.rarity.R).toBeCloseTo((99.65 * 30) / REST, 6);
+    expect(noN.rarity.UR).toBeCloseTo(0.3, 6);
     expect(sum(noN.item)).toBeCloseTo(100, 6);
   });
   it('かぶらない：N を全部持っていたら、N 以外のまだ持っていないものが出る', () => {
@@ -61,14 +66,38 @@ describe('グミガチャ', () => {
     const left = n - half.size;
     const r = currentRates((id) => half.has(id));
     const wN = (50 * left) / n;
-    expect(r.rarity.N).toBeCloseTo((wN / (wN + 50)) * 100, 6);
+    expect(r.rarity.N).toBeCloseTo((wN / (wN + REST)) * 99.65, 6);
   });
-  it('全部で176種類（テーマと模様が100・タグ52・期間限定9・ピックアップ15）、ベースカラー12・シークレット1', () => {
-    expect(ALL_ITEMS.length).toBe(176);
+  it('全部で186種類（テーマと模様が100・タグ62・期間限定9・ピックアップ15）、ベースカラー12・★5 10', () => {
+    expect(ALL_ITEMS.length).toBe(186);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND').map((x) => x.name)).toEqual(['豪運']);
     expect(THEMES.filter((x) => x.rarity === 'BASE').length).toBe(12);
-    expect(ALL_ITEMS.filter((x) => x.rarity === 'SECRET').length).toBe(1);
+    expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').length).toBe(10);
+    expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').every((x) => x.kind === 'tag')).toBe(true);
     expect(GACHA_ITEMS.every((x) => x.rarity !== 'BASE')).toBe(true);
+  });
+  it('★5・★6 は集めても確率が変わらず、そろったら出ない（かぶらない）', () => {
+    const ownN = new Set(ids('N'));
+    expect(currentRates((id) => ownN.has(id)).rarity.UR).toBeCloseTo(0.3, 6);
+    expect(currentRates((id) => ownN.has(id)).rarity.LEGEND).toBeCloseTo(0.05, 6);
+    const ownUR = new Set(ids('UR'));
+    const noUR = currentRates((id) => ownUR.has(id));
+    expect(noUR.rarity.UR ?? 0).toBe(0);
+    expect(noUR.rarity.N).toBeCloseTo((99.95 * 50) / (50 + REST), 6);
+    for (const v of [0.9965, 0.999]) expect(pickReward((id) => ownUR.has(id), () => v).item.rarity).not.toBe('UR');
+    // ★1〜★4 がそろっても ★5・★6 はかぶりにならない
+    const low = new Set([...ids('N'), ...ids('R'), ...ids('SR'), ...ids('SSR')]);
+    const r = currentRates((id) => low.has(id));
+    expect(r.dupe).toBeCloseTo(99.65, 6);
+    expect(r.rarity.UR).toBeCloseTo(0.3, 6);
+    expect(pickReward((id) => low.has(id), () => 0.999).dupe).toBe(false);
+    // 全部そろったら ★1〜★4 のかぶりだけ
+    const all = new Set(GACHA_ITEMS.map((x) => x.id));
+    for (const v of [0.999, 0.9999]) {
+      const d = pickReward((id) => all.has(id), () => v);
+      expect(d.dupe).toBe(true);
+      expect(['UR', 'LEGEND']).not.toContain(d.item.rarity);
+    }
   });
   it('id がかぶっていない', () => {
     const ids = ALL_ITEMS.map((x) => x.id);

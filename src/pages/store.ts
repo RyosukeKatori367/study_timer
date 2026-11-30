@@ -26,7 +26,7 @@ import { openGacha, openRates } from './gacha';
 import { bindLimitedEntries, limitedEntry } from './limited';
 import { LAYOUTS, openRunCfg } from './runcfg';
 import { offerExchange, openGenre, setTag } from './style';
-import { coinHtml, jarSvg, paintPatterns, previewHtml, rarityTag } from './styleparts';
+import { coinHtml, jarSvg, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
 
 export const STORE_SHOW = 'store:show';
 
@@ -65,7 +65,7 @@ function paintShop(el: HTMLElement): void {
       <div class="ev-card-head"><span>交換所</span><span class="head-note">ほしいものを直接</span></div>
       <div class="sns-seg small" role="group">
         ${SHOP_RARITIES.map(
-          (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}">${r}<small>${fmtGumi(EXCHANGE_PRICE[r]!)}</small></button>`,
+          (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}">${starsOf(r)}<small>${fmtGumi(EXCHANGE_PRICE[r]!)}</small></button>`,
         ).join('')}
       </div>
       ${
@@ -83,7 +83,7 @@ function paintShop(el: HTMLElement): void {
           : `<p class="sns-lead">${rarityTag(shopRarity)} は全部持っています</p>`
       }
     </section>
-    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。シークレットと豪運は交換所に出ません。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
+    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。★5と★6（豪運）は交換所に出ません。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
   paintPatterns(el, currentTheme().light);
   el.querySelectorAll<HTMLElement>('[data-draw]').forEach((b) => {
     b.onclick = () => {

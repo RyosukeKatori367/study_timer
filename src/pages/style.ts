@@ -3,6 +3,7 @@
 // ウォッチフェイスは「計測画面」のページ（src/pages/runcfg.ts）にある。
 
 import {
+  STARS,
   ALL_ITEMS,
   GACHA_ITEMS,
   isListed,
@@ -36,7 +37,7 @@ import { md } from '../seasons';
 let filter: 'all' | 'owned' | 'locked' = 'all';
 
 /** レア度の高い順に並べる（同じレア度は元の順） */
-const RANK: Record<string, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, SECRET: 5, LEGEND: 6 };
+const RANK: Record<string, number> = STARS;
 const byRarity = <T extends { rarity: string }>(list: T[]): T[] => [...list].sort((a, b) => RANK[b.rarity] - RANK[a.rarity]);
 
 /** ロッカーのジャンル */
@@ -52,15 +53,6 @@ export function openGenre(g: Genre): void {
 
 function tileHtml(item: StyleItem, selected: boolean): string {
   const owned = isOwned(item.id);
-  // シークレットは、手に入れるまで中身も名前も隠す
-  if (item.rarity === 'SECRET' && !owned) {
-    return `
-      <button type="button" class="style-tile locked secret" data-id="${esc(item.id)}" aria-label="シークレット（まだ持っていません）">
-        <span class="style-prev"><span class="secret-prev">？</span></span>
-        <span class="style-name">？？？</span>
-        ${rarityTag(item.rarity)}
-      </button>`;
-  }
   const price = owned ? undefined : exchangePrice(item);
   return `
     <button type="button" class="style-tile${owned ? '' : ' locked'}" data-id="${esc(item.id)}" aria-pressed="${selected}"
@@ -230,7 +222,7 @@ export async function offerExchange(item: StyleItem): Promise<boolean> {
       toast(s ? `${s.kind === 'pickup' ? 'ピックアップガチャ' : '期間限定ガチャ'}で出ます（${md(s.end)}まで）` : '期間限定でした（今は手に入りません）');
       return false;
     }
-    toast(item.rarity === 'SECRET' ? 'シークレット。グミガチャでだけ出ます' : '豪運はグミガチャでだけ出ます（0.05%）');
+    toast(item.rarity === 'UR' ? '★5はグミガチャでだけ出ます（0.3%）' : '豪運（★6）はグミガチャでだけ出ます（0.05%）');
     return false;
   }
   const have = balance();
