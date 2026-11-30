@@ -16,14 +16,35 @@
       ul { list-style: none; padding: 0; margin: 0; }
       li { padding: 4px 0; border-bottom: 1px solid #222; font-size: 14px; }
       li.ng { color: #ff6b6b; }
+      .step { background: #141414; border: 1px solid #2a2a2a; border-radius: 14px; padding: 16px; margin: 0 0 16px; }
+      .step h2 { font-size: 16px; margin: 0 0 6px; }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+      a.btn { display: inline-block; padding: 12px 20px; border-radius: 12px; background: #2e2e2e; color: #fff; text-decoration: none; }
+      #copy.done { background: #2f9e5b; }
+      #rules-info { font-size: 12px; color: #888; margin: 8px 0 0; }
+      textarea { display: none; width: 100%; height: 160px; margin-top: 10px; background: #0b0b0b; color: #ccc; border: 1px solid #333; border-radius: 8px; font: 11px/1.4 ui-monospace, monospace; }
     </style>
   </head>
   <body>
-    <h1>セキュリティルールの確かめ</h1>
-    <p>テスト用のアカウントを3つ作って、グループ・投稿・バックアップの読み書きを確かめます。終わったらテスト用のデータとアカウントは消します。今のログインには影響しません。</p>
-    <button id="run">確かめる</button>
-    <div id="status"></div>
-    <ul id="out"></ul>
+    <h1>セキュリティルールの更新</h1>
+    <div class="step">
+      <h2>1. コピーして貼る</h2>
+      <p>今のアプリに合うルールをコピーします。Firebase コンソールのルールの画面で、全部選んで貼り付け、「公開」を押してください。</p>
+      <div class="row">
+        <button id="copy">ルールをコピー</button>
+        <a class="btn" href="https://console.firebase.google.com/project/gumibenn-e740d/firestore/rules" target="_blank" rel="noopener">コンソールを開く</a>
+      </div>
+      <div id="rules-info"></div>
+      <textarea id="rules-text" readonly></textarea>
+    </div>
+    <div class="step">
+      <h2>2. 確かめる</h2>
+      <p>テスト用のアカウントを3つ作って、グループ・投稿・バックアップの読み書きを確かめます。終わったらテスト用のデータとアカウントは消します。今のログインには影響しません。公開してから1分ほど待つと確実です。</p>
+      <button id="run">確かめる</button>
+      <div id="status"></div>
+      <ul id="out"></ul>
+    </div>
+    <script type="module" src="/src/cloud/rules-copy.ts"></script>
     <script type="module" src="/src/cloud/selftest.ts"></script>
   </body>
 </html>
