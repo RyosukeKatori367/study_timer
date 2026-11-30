@@ -3,10 +3,12 @@
 #   今のシーンの中身は消して作り直します（新しいファイルで実行してください）
 # 確かめた版：Blender 5.3（4.2 以降なら動くように書いています）
 #
-# 流れ（30fps・120フレーム＝4秒）
-#   1〜60   ：カメラは空（宇宙）の彗星を見ている。彗星は遠くからだんだん速くなりながら向かってくる
-#   60      ：カメラのすぐそば（約3m）を、いちばん速く通り過ぎる
-#   60〜120 ：ゆるいカーブで地球へ深く突っ込んでいく（だんだん遅く）。カメラは彗星を追いかけて振り向く
+# 流れ（30fps・約5秒。長さは設定の INTRO_FRAMES など）
+#   はじめ：空の遠くに四芒星が、大きくなりながら2回転して小さく消える。そこから彗星が生まれる
+#   COMET_DELAY 秒後：彗星が遠くからだんだん速くなりながら向かってくる
+#   カメラのすぐそば（約3m）を、いちばん速く通り過ぎる
+#   ゆるいカーブで地球へ深く突っ込んでいく。カメラは彗星を追いかけて振り向く
+#   最後：彗星が地球へ消えるところで、八芒星が瞬きながら消える
 #
 # 軌道は「CometPath」というベジエカーブ（点3つ）。頭・尾・火花はぜんぶこのカーブの上を進む。
 #   形を変えたいときは、設定の APPROACH_FROM・DIVE_ANGLE・DIVE_LENGTH を変えて実行し直すのがいちばん確か
@@ -29,8 +31,19 @@ from mathutils import Euler, Matrix, Vector
 
 # ===================== 設定 =====================
 FPS = 30
-PASS_FRAME = 60  # カメラのそばを通り過ぎるフレーム
-END_FRAME = 120
+# 時間（フレーム）：四芒星 → 少し待つ → 彗星が飛んでくる → 通り過ぎる → 地球へ → 八芒星が瞬いて消える
+INTRO_FRAMES = 18  # はじめの四芒星（大きくなりながら2回転して小さく消える）
+COMET_DELAY = 0.1  # 四芒星が消えてから、彗星が動きだすまで（秒）＝ t
+APPROACH_FRAMES = 59  # 動きだしてから、カメラのそばを通り過ぎるまで
+AFTER_FRAMES = 60  # 通り過ぎてから、地球へ消えはじめるまで
+OUTRO_FRAMES = 26  # 地球へ消えるときの八芒星（瞬きながら消える）
+STAR_TURNS = 2.0  # 四芒星の回転の数
+STAR_SIZE = 0.32  # 四芒星の大きさ（画面の横に対して）
+GLINT_SIZE = 0.3  # 八芒星の大きさ（画面の横に対して）
+MOVE_START = 1 + INTRO_FRAMES + round(COMET_DELAY * FPS)
+PASS_FRAME = MOVE_START + APPROACH_FRAMES  # カメラのそばを通り過ぎるフレーム
+OUTRO_START = PASS_FRAME + AFTER_FRAMES
+END_FRAME = OUTRO_START + OUTRO_FRAMES
 APPROACH_FROM = Vector((2.4, 240.0, 30.0))  # 彗星が出てくるところ（カメラの前・遠く・少し上）
 PASS_POINT = Vector((2.4, 0.0, 1.8))  # カメラのそばを通る点（右に2.4m・上に1.8m＝約3m）
 DIVE_ANGLE = 72.0  # 地球へ入っていく角度（水平から下へ、度）。大きいほど深く突っ込む
@@ -236,8 +249,8 @@ def point_at(s_):
 
 # 速さ：通り過ぎるまで s = S_PASS·u^EASE_IN（遠くはゆっくり、通り過ぎでいちばん速い）。
 #   そのあとは、通り過ぎたときの速さから少しずつ落ちる（最後に AFTER_SLOW 倍）。止まらずに地球へ突っ込む
-T1 = PASS_FRAME - 1
-T2 = END_FRAME - PASS_FRAME
+T1 = APPROACH_FRAMES
+T2 = AFTER_FRAMES
 V_PASS = S_PASS * EASE_IN / T1  # 通り過ぎたときの速さ（m/フレーム）
 TAU = T2 / math.log(1 / AFTER_SLOW) if AFTER_SLOW < 0.999 else None
 
@@ -245,7 +258,7 @@ TAU = T2 / math.log(1 / AFTER_SLOW) if AFTER_SLOW < 0.999 else None
 def s_at(f):
     """フレーム f で、頭がカーブの上を進んだ長さ"""
     if f <= PASS_FRAME:
-        u = max(0.0, (f - 1) / T1)
+        u = max(0.0, (f - MOVE_START) / T1)
         return S_PASS * u**EASE_IN
     t = f - PASS_FRAME
     if TAU is None:
@@ -494,6 +507,20 @@ tail2.data.materials.append(tail_material("M_TailCore", 4.0, 0.2, 0.05, 0.55, 1.
 tail3 = tail_mesh("CometTailWide", TAIL_LENGTH * 1.25, 0.8 * HEAD_SIZE, 2.0 * HEAD_SIZE)
 tail3.data.materials.append(tail_material("M_TailWide", 1.4, 0.6, 0.02, 0.0, 1.8))
 
+BORN = 1 + int(INTRO_FRAMES * 0.45)  # 四芒星がいちばん大きいころに、彗星の頭が生まれる
+GONE = OUTRO_START + 10  # 地球へ消え終わる
+
+
+def key_presence(ob, radial_only=False):
+    for f, k in ((1, 0.0), (BORN, 0.0), (BORN + 8, 1.0), (OUTRO_START, 1.0), (GONE, 0.0)):
+        ob.scale = (1.0, k, k) if radial_only else (k, k, k)
+        ob.keyframe_insert("scale", frame=f)
+
+
+key_presence(head)
+for _t in (tail1, tail2, tail3):
+    key_presence(_t, radial_only=True)
+
 # ---------- 火花（ジオメトリノードのシミュレーション。EEVEE でもだんだん小さく暗くなって消える） ----------
 # しくみ：毎フレーム、頭が前のフレームから進んだあいだ（カーブの上）に SPARK_PER_FRAME 個の点を出す。
 #   点は少しだけばらばらの向きに、ゆっくり流れながら、寿命に向かって小さく・暗くなる（属性 fade）。
@@ -507,7 +534,8 @@ SPARK_SIZE = (0.015, 0.05)  # 大きさ（m）
 # 時計：x＝今のフレームで進んだ長さ、y＝ひとつ前のフレームで進んだ長さ（ジオメトリノードから読む）
 clock = link(bpy.data.objects.new("CometClock", None))
 for f in range(1, END_FRAME + 1):
-    clock.location = (s_at(f), s_at(f - 1) if f > 1 else 0.0, 0)
+    emit = 1.0 if MOVE_START < f <= OUTRO_START + 4 else 0.0
+    clock.location = (s_at(f), s_at(f - 1) if f > 1 else 0.0, emit)
     clock.keyframe_insert("location", frame=f)
 for fc in fcurves_of(clock):
     for k in fc.keyframe_points:
@@ -617,7 +645,8 @@ def build_sparks():
 
     # ---- 新しい点：前のフレームの位置〜今の位置のあいだに並べる
     pts = n("GeometryNodePoints", -1200, -300)
-    pts.inputs["Count"].default_value = SPARK_PER_FRAME
+    cnt = math("MULTIPLY", -1200, -150, clk_xyz.outputs["Z"], float(SPARK_PER_FRAME))
+    Lk(cnt.outputs[0], pts.inputs["Count"])
     idx = n("GeometryNodeInputIndex", -1400, -500)
     frac = math("DIVIDE", -1200, -500, idx.outputs[0], float(SPARK_PER_FRAME))
     jit = rand("FLOAT", 0.0, 1.0 / SPARK_PER_FRAME, seed0, -1200, -700, "VALUE")
@@ -718,6 +747,129 @@ def build_sparks():
 sparks = link(bpy.data.objects.new("CometSparks", bpy.data.meshes.new("CometSparks")))
 gn = sparks.modifiers.new("Sparks", "NODES")
 gn.node_group = build_sparks()
+
+# ---------- 四芒星（はじめ）と八芒星（地球へ消えるとき） ----------
+def star_material(name, kind):
+    """kind='four'：ふちがへこんだ四芒星（|x|^(2/3)+|y|^(2/3) の形）／'eight'：長い光4本＋短い斜め4本の瞬き"""
+    m, nt = new_mat(name)
+    L = nt.links.new
+    out = node(nt, "ShaderNodeOutputMaterial", 1400, 0)
+    add = node(nt, "ShaderNodeAddShader", 1200, 0)
+    tr = node(nt, "ShaderNodeBsdfTransparent", 1000, 150)
+    em = node(nt, "ShaderNodeEmission", 1000, -50)
+    col = color_node(nt, 600, 150)
+    cmix = node(nt, "ShaderNodeMix", 800, 150)
+    cmix.data_type = "RGBA"
+    cmix.inputs["Factor"].default_value = 0.4
+    cmix.inputs["B"].default_value = (1, 1, 1, 1)
+    L(col.outputs["Color"], cmix.inputs["A"])
+    L(cmix.outputs["Result"], em.inputs["Color"])
+    tc = node(nt, "ShaderNodeTexCoord", -1200, 0)
+    # UV を -1〜1 に
+    mp = node(nt, "ShaderNodeVectorMath", -1000, 0)
+    mp.operation = "MULTIPLY_ADD"
+    mp.inputs[1].default_value = (2, 2, 0)
+    mp.inputs[2].default_value = (-1, -1, 0)
+    L(tc.outputs["UV"], mp.inputs[0])
+    sep = node(nt, "ShaderNodeSeparateXYZ", -800, 0)
+    L(mp.outputs[0], sep.inputs[0])
+
+    def M(op, a, b=None, x=0, y=0, clamp=False):
+        nd = node(nt, "ShaderNodeMath", x, y)
+        nd.operation = op
+        nd.use_clamp = clamp
+        for i, v in ((0, a), (1, b)):
+            if v is None:
+                continue
+            if hasattr(v, "is_output"):
+                L(v, nd.inputs[i])
+            else:
+                nd.inputs[i].default_value = v
+        return nd.outputs[0]
+
+    X, Y = sep.outputs["X"], sep.outputs["Y"]
+    ax, ay = M("ABSOLUTE", X, x=-600, y=100), M("ABSOLUTE", Y, x=-600, y=-100)
+    r = M("SQRT", M("ADD", M("MULTIPLY", X, X), M("MULTIPLY", Y, Y)), x=-400, y=-300)
+    if kind == "four":
+        d = M("ADD", M("POWER", ax, 0.45), M("POWER", ay, 0.45), x=-400, y=0)  # 1 がふち（小さい数ほど角がとがる）
+        body = M("SUBTRACT", 1.0, M("POWER", d, 6.0), x=-200, y=0, clamp=True)  # 中は明るく、ふちで消える
+        glow = M("POWER", M("SUBTRACT", 1.0, r, clamp=True), 3.0, x=-200, y=-300)
+        val = M("ADD", M("MULTIPLY", body, 0.5), M("MULTIPLY", glow, 0.15), x=0, y=0)
+    else:
+
+        def ray(along, across, width, x, y):
+            fall = M("POWER", M("SUBTRACT", 1.0, along, clamp=True), 2.5, x=x, y=y)
+            thin = M("SUBTRACT", 1.0, M("MULTIPLY", across, width), x=x, y=y - 80, clamp=True)
+            return M("MULTIPLY", fall, M("POWER", thin, 2.0, x=x, y=y - 160), x=x + 120, y=y)
+
+        long_ = M("ADD", ray(ax, ay, 28.0, -400, 300), ray(ay, ax, 28.0, -400, 100))
+        da = M("ABSOLUTE", M("MULTIPLY", M("ADD", X, Y), 0.7071))
+        db = M("ABSOLUTE", M("MULTIPLY", M("SUBTRACT", X, Y), 0.7071))
+        da2, db2 = M("MULTIPLY", da, 1.8), M("MULTIPLY", db, 1.8)
+        short = M("MULTIPLY", M("ADD", ray(da2, db, 22.0, -400, -100), ray(db2, da, 22.0, -400, -300)), 0.6)
+        core = M("POWER", M("SUBTRACT", 1.0, M("MULTIPLY", r, 2.2), clamp=True), 4.0, x=-200, y=-500)
+        val = M("ADD", M("ADD", long_, short), M("MULTIPLY", core, 3.0), x=0, y=0)
+        # 瞬き：明るさを時間でゆらす
+        tw = node(nt, "ShaderNodeValue", 0, -300)
+        tw.label = "瞬き"
+        drv = tw.outputs[0].driver_add("default_value").driver
+        drv.expression = "0.65 + 0.35*sin(frame*2.1)*sin(frame*0.77+1.3)"
+        val = M("MULTIPLY", val, tw.outputs[0], x=200, y=0)
+    strength = M("MULTIPLY", val, 4.0, x=600, y=-100)
+    L(strength, em.inputs["Strength"])
+    L(tr.outputs[0], add.inputs[0])
+    L(em.outputs[0], add.inputs[1])
+    L(add.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def star_plane(name, mat):
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bm.loops.layers.uv.new("UVMap")  # これがないと UV が作られない
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5, calc_uvs=True)
+    bm.to_mesh(me)
+    bm.free()
+    ob = link(bpy.data.objects.new(name, me))
+    me.materials.append(mat)
+    return ob
+
+
+def screen_size(frac, dist):
+    """画面の横の frac の大きさに見える、距離 dist での長さ"""
+    return 2 * dist * math.tan(math.atan(18.0 / LENS * RES[0] / RES[1])) * frac
+
+
+# 四芒星：彗星が生まれるところ（カーブのはじめ）
+star4 = star_plane("StarIntro", star_material("M_StarIntro", "four"))
+star4.location = point_at(0.0)
+big = screen_size(STAR_SIZE, (star4.location - Vector((0, 0, 0))).length)
+peak = 1 + int(INTRO_FRAMES * 0.45)
+for f, sz, rot in ((1, 0.0, 0.0), (peak, big, 0.55), (INTRO_FRAMES + 1, 0.0, 1.0)):
+    star4.scale = (sz, sz, sz)
+    star4.rotation_euler = (0, 0, -STAR_TURNS * math.tau * rot)
+    star4.keyframe_insert("scale", frame=f)
+    star4.keyframe_insert("rotation_euler", index=2, frame=f)
+for fc in fcurves_of(star4):
+    for k in fc.keyframe_points:
+        k.interpolation = "SINE"
+        k.easing = "EASE_IN_OUT" if fc.data_path == "rotation_euler" else ("EASE_OUT" if k.co[0] <= peak else "EASE_IN")
+
+# 八芒星：彗星が地球へ消えるところで瞬く
+star8 = star_plane("StarGlint", star_material("M_StarGlint", "eight"))
+_cl = star8.constraints.new("COPY_LOCATION")
+_cl.target = head
+glint_at = point_at(s_at(OUTRO_START + 6))
+gbig = screen_size(GLINT_SIZE, glint_at.length)
+for f, sz in ((1, 0.0), (OUTRO_START - 2, 0.0), (OUTRO_START + 6, gbig), (OUTRO_START + 12, gbig * 0.75), (OUTRO_START + 17, gbig * 0.95), (END_FRAME, 0.0)):
+    star8.scale = (sz, sz, sz)
+    star8.keyframe_insert("scale", frame=f)
+for f, rz in ((OUTRO_START - 2, 0.0), (END_FRAME, math.radians(35))):
+    star8.rotation_euler = (0, 0, rz)
+    star8.keyframe_insert("rotation_euler", index=2, frame=f)
+for fc in fcurves_of(star8):
+    for k in fc.keyframe_points:
+        k.interpolation = "BEZIER"
 
 # ---------- 地球 ----------
 R = EARTH_RADIUS
@@ -868,6 +1020,12 @@ cam_data.clip_end = 30000.0
 cam = link(bpy.data.objects.new("Camera", cam_data))
 sc.camera = cam
 cam.location = (0, 0, 0)
+
+# 四芒星・八芒星はいつもカメラのほうを向く（Damped Track は自分の Z 回転＝くるくるを残す）
+for _s in (star4, star8):
+    _dt = _s.constraints.new("DAMPED_TRACK")
+    _dt.target = cam
+    _dt.track_axis = "TRACK_Z"
 
 # 彗星を追いかける：毎フレーム、彗星のほうへ少しずつ向く（FOLLOW）。最後は少し下を見て地球を入れる
 from mathutils import Quaternion
