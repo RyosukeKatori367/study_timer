@@ -21,6 +21,8 @@ const wait = (ms = 250) => new Promise<void>((r) => setTimeout(r, ms));
 
 let user: CloudUser | null = null;
 let profile: UserDoc | null = null;
+/** アンケートで選んだもの（偽物） */
+let fakeVote: string | null = null;
 
 const today = dateKey(now, settings.dayBoundaryMin);
 const week = weekKeys(now, { boundaryMin: settings.dayBoundaryMin, weekStartsOn: settings.weekStartsOn });
@@ -416,6 +418,16 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
       return { total: 342 * 3600000, people: 6 };
     },
     publishEvent: async () => false,
+    pollResult: async (_id: string, choices: string[]) => {
+      await wait(300);
+      const base = [7, 4, 9, 2, 1];
+      const counts = choices.map((c, i) => (base[i] ?? 1) + (fakeVote === c ? 1 : 0));
+      return { counts, mine: fakeVote };
+    },
+    votePoll: async (_id: string, c: string) => {
+      await wait(300);
+      fakeVote = c;
+    },
     eventRanking: async () => {
       await wait(300);
       const H = 3600000;

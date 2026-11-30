@@ -388,6 +388,18 @@ service cloud.firestore {
       allow delete: if isMe(uid);
     }
 
+    // ---- 機能のアンケート（1人1票。src/cloud/polls.ts） ----
+    match /polls/{poll}/votes/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isMe(uid)
+        && poll.matches('^[a-z0-9-]{1,20}$')
+        && request.resource.data.keys().hasOnly(['c', 'at'])
+        && request.resource.data.c is string
+        && request.resource.data.c.matches('^[a-z0-9-]{1,20}$')
+        && request.resource.data.at == request.time;
+      allow delete: if isMe(uid);
+    }
+
     // ---- 配られたタグ ----
     // grants/{uid}：その人が使えるタグ { tags: ['kosan'], at }
     // 古参：2026-11-28 14:00（日本時間、1795842000）より前にログインして、そのままの人は自分で受け取れる

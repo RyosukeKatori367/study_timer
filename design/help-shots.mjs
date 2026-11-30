@@ -84,7 +84,7 @@ async function fresh(query = '', extra = {}) {
       JSON.stringify({ materialId: 'm1', lapEndKind: 'count', lapEndCount: 10, dailyGoalMs: 3 * H, finishHold: false, ...extra }),
     );
     localStorage.setItem('studytimer:seasonIntro', 'c1s1');
-    localStorage.setItem('studytimer:news', '2026-11-29j');
+    localStorage.setItem('studytimer:news', '2026-11-30a');
   }, extra);
   await p.goto(URL + query);
   await p.waitForTimeout(900);
@@ -361,7 +361,7 @@ const pager = (p, i) =>
   const p = await fresh('?fake=in', { gumi: { b: 4200, 'l:2026-11-27': 120 }, unlocked: ['g:asagata', 'g:shuchu', 'g:keisan', 'g:zone', 'g:kami'], plans: PLANS });
   await p.click('nav [data-view=event]');
   await p.waitForTimeout(1500);
-  await shot(p, 'event', ['.home-edit', '.login-card', '.home-todo']);
+  await shot(p, 'event', ['.home-edit', '.login-card', '.home-poll']);
   const yh = await p.evaluate(() => document.querySelector('.home-stats').getBoundingClientRect().top + document.querySelector('.view[data-view=event]').scrollTop - 70);
   await scrollView(p, 'event', yh);
   await shot(p, 'home_more', ['.home-stats', '.home-quest']);

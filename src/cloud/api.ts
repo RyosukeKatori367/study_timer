@@ -5,6 +5,7 @@ import * as account from './account';
 import * as chat from './chat';
 import * as events from './events';
 import * as groups from './groups';
+import * as polls from './polls';
 import { deleteAccount } from './index';
 import * as posts from './posts';
 import * as profile from './profile';
@@ -56,6 +57,9 @@ const real = {
   eventTotal: events.eventTotal,
   publishEvent: events.publishEvent,
   eventRanking: events.eventRanking,
+
+  pollResult: polls.pollResult,
+  votePoll: polls.votePoll,
 
   syncInfo,
   syncNow,

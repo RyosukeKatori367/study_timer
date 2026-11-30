@@ -22,6 +22,7 @@ import { html } from '../ui/dom';
 import type { RankEntry } from '../cloud/events';
 import { tagById, tagHtml, tagsHtml } from '../tags';
 import { setTag } from './style';
+import { bindPoll, pollHtml } from './poll-card';
 import { avatar } from './group/ui';
 import { bindLoginCard, loginCardHtml } from './login-card';
 import { bindLimitedEntries, limitedEntry } from './limited';
@@ -35,6 +36,7 @@ import { toast } from '../ui/toast';
 /** ホームのウィジェット（並びのはじめ） */
 const WIDGETS = [
   { id: 'login', name: 'ログインボーナス' },
+  { id: 'poll', name: 'アンケート（機能の投票）' },
   { id: 'todo', name: '今日のやること' },
   { id: 'stats', name: '今日の勉強' },
   { id: 'quest', name: '今日のクエスト' },
@@ -49,6 +51,8 @@ type WidgetId = (typeof WIDGETS)[number]['id'];
 function widgetOrder(): WidgetId[] {
   const known = new Set<string>(WIDGETS.map((w) => w.id));
   const saved = settings.homeOrder.filter((id): id is WidgetId => known.has(id));
+  // アンケートは、前に並べ替えた人にも上のほう（ログインボーナスの下）に出す
+  if (saved.length && !saved.includes('poll')) saved.splice(saved.indexOf('login') + 1, 0, 'poll');
   return [...new Set([...saved, ...WIDGETS.map((w) => w.id)])];
 }
 
@@ -467,6 +471,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         return newsWidget();
       case 'gacha':
         return gachaWidget();
+      case 'poll':
+        return pollHtml();
     }
   };
 
@@ -545,6 +551,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     });
     bindLoginCard(view);
     bindPlanRows(view);
+    bindPoll(view, openLogin);
     view.querySelectorAll<HTMLElement>('[data-open-cal]').forEach((b) => {
       b.onclick = () => {
         openCalendarAt(todayKey());

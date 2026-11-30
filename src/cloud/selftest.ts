@@ -491,6 +491,26 @@ async function run(): Promise<void> {
       await F.deleteDoc(ev(b, b.uid));
     });
 
+    // ---- 機能のアンケート ----
+    // 本物のアンケートとまざらないように、テスト用の名前を使う
+    const pollId = `t-${Math.floor(Math.random() * 1e8)}`;
+    const vote = (w: Who, uid: string) => F.doc(w.db, 'polls', pollId, 'votes', uid);
+    await allow('アンケート：自分の票を入れられる', () => F.setDoc(vote(a, a.uid), { c: 'video-bg', at: F.serverTimestamp() }));
+    await allow('アンケート：入れ直せる', () => F.setDoc(vote(a, a.uid), { c: 'gacha-fx', at: F.serverTimestamp() }));
+    await F.setDoc(vote(b, b.uid), { c: 'gacha-fx', at: F.serverTimestamp() });
+    await deny('アンケート：人の票は入れられない', () => F.setDoc(vote(a, b.uid), { c: 'video-bg', at: F.serverTimestamp() }));
+    await deny('アンケート：変な選択肢は入れられない', () => F.setDoc(vote(a, a.uid), { c: 'A B<', at: F.serverTimestamp() }));
+    await deny('アンケート：ほかの項目は書けない', () => F.setDoc(vote(a, a.uid), { c: 'video-bg', n: 99, at: F.serverTimestamp() }));
+    await allow('アンケート：選択肢ごとの票を数えられる（2票）', async () => {
+      const snap = await F.getCountFromServer(F.query(F.collection(c.db, 'polls', pollId, 'votes'), F.where('c', '==', 'gacha-fx')));
+      if (snap.data().count !== 2) throw new Error(`${snap.data().count}票`);
+    });
+    await deny('アンケート：人の票は消せない', () => F.deleteDoc(vote(c, a.uid)));
+    await allow('アンケート：自分の票を消せる', async () => {
+      await F.deleteDoc(vote(a, a.uid));
+      await F.deleteDoc(vote(b, b.uid));
+    });
+
     // ---- 片付け（グループを消す） ----
     await allow('作成者は、残ったメッセージを消せる', async () => {
       const rest = await F.getDocs(F.collection(a.db, 'groups', gid, 'messages'));
