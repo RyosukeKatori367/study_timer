@@ -1,7 +1,7 @@
 // ガチャの「出た後」の演出（2026-11-30、ユーザーの案。今はラボだけで使う）。
 // 星ごとの動画（public/gacha/star3.mp4〜star6.mp4、ユーザーが作る）を流したあと、
 //   暗い背景に、黒いシルエットのアイテムが大きいところから急に小さくなって出る（最後だけゆっくり）
-//   → t：アイテムを中心に後光が広がる（直径はスマホの横くらい。ふちが濃く、内側へ r の長さで薄くなる。不透明度 d）
+//   → t：アイテムを中心に後光が広がる（直径はスマホの横くらい。中心が濃く、外へ r の長さで薄くなる。不透明度 d）
 //   → t2：小さな光の粒が少し広がる
 //   → t3：筆で描いたような光の筋が、中心を向いたまま大きくなりながら外へ広がり、中心側から消えていく（シルエットが消える前に消え終わる）
 //   → シルエットが消えてアイテムが見える（弱い光だけ、ズームはしない）
@@ -55,7 +55,7 @@ export interface Tune {
   haloGrow: number;
   /** 後光の直径（画面の横に対する%） */
   haloSize: number;
-  /** r：ふちから内側へ薄くなる長さ（半径に対する%。100 なら中心まで） */
+  /** r：外へ向かって薄くなる部分の長さ（ふちから内側へ測る、半径に対する%。100 なら中心から薄くなりはじめる） */
   haloR: number;
   /** d：後光の不透明度（%） */
   haloD: number;
@@ -243,11 +243,11 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult, tune: Tune): 
   const core = $('.rv-core').getBoundingClientRect();
   host.style.setProperty('--cx', `${(core.left + core.width / 2 - box.left).toFixed(1)}px`);
   host.style.setProperty('--cy', `${(core.top + core.height / 2 - box.top).toFixed(1)}px`);
-  // 後光：直径は画面の横の haloSize%、ふちが濃く、内側へ r の長さで透明になる
+  // 後光：直径は画面の横の haloSize%、中心が濃く、ふちから内側へ r の長さのところから外へ薄くなる（2026-11-30、ユーザーの指摘で向きを逆に）
   const halo = $('.rv-halo');
   const r = Math.max(0, Math.min(100, tune.haloR));
   halo.style.width = `${((box.width * tune.haloSize) / 100).toFixed(1)}px`;
-  halo.style.background = `radial-gradient(circle closest-side, transparent ${100 - r}%, var(--rc) 100%, transparent calc(100% + 1px))`;
+  halo.style.background = `radial-gradient(circle closest-side, var(--rc) ${100 - r}%, transparent 100%)`;
 
   const anims: Animation[] = [];
   const timers: number[] = [];
