@@ -9986,106 +9986,125 @@ button.ev-season {
   color: var(--muted);
 }
 
-/* ★5 のタグ（2026-11-30）：暗い地に色の光が流れ、前に ✦。輪郭がゆっくり光る */
+/* ★5 のタグ（2026-11-30）：暗い地に色の光が流れ、前に ✦。
+   形はほかの星と変える（ユーザーの希望）：六角形（hex）と、なめらかに歪んでゆっくり形が揺れるもの（warp）。
+   色は --ur-bg（地）・--ur-rgb（光と輪郭）で、形は下の共通のルールで決める */
 .tag.tag-ur-firefly {
-  --ur-glow: rgba(217,255,106, 0.55);
-  background: linear-gradient(110deg, #0c1a10 0%, #1d3b1f 36%, #d9ff6a 50%, #1d3b1f 64%, #0c1a10 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #0c1a10 0%, #1d3b1f 36%, #d9ff6a 50%, #1d3b1f 64%, #0c1a10 100%);
+  --ur-rgb: 217, 255, 106;
   color: #f4ffb8;
-  text-shadow: 0 0 6px rgba(217,255,106, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(217,255,106, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-scroll {
-  --ur-glow: rgba(243,217,164, 0.55);
-  background: linear-gradient(110deg, #2a1c0e 0%, #5c3d1c 36%, #f3d9a4 50%, #5c3d1c 64%, #2a1c0e 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #2a1c0e 0%, #5c3d1c 36%, #f3d9a4 50%, #5c3d1c 64%, #2a1c0e 100%);
+  --ur-rgb: 243, 217, 164;
   color: #fff1d0;
-  text-shadow: 0 0 6px rgba(243,217,164, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(243,217,164, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-mirror {
-  --ur-glow: rgba(191, 243, 255, 0.55);
-  background: linear-gradient(110deg, #0e1a22 0%, #2b4a5c 36%, #4fa9c9 50%, #2b4a5c 64%, #0e1a22 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #0e1a22 0%, #2b4a5c 36%, #4fa9c9 50%, #2b4a5c 64%, #0e1a22 100%);
+  --ur-rgb: 191, 243, 255;
   color: #ffffff;
-  text-shadow: 0 0 6px rgba(191, 243, 255, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(191, 243, 255, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-cosmos {
-  --ur-glow: rgba(158,240,255, 0.55);
-  background: linear-gradient(110deg, #0d0624 0%, #3a1670 36%, #9ef0ff 50%, #3a1670 64%, #0d0624 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #0d0624 0%, #3a1670 36%, #9ef0ff 50%, #3a1670 64%, #0d0624 100%);
+  --ur-rgb: 158, 240, 255;
   color: #ffd6ff;
-  text-shadow: 0 0 6px rgba(158,240,255, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(158,240,255, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-crimson {
-  --ur-glow: rgba(255,107,125, 0.55);
-  background: linear-gradient(110deg, #200608 0%, #5c0f18 36%, #ff6b7d 50%, #5c0f18 64%, #200608 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #200608 0%, #5c0f18 36%, #ff6b7d 50%, #5c0f18 64%, #200608 100%);
+  --ur-rgb: 255, 107, 125;
   color: #ffd0d6;
-  text-shadow: 0 0 6px rgba(255,107,125, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(255,107,125, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-amber {
-  --ur-glow: rgba(255,193,77, 0.55);
-  background: linear-gradient(110deg, #231505 0%, #5a3608 36%, #ffc14d 50%, #5a3608 64%, #231505 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #231505 0%, #5a3608 36%, #ffc14d 50%, #5a3608 64%, #231505 100%);
+  --ur-rgb: 255, 193, 77;
   color: #fff0c2;
-  text-shadow: 0 0 6px rgba(255,193,77, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(255,193,77, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-jade {
-  --ur-glow: rgba(95,255,200, 0.55);
-  background: linear-gradient(110deg, #04201a 0%, #0f4d3e 36%, #5fffc8 50%, #0f4d3e 64%, #04201a 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #04201a 0%, #0f4d3e 36%, #5fffc8 50%, #0f4d3e 64%, #04201a 100%);
+  --ur-rgb: 95, 255, 200;
   color: #d6fff0;
-  text-shadow: 0 0 6px rgba(95,255,200, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(95,255,200, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-indigo {
-  --ur-glow: rgba(143,164,255, 0.55);
-  background: linear-gradient(110deg, #070a2a 0%, #1c2380 36%, #8fa4ff 50%, #1c2380 64%, #070a2a 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #070a2a 0%, #1c2380 36%, #8fa4ff 50%, #1c2380 64%, #070a2a 100%);
+  --ur-rgb: 143, 164, 255;
   color: #e1e6ff;
-  text-shadow: 0 0 6px rgba(143,164,255, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(143,164,255, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-storm {
-  --ur-glow: rgba(255,179,107, 0.55);
-  background: linear-gradient(110deg, #121418 0%, #3b3f48 36%, #ffb36b 50%, #3b3f48 64%, #121418 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #121418 0%, #3b3f48 36%, #ffb36b 50%, #3b3f48 64%, #121418 100%);
+  --ur-rgb: 255, 179, 107;
   color: #e8eef7;
-  text-shadow: 0 0 6px rgba(255,179,107, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(255,179,107, 0.6), 0 0 8px var(--ur-glow);
 }
 .tag.tag-ur-yinyang {
-  --ur-glow: rgba(255, 224, 138, 0.55);
-  background: linear-gradient(110deg, #050505 0%, #3a3a3a 36%, #8a8a8a 50%, #3a3a3a 64%, #050505 100%);
-  background-size: 260% 100%;
+  --ur-bg: linear-gradient(110deg, #050505 0%, #3a3a3a 36%, #8a8a8a 50%, #3a3a3a 64%, #050505 100%);
+  --ur-rgb: 255, 224, 138;
   color: #ffe08a;
-  text-shadow: 0 0 6px rgba(255, 224, 138, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.6), 0 0 8px var(--ur-glow);
 }
-.tag.tag-ur-firefly, .tag.tag-ur-scroll, .tag.tag-ur-mirror, .tag.tag-ur-cosmos, .tag.tag-ur-crimson, .tag.tag-ur-amber, .tag.tag-ur-jade, .tag.tag-ur-indigo, .tag.tag-ur-storm, .tag.tag-ur-yinyang {
+.tag[class*='tag-ur-'] {
+  position: relative;
+  isolation: isolate;
   font-weight: 800;
   letter-spacing: 0.08em;
-  animation: gold-shine 3.6s linear infinite, ur-pulse 2.8s ease-in-out infinite;
+  background: var(--ur-bg);
+  background-size: 260% 100%;
   /* 光が文字の下を通っても読めるように、暗い縁どり */
-  text-shadow: 0 0 1px rgba(0, 0, 0, 0.95), 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px var(--ur-glow);
+  text-shadow: 0 0 1px rgba(0, 0, 0, 0.95), 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(var(--ur-rgb), 0.55);
+  animation: gold-shine 3.6s linear infinite, ur-pulse 2.8s ease-in-out infinite;
 }
 .tag[class*='tag-ur-']::before {
   content: '✦';
   margin-right: 3px;
   font-weight: 400;
 }
+
+/* なめらかに歪んだ形：角の丸みを左右で変え、ゆっくり揺らす */
+.tag.tag-ur-firefly, .tag.tag-ur-scroll, .tag.tag-ur-crimson, .tag.tag-ur-amber, .tag.tag-ur-storm {
+  padding-left: 10px;
+  padding-right: 10px;
+  border-radius: 18px 3px 18px 3px / 14px 3px 14px 3px;
+  box-shadow: inset 0 0 0 1px rgba(var(--ur-rgb), 0.6), 0 0 8px rgba(var(--ur-rgb), 0.5);
+  animation: gold-shine 3.6s linear infinite, ur-pulse 2.8s ease-in-out infinite, ur-morph 6s ease-in-out infinite;
+}
+@keyframes ur-morph {
+  0%, 100% {
+    border-radius: 18px 3px 18px 3px / 14px 3px 14px 3px;
+  }
+  33% {
+    border-radius: 4px 18px 6px 16px / 3px 14px 5px 12px;
+  }
+  66% {
+    border-radius: 14px 8px 3px 18px / 11px 6px 3px 14px;
+  }
+}
+
+/* 六角形：外側を輪郭の色にして、内側（::after）に地を敷く（clip-path では影が切れるため） */
+.tag.tag-ur-mirror, .tag.tag-ur-cosmos, .tag.tag-ur-jade, .tag.tag-ur-indigo, .tag.tag-ur-yinyang {
+  --ur-cut: 0.62em;
+  padding-left: 13px;
+  padding-right: 13px;
+  border-radius: 0;
+  background: rgba(var(--ur-rgb), 0.75);
+  clip-path: polygon(var(--ur-cut) 0, calc(100% - var(--ur-cut)) 0, 100% 50%, calc(100% - var(--ur-cut)) 100%, var(--ur-cut) 100%, 0 50%);
+  animation: ur-pulse 2.8s ease-in-out infinite;
+}
+:is(.tag.tag-ur-mirror, .tag.tag-ur-cosmos, .tag.tag-ur-jade, .tag.tag-ur-indigo, .tag.tag-ur-yinyang)::after {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  background: var(--ur-bg);
+  background-size: 260% 100%;
+  clip-path: polygon(var(--ur-cut) 0, calc(100% - var(--ur-cut)) 0, 100% 50%, calc(100% - var(--ur-cut)) 100%, var(--ur-cut) 100%, 0 50%);
+  animation: gold-shine 3.6s linear infinite;
+}
+
 @keyframes ur-pulse {
   50% {
     filter: brightness(1.18);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tag[class*='tag-ur-'] {
+  .tag[class*='tag-ur-'],
+  .tag[class*='tag-ur-']::after {
     animation: none;
   }
 }
@@ -10102,11 +10121,12 @@ button.ev-season {
 .tag-prev .tag[class*='tag-ur-'] {
   font-size: 13px;
   letter-spacing: 0.02em;
-  padding: 4px 9px;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 .tag-prev.big .tag[class*='tag-ur-'] {
   font-size: 24px;
-  padding: 8px 16px;
+  padding: 8px 20px;
 }
 
 /* 10回の結果のマスでは、星が多くても NEW と並ぶように詰める */

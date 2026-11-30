@@ -111,7 +111,7 @@ function member(uid: string, todayMin: number, weekMin: number, joined: number):
   const month = Object.values(days).reduce((a, b) => a + b, 0) * 3;
   const sums = { all: month * 7, months: { [today.slice(0, 7)]: month } };
   const matImgs = uid === 'haru' ? { m0: fakeImg('#1e5bd8', 'α'), m1: fakeImg('#ef6c1a', '化') } : undefined;
-  const tag = uid === 'haru' ? { tag: 'gouun' } : {};
+  const tag = uid === 'haru' ? { tag: 'gouun|ur-meikyo' } : uid === 'yuu' ? { tag: 'ur-keisetsu' } : {};
   // 使っているテーマと模様（帯の見本）
   const styles: Record<string, { t: string; p: string }> = {
     me: { t: settings.theme, p: settings.pattern },
