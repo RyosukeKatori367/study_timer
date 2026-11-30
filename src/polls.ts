@@ -27,6 +27,7 @@ export const POLLS: Poll[] = [
       { id: 'video-bg', name: '動画背景', note: '背景に動画を流せる' },
       { id: 'premium-gacha', name: 'プレミアムガチャ', note: '特別なものが出るガチャ' },
       { id: 'gacha-fx', name: 'ガチャ演出進化', note: '引くときの演出をもっと派手に' },
+      { id: 'spotify', name: 'Spotifyの再生中の曲', note: '聞いている曲がグループで分かる' },
     ],
   },
 ];
