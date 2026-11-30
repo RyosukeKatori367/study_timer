@@ -7,6 +7,7 @@ import { FxPlayer, fxOf } from './ui/bgfx';
 import { bannerHtml, paintBanners } from './pages/banner';
 import { playSeasonIntro } from './pages/season-intro';
 import { openGacha } from './pages/gacha';
+import { playReveal } from './pages/reveal';
 import { seasonAt } from './seasons';
 import { esc } from './ui/dom';
 
@@ -16,6 +17,8 @@ let tab: 'bg' | 'band' | 'show' = 'bg';
 let cur = fxThemes[0];
 let cards = true;
 let player: FxPlayer | null = null;
+/** 出た後の演出で見る種類 */
+let rvKind: 'any' | 'theme' | 'pattern' | 'tag' = 'any';
 
 const RANK: Record<string, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, UR: 5, LEGEND: 6 };
 
@@ -105,14 +108,48 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="g10">ガチャ 10回</button>
       <button type="button" class="btn dark" data-show="ur">ガチャ 1回（★5）</button>
       <button type="button" class="btn dark" data-show="legend">ガチャ 1回（豪運）</button>
-    </div>`;
+    </div>
+    <h2 class="lab-h">出た後の演出（新しい案）</h2>
+    <p class="lab-note">後光とシルエット → 0.5秒 → 色が付いて、名前と星。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5・★6 はタグしかありません</p>
+    <div class="seg lab-tabs" role="group">
+      ${(['any', 'theme', 'pattern', 'tag'] as const)
+        .map((k) => `<button type="button" data-rvkind="${k}" aria-pressed="${rvKind === k}">${{ any: 'おまかせ', theme: 'テーマ', pattern: '模様', tag: 'タグ' }[k]}</button>`)
+        .join('')}
+    </div>
+    <div class="lab-row">
+      <button type="button" class="btn dark" data-rv="SR">★3</button>
+      <button type="button" class="btn dark" data-rv="SSR">★4</button>
+      <button type="button" class="btn dark" data-rv="UR">★5</button>
+      <button type="button" class="btn dark" data-rv="LEGEND">★6</button>
+    </div>
+    <button type="button" class="btn dark" data-rv="all">★3 → ★6 を続けて（タップで次へ）</button>`;
 }
 
 function fake(items: StyleItem[]): DrawResult[] {
   return items.map((item) => ({ item, dupe: false, refund: 0 }));
 }
 
+/** 出た後の演出で見るもの（その星・種類から1つ選ぶ） */
+function revealItem(r: string): StyleItem {
+  const all = GACHA_ITEMS.filter((x) => x.rarity === r);
+  const list = rvKind === 'any' ? all : all.filter((x) => x.kind === rvKind);
+  const from = list.length ? list : all;
+  return from[Math.floor(Math.random() * from.length)];
+}
+
+function playRv(k: string): void {
+  const items = k === 'all' ? ['SR', 'SSR', 'UR', 'LEGEND'].map(revealItem) : [revealItem(k)];
+  void playReveal(fake(items), { again: () => playRv(k) });
+}
+
 function bindShow(): void {
+  app.querySelectorAll<HTMLElement>('[data-rvkind]').forEach((b) => {
+    b.onclick = () => {
+      rvKind = b.dataset.rvkind as typeof rvKind;
+      app.querySelectorAll<HTMLElement>('[data-rvkind]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    };
+  });
+  app.querySelectorAll<HTMLElement>('[data-rv]').forEach((b) => (b.onclick = () => playRv(b.dataset.rv!)));
   const by = (r: string) => GACHA_ITEMS.filter((x) => x.rarity === r);
   app.querySelectorAll<HTMLElement>('[data-show]').forEach((b) => {
     b.onclick = () => {

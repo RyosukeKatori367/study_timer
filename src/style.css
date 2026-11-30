@@ -10149,3 +10149,372 @@ button.ev-season {
   background: none;
   border: 0;
 }
+
+/* ---------- ガチャの「出た後」の演出（2026-11-30、ラボで確かめ中。src/pages/reveal.ts） ---------- */
+
+#reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  --rc: #ffd36a;
+}
+
+.rv-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 5;
+  background: #000;
+}
+
+.rv-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 45% at 50% 40%, color-mix(in srgb, var(--rc) 28%, transparent), transparent 75%),
+    radial-gradient(circle at 50% 40%, #16101c 0%, #050307 70%, #000 100%);
+}
+
+.rv-shake {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 90px);
+}
+
+.rv-core {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  display: grid;
+  place-items: center;
+}
+
+.rv-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(170vw, 760px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.rv-halo i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.rv-glow {
+  background: radial-gradient(
+    circle,
+    #fff 0%,
+    color-mix(in srgb, var(--rc) 55%, #fff) 6%,
+    var(--rc) 13%,
+    color-mix(in srgb, var(--rc) 45%, transparent) 24%,
+    color-mix(in srgb, var(--rc) 12%, transparent) 38%,
+    transparent 58%
+  );
+}
+
+.rv-rays {
+  -webkit-mask: radial-gradient(circle, transparent 4%, #000 10%, rgba(0, 0, 0, 0.5) 32%, transparent 62%);
+  mask: radial-gradient(circle, transparent 4%, #000 10%, rgba(0, 0, 0, 0.5) 32%, transparent 62%);
+  mix-blend-mode: screen;
+}
+
+.rv-rays.a {
+  background: var(--rays);
+  animation: rv-spin 22s linear infinite;
+}
+
+.rv-rays.b {
+  background: var(--rays2);
+  animation: rv-spin 34s linear infinite reverse;
+  opacity: 0.7;
+}
+
+#reveal .rv-halo .rv-ring {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 40%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--rc) 40%, #fff),
+    0 0 26px 4px var(--rc),
+    inset 0 0 26px 4px color-mix(in srgb, var(--rc) 70%, transparent);
+  opacity: 0;
+}
+
+/* ★4・★5 は輪も虹色・紫に光る */
+#reveal.r-SSR .rv-ring {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 26px 4px #ff8bd8,
+    0 0 60px 10px rgba(106, 183, 255, 0.6),
+    inset 0 0 26px 4px rgba(125, 227, 195, 0.7);
+}
+
+#reveal.r-UR .rv-ring {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 30px 6px #b18bff,
+    0 0 70px 14px rgba(125, 227, 255, 0.55),
+    inset 0 0 30px 6px rgba(255, 139, 216, 0.7);
+}
+
+#reveal.r-LEGEND .rv-ring {
+  box-shadow:
+    0 0 0 2px #fff6c9,
+    0 0 34px 8px #f2c94c,
+    0 0 80px 18px rgba(255, 179, 64, 0.5),
+    inset 0 0 30px 6px rgba(255, 246, 201, 0.8);
+}
+
+@keyframes rv-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.rv-shape {
+  position: relative;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  filter: brightness(0);
+  will-change: transform, filter;
+}
+
+/* テーマ：円・start・下のメニューの形がそのまま浮かぶ */
+.rv-theme {
+  position: relative;
+  width: 200px;
+  height: 230px;
+}
+
+.rv-theme .tp-ring {
+  top: 2%;
+  width: 66%;
+  background: conic-gradient(var(--accent-strong) 0 68%, #5a5a5a 68% 100%);
+}
+
+.rv-theme .tp-start {
+  bottom: 22%;
+  width: 56%;
+  height: 11%;
+  border-radius: 10px;
+}
+
+.rv-theme .tp-nav {
+  left: 6%;
+  right: 6%;
+  bottom: 2%;
+  height: 13%;
+}
+
+/* 模様：柄の形が丸く浮かぶ */
+.rv-pattern {
+  width: 230px;
+  height: 230px;
+  background-repeat: repeat;
+  background-position: center;
+  background-size: 68px 68px;
+  -webkit-mask: radial-gradient(circle, #000 42%, transparent 70%);
+  mask: radial-gradient(circle, #000 42%, transparent 70%);
+  /* 光の上でも柄が見えるように、暗いふちを付ける */
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 5px rgba(0, 0, 0, 0.7));
+}
+
+/* タグ：大きく */
+.rv-tag .tag {
+  margin: 0;
+  font-size: 34px;
+  padding: 10px 26px;
+  border-radius: 24px;
+  white-space: nowrap;
+}
+
+.rv-tag .tag[class*='tag-ur-'] {
+  font-size: 28px;
+  padding: 12px 26px;
+}
+
+.rv-info {
+  position: relative;
+  margin-top: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  min-height: 110px;
+}
+
+.rv-name {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-shadow:
+    0 0 18px color-mix(in srgb, var(--rc) 70%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+}
+
+.rv-stars {
+  display: flex;
+  gap: 4px;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.rv-stars i {
+  font-style: normal;
+  color: var(--rc);
+  text-shadow:
+    0 0 12px var(--rc),
+    0 0 2px #fff;
+  opacity: 0;
+}
+
+#reveal.r-SSR .rv-stars i:nth-child(4n + 1) {
+  color: #ff8bd8;
+  text-shadow: 0 0 12px #ff8bd8;
+}
+#reveal.r-SSR .rv-stars i:nth-child(4n + 2) {
+  color: #ffd36a;
+  text-shadow: 0 0 12px #ffd36a;
+}
+#reveal.r-SSR .rv-stars i:nth-child(4n + 3) {
+  color: #7de3c3;
+  text-shadow: 0 0 12px #7de3c3;
+}
+#reveal.r-SSR .rv-stars i:nth-child(4n) {
+  color: #6ab7ff;
+  text-shadow: 0 0 12px #6ab7ff;
+}
+
+/* ★5・★6 の星は、色が流れる */
+#reveal.r-UR .rv-stars i,
+#reveal.r-LEGEND .rv-stars i {
+  background: linear-gradient(110deg, #ff8bd8, #b18bff, #7de3ff, #b18bff, #ff8bd8);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 0 8px #b18bff);
+  animation: rv-flow 2.4s linear infinite;
+}
+
+#reveal.r-LEGEND .rv-stars i {
+  background-image: linear-gradient(110deg, #b8862b, #f7d774, #fff6c9, #f2c94c, #b8862b);
+  filter: drop-shadow(0 0 8px #f2c94c);
+}
+
+@keyframes rv-flow {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+.rv-kind {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #d6c8e0;
+  opacity: 0;
+}
+
+.rv-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.rv-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 40%, #fff 0%, color-mix(in srgb, var(--rc) 60%, #fff) 25%, transparent 75%);
+  opacity: 0;
+}
+
+.rv-foot {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: calc(env(safe-area-inset-bottom) + 28px);
+  display: flex;
+  justify-content: center;
+}
+
+.rv-buttons {
+  width: min(320px, 100%);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
+  animation: rv-fadein 0.4s ease-out both;
+}
+
+.rv-next {
+  font-size: 14px;
+  color: #d6c8e0;
+  animation: g-blink 1.4s ease-in-out infinite;
+}
+
+@keyframes rv-fadein {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.lab-note {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.lab-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-rays.a,
+  .rv-rays.b,
+  #reveal .rv-stars i {
+    animation: none;
+  }
+}
+
+.lab-h {
+  margin: 26px 0 6px;
+  font-size: 16px;
+}
+
+.lab-body > .lab-row,
+.lab-body > .btn {
+  margin-top: 10px;
+}
+
+.lab-body > .seg {
+  margin-top: 10px;
+}
