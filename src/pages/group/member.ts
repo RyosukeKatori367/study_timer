@@ -11,6 +11,7 @@ import { MATERIAL_CHANGE } from '../material';
 import { fmtHM } from '../../time';
 import { columnsHtml, donutHtml } from '../../ui/charts';
 import { $, esc, html } from '../../ui/dom';
+import { bindMemberDay, memberDayHtml, type MemberDayTab } from './member-day';
 import { avatarWithPresence, header, nameHtml, onlyPresenceChanged, patchPresence, presenceLabel, tickPresence, type Nav, type Screen } from './ui';
 
 /** その人の直近2週間の教材（名前と色。教材なしは除く） */
@@ -39,6 +40,9 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
   let ownerId = '';
   /** 0 = 今週、1 = 先週（メンバー文書には2週間分しかない） */
   let week = 0;
+  /** 詳細を出している日（'2026-11-30'）。null なら今日（先週なら記録のあるいちばん新しい日） */
+  let selKey: string | null = null;
+  let dayTab: MemberDayTab = 'hour';
   const el = html(`
     <div class="sns">
       ${header('統計', { back: true })}
@@ -61,12 +65,20 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
 
     // 教材の積む順は、その週に多かった順（いちばん多い教材をいちばん下に）
     const parts = matBreakdown(m, keys);
+    const sel =
+      selKey && keys.includes(selKey)
+        ? selKey
+        : week === 0
+          ? today[0]
+          : ([...keys].reverse().find((k) => (m.days?.[k] ?? 0) > 0) ?? keys[6]);
     const order = new Map(parts.map((p, i) => [p.key, i]));
     const cols = keys.map((k) => {
       const day = matBreakdown(m, [k]);
       return {
         ...dayLabel(k),
         mark: k === today[0],
+        sel: k === sel,
+        off: k > today[0],
         segs: day
           .sort((a, b) => (order.get(a.key) ?? 99) - (order.get(b.key) ?? 99))
           .map((s: MatSlice) => ({ ms: s.ms, color: s.c })),
@@ -100,7 +112,11 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
               <button type="button" data-week="0" aria-label="今週"${week === 0 ? ' disabled' : ''}>›</button>
             </span>
           </div>
-          ${columnsHtml(cols, settings.durationStyle)}
+          ${columnsHtml(cols, settings.durationStyle, 150, true)}
+          <div class="mem-day-hint">棒を押すと、その日の詳細が下に出ます</div>
+        </div>
+        <div class="sns-card sns-section mem-day-card">
+          ${memberDayHtml(m, sel, settings.dayBoundaryMin, dayTab)}
         </div>
         <div class="sns-card sns-section">
           <div class="sns-section-head"><span>${weekName}の教材の割合</span></div>
@@ -144,7 +160,7 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
         </div>`;
               })()
         }
-        <p class="sns-note">グループで見られるのは、直近2週間の日ごとの時間と、今月・累計です。色はこの人の教材の色です</p>
+        <p class="sns-note">グループで見られるのは、直近2週間の日ごとの時間と記録、今月・累計です。色はこの人の教材の色です</p>
       </div>`;
     paintBanners(body);
     body.querySelectorAll<HTMLElement>('[data-add-mat]').forEach((b) => {
@@ -161,8 +177,24 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
     body.querySelectorAll<HTMLElement>('[data-week]').forEach((b) => {
       b.onclick = () => {
         week = Number(b.dataset.week);
+        selKey = null;
         render();
       };
+    });
+    body.querySelectorAll<HTMLElement>('[data-col]').forEach((b) => {
+      b.onclick = () => {
+        selKey = keys[Number(b.dataset.col)];
+        // 描き直してもスクロールの位置を保つ（いちばん近いスクロールする親）
+        let sc: HTMLElement | null = el;
+        while (sc && sc.scrollHeight <= sc.clientHeight) sc = sc.parentElement;
+        const top = sc?.scrollTop ?? 0;
+        render();
+        if (sc) sc.scrollTop = top;
+      };
+    });
+    bindMemberDay($('.mem-day-card', body), m, sel, settings.dayBoundaryMin, (t) => {
+      dayTab = t;
+      render();
     });
   };
 

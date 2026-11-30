@@ -70,6 +70,10 @@ export interface Column {
   sub: string;
   /** 今日など、目立たせる日 */
   mark?: boolean;
+  /** 選んでいる日（pick のとき、うっすら囲む） */
+  sel?: boolean;
+  /** 押せない日（まだ来ていない日） */
+  off?: boolean;
   /** 下から積む順 */
   segs: { ms: number; color: string }[];
 }
@@ -78,7 +82,7 @@ export interface Column {
  * 日ごとの縦の積み上げ棒（左に時間の目盛り、下に日付）。
  * 教材ごとに色を分けて、間を 2px あける。
  */
-export function columnsHtml(cols: Column[], style: DurationStyle, height = 150): string {
+export function columnsHtml(cols: Column[], style: DurationStyle, height = 150, pick = false): string {
   const totals = cols.map((c) => c.segs.reduce((a, s) => a + s.ms, 0));
   const axis = chartAxis(Math.max(...totals, 1));
   const y = (ms: number) => (ms / axis.top) * 100;
@@ -92,13 +96,19 @@ export function columnsHtml(cols: Column[], style: DurationStyle, height = 150):
         .filter((s) => s.ms > 0)
         .map((s) => `<span style="flex:${s.ms} 1 0;background:${esc(s.color)}"></span>`)
         .join('');
-      return `<div class="vc-col${c.mark ? ' mark' : ''}">
+      const inner = `
         ${t > 0 ? `<div class="vc-val" style="bottom:calc(${y(t)}% + 3px)">${esc(fmtShort(t, style))}</div>` : ''}
-        ${t > 0 ? `<div class="vc-bar" style="height:${y(t)}%">${segs}</div>` : ''}
-      </div>`;
+        ${t > 0 ? `<div class="vc-bar" style="height:${y(t)}%">${segs}</div>` : ''}`;
+      const cls = `vc-col${c.mark ? ' mark' : ''}${c.sel ? ' sel' : ''}`;
+      // pick のときは押せる（押すとその日の詳細）
+      return pick
+        ? `<button type="button" class="${cls}" data-col="${i}" aria-pressed="${!!c.sel}"${c.off ? ' disabled' : ''} aria-label="${esc(c.label)}（${esc(c.sub)}）">${inner}</button>`
+        : `<div class="${cls}">${inner}</div>`;
     })
     .join('');
-  const labels = cols.map((c) => `<div class="vc-label${c.mark ? ' mark' : ''}">${esc(c.label)}<small>${esc(c.sub)}</small></div>`).join('');
+  const labels = cols
+    .map((c, i) => `<div class="vc-label${c.mark ? ' mark' : ''}${c.sel ? ' sel' : ''}"${pick && !c.off ? ` data-col="${i}"` : ''}>${esc(c.label)}<small>${esc(c.sub)}</small></div>`)
+    .join('');
   return `
     <div class="vc">
       <div class="vc-plot" style="height:${height}px">${grid}<div class="vc-cols">${bars}</div></div>

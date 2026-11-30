@@ -17,6 +17,7 @@ import {
   normalizeCode,
   recentDays,
   recentMats,
+  recentLogs,
   studySums,
   weekKeys,
   type DayMats,
@@ -26,6 +27,7 @@ import {
   type MemberDoc,
 } from './model';
 import { cachedProfile, getProfile } from './profile';
+import { DEFAULT_UNIT } from '../units';
 
 export type Group = GroupDoc & { id: string };
 export type Member = MemberDoc & { uid: string };
@@ -52,6 +54,13 @@ const myDays = (now = Date.now()): Record<string, number> => recentDays(getSessi
 /** メンバー文書に入れる、日ごと・教材ごとの時間（ランキングのグラフの色分け用） */
 const myMats = (now = Date.now()): DayMats =>
   recentMats(getSessions(), now, settings.dayBoundaryMin, (id) => ({ n: materialName(id), c: materialColor(id) }));
+
+/** 日ごとの記録の写し（人の統計の1日の詳細用）。数え方は「問」なら入れない */
+const myLogs = (now = Date.now()) =>
+  recentLogs(getSessions(), now, settings.dayBoundaryMin, (id) => {
+    const u = id ? materialById(id)?.unit : undefined;
+    return u && u !== DEFAULT_UNIT.id ? u : undefined;
+  });
 
 const mySums = (now = Date.now()): StudySums => studySums(getSessions(), now, settings.dayBoundaryMin);
 
@@ -359,7 +368,9 @@ export async function publishStudy(): Promise<void> {
   // ひとことと志望大学も写す（入ったばかりのグループにも届くように）
   const prof = { bio: p.bio, goal: p.goal ?? '' };
   // ルールが古いと新しい項目は断られるので、そのときは項目を減らして送り直す
+  const logs = myLogs();
   const tries: Record<string, unknown>[] = [
+    { days, mats, matImgs, sums, style, ...prof, logs, lastStudyAt: last?.end ?? 0 },
     { days, mats, matImgs, sums, style, ...prof, lastStudyAt: last?.end ?? 0 },
     { days, mats, matImgs, sums, style, lastStudyAt: last?.end ?? 0 },
     { days, mats, matImgs, sums, lastStudyAt: last?.end ?? 0 },

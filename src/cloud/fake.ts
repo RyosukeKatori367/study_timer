@@ -76,6 +76,35 @@ function split(uid: string, days: Record<string, number>) {
   );
 }
 
+/** 日ごとの記録の写し（見本）：教材ごとに、朝から順に1回ずつ。ラップは10〜20分くらい */
+function fakeLogs(mats: ReturnType<typeof split>): NonNullable<Member['logs']> {
+  const out: NonNullable<Member['logs']> = {};
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (const [k, day] of Object.entries(mats)) {
+    const [y, mo, da] = k.split('-').map(Number);
+    let t = new Date(y, mo - 1, da, 8, Math.floor(rnd() * 50)).getTime();
+    out[k] = Object.entries(day)
+      .filter(([, v]) => v.ms >= 60000)
+      .map(([key, v], i) => {
+        const laps: number[] = [];
+        let left = v.ms;
+        while (left > 0) {
+          const l = Math.min(left, Math.round((10 + rnd() * 10) * 60000));
+          laps.push(l);
+          left -= l;
+        }
+        const s = t;
+        t += v.ms + Math.round((30 + rnd() * 90) * 60000);
+        const pomo = i === 2;
+        return pomo
+          ? { s, e: s + v.ms * 1.2, ms: v.ms, k: key, md: 'pomoCycle' }
+          : { s, e: s + v.ms, ms: v.ms, k: key, md: i === 1 ? 'timer' : 'stopwatch', f: 12 + i * 30, l: laps, ...(i === 1 ? { u: '講' } : {}) };
+      });
+  }
+  return out;
+}
+
 function member(uid: string, todayMin: number, weekMin: number, joined: number): Member {
   const p = uid === 'me' && profile ? profile : people[uid];
   const days = d(todayMin, weekMin);
@@ -106,7 +135,10 @@ function member(uid: string, todayMin: number, weekMin: number, joined: number):
     yuu: { seen: now - 25 * 60000, act: 'off' },
     rin: { seen: now - 3 * 3600000, act: 'off' },
   };
-  return { uid, name: p.name, icon: p.icon, joinedAt: joined, joinCode: '', days, mats: split(uid, days), sums, lastStudyAt: now, ...(matImgs ? { matImgs } : {}), ...tag, ...style, ...(prof[uid] ?? {}), ...(pres[uid] ?? {}) };
+  const mats = split(uid, days);
+  // kei は古いアプリのまま（1日の詳細はまだ見られない）の見本
+  const logs = uid === 'kei' ? {} : { logs: fakeLogs(mats) };
+  return { uid, name: p.name, icon: p.icon, joinedAt: joined, joinCode: '', days, mats, sums, ...logs, lastStudyAt: now, ...(matImgs ? { matImgs } : {}), ...tag, ...style, ...(prof[uid] ?? {}), ...(pres[uid] ?? {}) };
 }
 
 interface FakeGroup {

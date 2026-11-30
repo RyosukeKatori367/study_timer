@@ -84,7 +84,7 @@ async function fresh(query = '', extra = {}) {
       JSON.stringify({ materialId: 'm1', lapEndKind: 'count', lapEndCount: 10, dailyGoalMs: 3 * H, finishHold: false, ...extra }),
     );
     localStorage.setItem('studytimer:seasonIntro', 'c1s1');
-    localStorage.setItem('studytimer:news', '2026-11-30b');
+    localStorage.setItem('studytimer:news', '2026-11-30c');
   }, extra);
   await p.goto(URL + query);
   await p.waitForTimeout(900);
@@ -323,6 +323,15 @@ const pager = (p, i) =>
   await p.click('.rank-row');
   await p.waitForTimeout(1000);
   await shot(p, 'group_member', ['.sns-hero', '.stat-grid']);
+  await p.evaluate(() => document.querySelector('.vc').scrollIntoView({ block: 'start' }));
+  await p.evaluate(() => {
+    const v = document.querySelector('.vc');
+    let sc = v;
+    while (sc && sc.scrollHeight <= sc.clientHeight) sc = sc.parentElement;
+    if (sc) sc.scrollTop -= 60;
+  });
+  await p.waitForTimeout(300);
+  await shot(p, 'group_member_day', ['button.vc-col.sel', '.mem-day-card .detail-head']);
   await p.click('.view[data-view=group] .sns-back');
   await p.waitForTimeout(800);
   await p.click('[data-tab=chat]');

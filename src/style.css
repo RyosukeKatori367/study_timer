@@ -3121,6 +3121,31 @@ nav {
   font-weight: 600;
 }
 
+/* 押せる棒（人の統計。押すとその日の詳細） */
+button.vc-col {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0 1px;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vc-col.sel {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.vc-label[data-col] {
+  cursor: pointer;
+}
+
+.vc-label.sel {
+  color: #fff;
+  font-weight: 700;
+}
+
 /* ---------- ランキングのグラフ（目盛り線つきの横棒） ---------- */
 
 .rank-chart {
@@ -10088,4 +10113,19 @@ button.ev-season {
 .g-cell-foot .rarity {
   letter-spacing: -0.1em;
   padding: 1px 6px 1px 4px;
+}
+
+/* 人の統計の1日の詳細（2026-11-30） */
+.mem-day-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.mem-day-card .detail.mem-day {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
 }

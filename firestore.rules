@@ -52,6 +52,8 @@ service cloud.firestore {
     }
     /** 日ごと・教材ごとの内訳（あってもなくてもよい） */
     function validMats(data) { return !('mats' in data) || (data.mats is map && data.mats.size() <= 14); }
+    // 日ごとの記録の写し（人の統計の1日の詳細。2026-11-30）
+    function validLogs(data) { return !('logs' in data) || (data.logs is map && data.logs.size() <= 14); }
     /** 使っているテーマと模様 { t: 't:sakura', p: 'p:none' }（あってもなくてもよい） */
     function validStyle(data) {
       return !('style' in data)
@@ -177,7 +179,7 @@ service cloud.firestore {
           && getAfter(userPath(uid)).data.groupIds.size() <= 10;
 
         allow update: if isMe(uid)
-          && changed().hasOnly(['name', 'icon', 'tag', 'days', 'mats', 'matImgs', 'sums', 'style', 'bio', 'goal', 'lastStudyAt', 'seen', 'act', 'runFrom'])
+          && changed().hasOnly(['name', 'icon', 'tag', 'days', 'mats', 'matImgs', 'sums', 'style', 'bio', 'goal', 'lastStudyAt', 'seen', 'act', 'runFrom', 'logs'])
           // 今いるかどうか：時刻はサーバーの今だけ（消すのはいい）、様子は4つのどれか、計測の開始は数
           && (!changed().hasAny(['seen']) || !('seen' in request.resource.data) || request.resource.data.seen == request.time)
           && (!('act' in request.resource.data) || request.resource.data.act in ['on', 'run', 'off', 'hide'])
@@ -191,6 +193,7 @@ service cloud.firestore {
           && validIcon(request.resource.data.icon)
           && validDays(request.resource.data.days)
           && validMats(request.resource.data)
+          && validLogs(request.resource.data)
           && validSums(request.resource.data)
           && validMatImgs(request.resource.data)
           && request.resource.data.lastStudyAt is number;

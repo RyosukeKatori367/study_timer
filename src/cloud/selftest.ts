@@ -251,6 +251,16 @@ async function run(): Promise<void> {
         mats: Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, {}])),
       }),
     );
+    await allow('日ごとの記録の写しを書ける（人の統計の1日の詳細）', () =>
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), {
+        logs: { '2026-11-30': [{ s: 1, e: 2, ms: 1, k: '_', md: 'timer', sp: [1, 2] }] },
+      }),
+    );
+    await deny('記録の写しも14日分まで', () =>
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), {
+        logs: Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, []])),
+      }),
+    );
     await allow('今いるかどうかを書ける（サーバーの時刻）', () =>
       F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { seen: F.serverTimestamp(), act: 'run', runFrom: Date.now() }),
     );

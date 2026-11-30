@@ -161,6 +161,8 @@ export interface MemberDoc {
   mats?: DayMats;
   /** 累計と月ごとの合計（人の統計の画面に出す。古い文書にはない） */
   sums?: StudySums;
+  /** 日ごとの記録の一覧（人の統計の「1日の詳細」に使う。2026-11-30 から、古い文書にはない） */
+  logs?: DayLogs;
   /** 教材の画像 { 教材の id: data URL }（mats に出てくる教材のうち、画像があるものだけ） */
   matImgs?: Record<string, string>;
   /** 使っているテーマと模様 { t: 't:sakura', p: 'p:none' }（ランキングやメンバー一覧の帯に使う） */
@@ -269,6 +271,89 @@ export function recentMats(
     day[key].ms += s.studyMs;
   }
   return out;
+}
+
+/**
+ * 1回の記録の写し（人の統計の1日の詳細用）。Firestore は配列の中に配列を入れられないので、時間帯は平らにする。
+ * s・e＝始め・終わり、ms＝勉強時間、k＝教材の id（教材なしは '_'）、md＝モード、
+ * f＝はじめの番号、l＝ラップの時間（0.1秒に丸める）、u＝数え方の id、sp・lv＝計っていた・離れていた時間帯 [a, b, a, b …]、c＝教材を変えた続き
+ */
+export interface LogEntry {
+  s: number;
+  e: number;
+  ms: number;
+  k: string;
+  md: string;
+  f?: number;
+  l?: number[];
+  u?: string;
+  sp?: number[];
+  lv?: number[];
+  c?: 1;
+}
+
+/** 日ごとの記録 { '2026-11-27': [LogEntry…] } */
+export type DayLogs = Record<string, LogEntry[]>;
+
+/** 1回の記録に入れるラップの数の上限（文書が大きくなりすぎないように） */
+export const LOG_LAPS_MAX = 300;
+
+const pairsFlat = (xs: readonly [number, number][] | undefined): number[] | undefined =>
+  xs?.length ? xs.flatMap(([a, b]) => [Math.round(a), Math.round(b)]) : undefined;
+const pairsOf = (xs: readonly number[] | undefined): [number, number][] | undefined => {
+  if (!xs?.length) return undefined;
+  const out: [number, number][] = [];
+  for (let i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]);
+  return out;
+};
+
+/** 記録から、直近 DAYS_KEEP 日の日ごとの記録の写しを作る。unitOf は教材の数え方の id（「問」なら undefined） */
+export function recentLogs(
+  sessions: readonly Session[],
+  now: number,
+  boundaryMin: number,
+  unitOf: (id: string | null) => string | undefined,
+): DayLogs {
+  const from = addDays(studyDayStart(now, boundaryMin), -(DAYS_KEEP - 1), boundaryMin);
+  const out: DayLogs = {};
+  for (const x of sessions) {
+    if (x.start < from || x.studyMs <= 0) continue;
+    const e: LogEntry = { s: Math.round(x.start), e: Math.round(x.end), ms: Math.round(x.studyMs), k: x.material ?? '_', md: x.mode };
+    if (x.laps.length) {
+      e.f = x.firstLap;
+      e.l = x.laps.slice(0, LOG_LAPS_MAX).map((ms) => Math.round(ms / 100) * 100);
+      const u = unitOf(x.material ?? null);
+      if (u) e.u = u;
+    }
+    const sp = pairsFlat(x.spans);
+    if (sp) e.sp = sp;
+    const lv = pairsFlat(x.leaves);
+    if (lv) e.lv = lv;
+    if (x.cont) e.c = 1;
+    (out[dateKey(x.start, boundaryMin)] ??= []).push(e);
+  }
+  return out;
+}
+
+/** 写しから記録の形に戻す（統計の計算をそのまま使うため）。教材の id はその人のもの */
+export function logSessions(entries: readonly LogEntry[]): Session[] {
+  return entries
+    .map(
+      (x, i): Session => ({
+        id: `log${i}`,
+        mode: x.md as Session['mode'],
+        start: x.s,
+        end: x.e,
+        studyMs: x.ms,
+        laps: x.l ?? [],
+        firstLap: x.f ?? 1,
+        ...(x.k !== '_' ? { material: x.k } : {}),
+        ...(x.sp ? { spans: pairsOf(x.sp) } : {}),
+        ...(x.lv ? { leaves: pairsOf(x.lv) } : {}),
+        ...(x.c ? { cont: true } : {}),
+      }),
+    )
+    .sort((a, b) => a.start - b.start);
 }
 
 /** keys の日の、教材ごとの合計（多い順）。内訳がない古いデータは、合計を「不明」1つにする */

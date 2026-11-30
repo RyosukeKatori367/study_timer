@@ -13,6 +13,8 @@ import {
   ranking,
   recentDays,
   recentMats,
+  recentLogs,
+  logSessions,
   studySums,
   dateKey,
   weekKeys,
@@ -195,6 +197,34 @@ describe('ランキングの教材ごとの内訳', () => {
     ].map((x, i) => ({ id: String(i), mode: 'timer' as const, end: x.start + x.studyMs, laps: [], firstLap: 1, ...x }));
     const r = recentMats(ss, now, 0, (id) => ({ n: id ?? '教材なし', c: id ? '#338ced' : '#d9d9d9' }));
     expect(r['2026-11-27']).toEqual({ m1: { n: 'm1', c: '#338ced', ms: 2 * H }, _: { n: '教材なし', c: '#d9d9d9', ms: H } });
+  });
+});
+
+describe('日ごとの記録の写し（人の統計の1日の詳細）', () => {
+  it('写して戻すと、時間帯・ラップ・離脱・続きが同じになる', () => {
+    const H = 3600000;
+    const now = new Date(2026, 10, 27, 20).getTime();
+    const t = (h: number, m = 0) => new Date(2026, 10, 27, h, m).getTime();
+    const ss = [
+      {
+        id: 'a', mode: 'stopwatch' as const, start: t(9), end: t(10), studyMs: H, firstLap: 12, laps: [1234567, H - 1234567],
+        material: 'm1', spans: [[t(9), t(9, 30)], [t(9, 40), t(10)]] as [number, number][], leaves: [[t(9, 30), t(9, 40)]] as [number, number][],
+      },
+      { id: 'b', mode: 'pomoCycle' as const, start: t(13), end: t(14), studyMs: H / 2, firstLap: 1, laps: [], cont: true },
+      // 2週間より前は入れない
+      { id: 'c', mode: 'timer' as const, start: new Date(2026, 9, 1).getTime(), end: new Date(2026, 9, 1).getTime() + H, studyMs: H, firstLap: 1, laps: [] },
+    ];
+    const logs = recentLogs(ss, now, 0, (id) => (id === 'm1' ? 'lec' : undefined));
+    expect(Object.keys(logs)).toEqual(['2026-11-27']);
+    const day = logs['2026-11-27'];
+    expect(day[0]).toMatchObject({ k: 'm1', md: 'stopwatch', f: 12, u: 'lec', l: [1234600, H - 1234600] });
+    expect(day[0].sp).toEqual([t(9), t(9, 30), t(9, 40), t(10)]);
+    expect(day[1]).toMatchObject({ k: '_', c: 1 });
+    expect(day[1].l).toBeUndefined();
+    const back = logSessions(day);
+    expect(back[0]).toMatchObject({ material: 'm1', firstLap: 12, spans: ss[0].spans, leaves: ss[0].leaves, mode: 'stopwatch' });
+    expect(back[1].material).toBeUndefined();
+    expect(back[1].cont).toBe(true);
   });
 });
 
