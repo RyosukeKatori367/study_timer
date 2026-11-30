@@ -69,16 +69,17 @@ export interface Tune {
   shardSize: number;
 }
 
+// ユーザーがラボで決めた値（2026-11-30）
 export const DEFAULT_TUNE: Tune = {
   zoom: 650,
   show: 1150,
-  haloT: 575,
+  haloT: 225,
   haloGrow: 350,
-  haloSize: 100,
+  haloSize: 150,
   haloR: 100,
-  haloD: 40,
-  sparkT: 575,
-  shardT: 450,
+  haloD: 80,
+  sparkT: 225,
+  shardT: 225,
   shards: 12,
   shardSize: 100,
 };
