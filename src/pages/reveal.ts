@@ -33,24 +33,16 @@ interface Look {
 }
 
 const LOOKS: Record<Rarity, Look> = {
-  BASE: { main: '#d9d9d9', colors: ['#ffffff', '#d9d9d9'], ink: '#ffffff', rays: 10, ambient: 10, burst: 24, sparkle: 0, shake: false },
-  N: { main: '#d9d9d9', colors: ['#ffffff', '#d9d9d9'], ink: '#ffffff', rays: 10, ambient: 10, burst: 24, sparkle: 0, shake: false },
-  R: { main: '#6ab7ff', colors: ['#6ab7ff', '#bfe1ff'], ink: '#d6ecff', rays: 14, ambient: 18, burst: 40, sparkle: 0.1, shake: false },
-  SR: { main: '#ffc94a', colors: ['#ffd36a', '#fff1c2', '#ffb340'], ink: '#fff3cf', rays: 18, ambient: 28, burst: 70, sparkle: 0.2, shake: false },
-  SSR: {
-    main: '#ff8bd8',
-    colors: ['#ff8bd8', '#ffd36a', '#7de3c3', '#6ab7ff', '#b18bff'],
-    ink: '#ffffff',
-    rays: 22,
-    ambient: 40,
-    burst: 110,
-    sparkle: 0.3,
-    shake: false,
-  },
+  // 色はユーザーの指定（2026-11-30）：★1 灰・★2 暗めの緑・★3 ちょい暗めの青・★4 ちょい暗めの紫・★5 金・★6 赤
+  BASE: { main: '#bdbdbd', colors: ['#ffffff', '#bdbdbd'], ink: '#ffffff', rays: 10, ambient: 10, burst: 24, sparkle: 0, shake: false },
+  N: { main: '#bdbdbd', colors: ['#ffffff', '#bdbdbd', '#8a8a8a'], ink: '#ffffff', rays: 10, ambient: 10, burst: 24, sparkle: 0, shake: false },
+  R: { main: '#2fae64', colors: ['#2fae64', '#8fe0a8', '#1f8a4c'], ink: '#d8f5e2', rays: 14, ambient: 18, burst: 40, sparkle: 0.1, shake: false },
+  SR: { main: '#3a7bd5', colors: ['#3a7bd5', '#9cc3ff', '#2a5fb0'], ink: '#dbe9ff', rays: 18, ambient: 28, burst: 70, sparkle: 0.2, shake: false },
+  SSR: { main: '#8a5cf0', colors: ['#8a5cf0', '#c9b0ff', '#6a3fd6', '#e6dcff'], ink: '#efe8ff', rays: 22, ambient: 40, burst: 110, sparkle: 0.3, shake: false },
   UR: {
-    main: '#b18bff',
-    colors: ['#b18bff', '#7de3ff', '#ff8bd8', '#e9ddff'],
-    ink: '#ffffff',
+    main: '#f2c94c',
+    colors: ['#f2c94c', '#fff6c9', '#f7d774', '#ffffff', '#ffb340'],
+    ink: '#fff6c9',
     rays: 26,
     ambient: 55,
     burst: 160,
@@ -58,9 +50,9 @@ const LOOKS: Record<Rarity, Look> = {
     shake: true,
   },
   LEGEND: {
-    main: '#f2c94c',
-    colors: ['#f2c94c', '#fff6c9', '#f7d774', '#ffffff', '#ffb340'],
-    ink: '#fff6c9',
+    main: '#e5383b',
+    colors: ['#e5383b', '#ff8a80', '#ff4d4f', '#ffd0cc', '#b3122a'],
+    ink: '#ffe0dd',
     rays: 30,
     ambient: 70,
     burst: 220,

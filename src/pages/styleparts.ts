@@ -44,10 +44,10 @@ export function paintPatterns(root: HTMLElement, color: string): void {
   });
 }
 
-/** グミの立方体（上・左・右の面の色）。SSR は虹色 */
+/** グミの立方体（上・左・右の面の色）。レア度の色、★5 は金のグラデーション */
 export function cubeSvg(rarity0: Rarity | 'jar', size: number, fill?: [string, string, string]): string {
-  // ★5 は ★4 と同じ虹色の立方体（演出のほうで、さらに特別にする）
-  const rarity = rarity0 === 'UR' ? 'SSR' : rarity0 === 'BASE' ? 'N' : rarity0 === 'LEGEND' ? 'SR' : rarity0;
+  // レア度の色（2026-11-30）：★2 緑・★3 青・★4 紫・★5 金・★6 赤
+  const rarity = rarity0 === 'BASE' ? 'N' : rarity0;
   const k = Math.cos(Math.PI / 6);
   const s = 40;
   const c = 50;
@@ -62,19 +62,21 @@ export function cubeSvg(rarity0: Rarity | 'jar', size: number, fill?: [string, s
   const id = `g${Math.random().toString(36).slice(2, 7)}`;
   const base: Record<string, [string, string, string]> = {
     N: ['#ffffff', '#d9d9d9', '#a8a8a8'],
-    R: ['#bfe1ff', '#6ab7ff', '#3a86d6'],
-    SR: ['#fff1c2', '#ffd36a', '#d9a52b'],
-    SSR: [`url(#${id}a)`, `url(#${id}b)`, `url(#${id}c)`],
+    R: ['#a8e6bd', '#2fae64', '#1f7a45'],
+    SR: ['#bcd6ff', '#3a7bd5', '#2a5aa0'],
+    SSR: ['#d9c8ff', '#8a5cf0', '#5f3bb8'],
+    UR: [`url(#${id}a)`, `url(#${id}b)`, `url(#${id}c)`],
+    LEGEND: ['#ffc2bc', '#e5383b', '#a3121f'],
     jar: fill ?? ['#fff', '#ddd', '#bbb'],
   };
   const [top, left, right] = base[rarity];
   return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
     ${
-      rarity === 'SSR'
+      rarity === 'UR'
         ? `<defs>
-            <linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd1f0"/><stop offset=".5" stop-color="#cfe9ff"/><stop offset="1" stop-color="#d7ffe9"/></linearGradient>
-            <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8bd8"/><stop offset="1" stop-color="#8b7bff"/></linearGradient>
-            <linearGradient id="${id}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ad1ff"/><stop offset="1" stop-color="#39c99a"/></linearGradient>
+            <linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c9"/><stop offset=".5" stop-color="#ffe58a"/><stop offset="1" stop-color="#fff1b0"/></linearGradient>
+            <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d774"/><stop offset="1" stop-color="#c8952b"/></linearGradient>
+            <linearGradient id="${id}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0b040"/><stop offset="1" stop-color="#9a6a18"/></linearGradient>
           </defs>`
         : ''
     }

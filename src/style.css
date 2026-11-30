@@ -3976,16 +3976,20 @@ button.vc-col {
   background: #9a9a9a;
 }
 
+/* レア度の色（2026-11-30、ユーザーの指定）：★1 灰・★2 暗めの緑・★3 ちょい暗めの青・★4 ちょい暗めの紫・★5 金・★6 赤 */
 .rarity.r-R {
-  background: #6ab7ff;
+  background: #2f9e5e;
+  color: #fff;
 }
 
 .rarity.r-SR {
-  background: #ffd36a;
+  background: #3a7bd5;
+  color: #fff;
 }
 
 .rarity.r-SSR {
-  background: linear-gradient(90deg, #ff8bd8, #ffd36a, #7de3c3, #6ab7ff);
+  background: #8458d8;
+  color: #fff;
 }
 
 /* テーマの見本 */
@@ -4073,16 +4077,19 @@ button.vc-col {
 }
 
 #gacha.r-R {
-  --rc: #6ab7ff;
+  --rc: #2fae64;
 }
 
 #gacha.r-SR {
-  --rc: #ffd36a;
+  --rc: #3a7bd5;
 }
 
-#gacha.r-SSR,
+#gacha.r-SSR {
+  --rc: #8a5cf0;
+}
+
 #gacha.r-UR {
-  --rc: #ff8bd8;
+  --rc: #f2c94c;
 }
 
 .g-jar {
@@ -4171,9 +4178,8 @@ button.vc-col {
   mask: radial-gradient(circle, #000 0%, transparent 55%);
 }
 
-#gacha.r-SSR .g-rays,
 #gacha.r-UR .g-rays {
-  background: repeating-conic-gradient(from 0deg, #ff8bd8 0deg 6deg, transparent 6deg 12deg, #ffd36a 12deg 18deg, transparent 18deg 24deg, #6ab7ff 24deg 30deg, transparent 30deg 36deg);
+  background: repeating-conic-gradient(from 0deg, #fff1b0 0deg 4deg, transparent 4deg 10deg, #f2c94c 10deg 14deg, transparent 14deg 20deg);
 }
 
 #gacha.g-open .g-rays {
@@ -4217,9 +4223,8 @@ button.vc-col {
   text-shadow: 0 0 24px var(--rc);
 }
 
-#gacha.r-SSR .g-rarity,
 #gacha.r-UR .g-rarity {
-  background: linear-gradient(90deg, #ff8bd8, #ffd36a, #7de3c3, #6ab7ff, #ff8bd8);
+  background: linear-gradient(110deg, #b8862b, #f7d774, #fff6c9, #f2c94c, #b8862b);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -4443,7 +4448,7 @@ html[data-anim='rainbow'] .ring-on {
   margin-top: -6px;
   font-size: 14px;
   font-weight: 700;
-  color: #ff8bd8;
+  color: #f7d774;
 }
 
 /* 排出確率などの全画面のページ */
@@ -4544,8 +4549,10 @@ html[data-anim='rainbow'] .ring-on {
 /* ---------- タグ（スタイルタブ・ガチャ） ---------- */
 
 .rarity.r-LEGEND {
-  background: linear-gradient(110deg, #b8862b, #f7d774, #fff6c9, #f2c94c);
-  color: #3a2600;
+  background: linear-gradient(110deg, #8e0f1c, #e5383b, #ff8a80, #e5383b, #8e0f1c);
+  background-size: 200% 100%;
+  color: #fff;
+  animation: gold-shine 2.4s linear infinite;
 }
 
 .tag-prev {
@@ -4584,15 +4591,15 @@ html[data-anim='rainbow'] .ring-on {
 }
 
 #gacha.r-LEGEND {
-  --rc: #f2c94c;
+  --rc: #e5383b;
 }
 
 #gacha.r-LEGEND .g-rays {
-  background: repeating-conic-gradient(from 0deg, #fff1b0 0deg 4deg, transparent 4deg 10deg, #f2c94c 10deg 14deg, transparent 14deg 20deg);
+  background: repeating-conic-gradient(from 0deg, #ffd0cc 0deg 4deg, transparent 4deg 10deg, #e5383b 10deg 14deg, transparent 14deg 20deg);
 }
 
 #gacha.r-LEGEND .g-rarity {
-  background: linear-gradient(110deg, #b8862b, #f7d774, #fff6c9, #f2c94c, #b8862b);
+  background: linear-gradient(110deg, #8e0f1c, #e5383b, #ffb3ab, #e5383b, #8e0f1c);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -4601,7 +4608,7 @@ html[data-anim='rainbow'] .ring-on {
 }
 
 .g-secret.gold {
-  color: #f7d774;
+  color: #ff6b6b;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5394,20 +5401,23 @@ nav button {
 }
 
 .g-cell.r-R {
-  --c: #6ab7ff;
+  --c: #2fae64;
 }
 
 .g-cell.r-SR {
-  --c: #ffd36a;
+  --c: #3a7bd5;
 }
 
-.g-cell.r-SSR,
+.g-cell.r-SSR {
+  --c: #8a5cf0;
+}
+
 .g-cell.r-UR {
-  --c: #ff8bd8;
+  --c: #f2c94c;
 }
 
 .g-cell.r-LEGEND {
-  --c: #f2c94c;
+  --c: #e5383b;
 }
 
 .g-cell-prev {
@@ -10111,9 +10121,9 @@ button.ev-season {
 
 /* ★5 のレア度の札（星）とガチャの演出 */
 .rarity.r-UR {
-  background: linear-gradient(110deg, #ff8bd8, #b18bff, #7de3ff, #b18bff, #ff8bd8);
+  background: linear-gradient(110deg, #b8862b, #f7d774, #fff6c9, #f2c94c, #b8862b);
   background-size: 200% 100%;
-  color: #1a0630;
+  color: #3a2600;
   animation: gold-shine 2.4s linear infinite;
 }
 
@@ -10261,28 +10271,20 @@ button.ev-season {
 }
 
 /* ★4・★5 は輪も虹色・紫に光る */
-#reveal.r-SSR .rv-ring {
-  box-shadow:
-    0 0 0 1.5px #fff,
-    0 0 26px 4px #ff8bd8,
-    0 0 60px 10px rgba(106, 183, 255, 0.6),
-    inset 0 0 26px 4px rgba(125, 227, 195, 0.7);
-}
-
 #reveal.r-UR .rv-ring {
-  box-shadow:
-    0 0 0 1.5px #fff,
-    0 0 30px 6px #b18bff,
-    0 0 70px 14px rgba(125, 227, 255, 0.55),
-    inset 0 0 30px 6px rgba(255, 139, 216, 0.7);
-}
-
-#reveal.r-LEGEND .rv-ring {
   box-shadow:
     0 0 0 2px #fff6c9,
     0 0 34px 8px #f2c94c,
     0 0 80px 18px rgba(255, 179, 64, 0.5),
     inset 0 0 30px 6px rgba(255, 246, 201, 0.8);
+}
+
+#reveal.r-LEGEND .rv-ring {
+  box-shadow:
+    0 0 0 2px #ffd0cc,
+    0 0 34px 8px #e5383b,
+    0 0 90px 20px rgba(255, 40, 40, 0.5),
+    inset 0 0 30px 6px rgba(255, 180, 170, 0.8);
 }
 
 @keyframes rv-spin {
@@ -10391,39 +10393,22 @@ button.ev-season {
   opacity: 0;
 }
 
-#reveal.r-SSR .rv-stars i:nth-child(4n + 1) {
-  color: #ff8bd8;
-  text-shadow: 0 0 12px #ff8bd8;
-}
-#reveal.r-SSR .rv-stars i:nth-child(4n + 2) {
-  color: #ffd36a;
-  text-shadow: 0 0 12px #ffd36a;
-}
-#reveal.r-SSR .rv-stars i:nth-child(4n + 3) {
-  color: #7de3c3;
-  text-shadow: 0 0 12px #7de3c3;
-}
-#reveal.r-SSR .rv-stars i:nth-child(4n) {
-  color: #6ab7ff;
-  text-shadow: 0 0 12px #6ab7ff;
-}
-
 /* ★5・★6 の星は、色が流れる */
 #reveal.r-UR .rv-stars i,
 #reveal.r-LEGEND .rv-stars i {
-  background: linear-gradient(110deg, #ff8bd8, #b18bff, #7de3ff, #b18bff, #ff8bd8);
+  background: linear-gradient(110deg, #b8862b, #f7d774, #fff6c9, #f2c94c, #b8862b);
   background-size: 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   text-shadow: none;
-  filter: drop-shadow(0 0 8px #b18bff);
+  filter: drop-shadow(0 0 8px #f2c94c);
   animation: rv-flow 2.4s linear infinite;
 }
 
 #reveal.r-LEGEND .rv-stars i {
-  background-image: linear-gradient(110deg, #b8862b, #f7d774, #fff6c9, #f2c94c, #b8862b);
-  filter: drop-shadow(0 0 8px #f2c94c);
+  background-image: linear-gradient(110deg, #8e0f1c, #e5383b, #ffb3ab, #e5383b, #8e0f1c);
+  filter: drop-shadow(0 0 8px #e5383b);
 }
 
 @keyframes rv-flow {
