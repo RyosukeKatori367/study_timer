@@ -662,6 +662,10 @@ def build_sparks():
     sin = n("GeometryNodeSimulationInput", 0, 300)
     sout = n("GeometryNodeSimulationOutput", 1600, 300)
     sin.pair_with_output(sout)
+    # 日本語の画面で「新規データ名を翻訳」がオンだと、最初の項目の名前が「ジオメトリ」になるので英語に戻す
+    if len(sout.state_items) == 0:
+        sout.state_items.new("GEOMETRY", "Geometry")
+    sout.state_items[0].name = "Geometry"
     dt = sin.outputs["Delta Time"]
     old = sin.outputs["Geometry"]
     vel = named("vel", "FLOAT_VECTOR", 200, 500)
