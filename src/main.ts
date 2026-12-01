@@ -15,6 +15,7 @@ import { GRANTS_CHANGE } from './grants';
 import { tagById } from './tags';
 import { initEventPage } from './pages/event';
 import { applyFesChrome } from './pages/fes';
+import { maybeFesIntro } from './pages/fes-intro';
 import { fesClaimable } from './fes';
 import { initMyPage, myHome } from './pages/my';
 import { STORE_SHOW, initStorePage, openShop } from './pages/store';
@@ -94,7 +95,12 @@ initRunCfgPage($('.view[data-view="runcfg"]'), () => showView(runCfgFrom()));
 initEventPage($('.view[data-view="event"]'), openLogin);
 // フェス：いちばん上を流れる帯と、下のメニューのホームを「フェス」に（1分ごとに見直す）
 applyFesChrome();
-setInterval(applyFesChrome, 60 * 1000);
+setInterval(() => {
+  applyFesChrome();
+  maybeFesIntro();
+}, 60 * 1000);
+// 期間中にはじめて開いたときの全画面のお知らせ（画面が出てから）
+setTimeout(maybeFesIntro, 900);
 initMyPage($('.view[data-view="my"]'), { openLogin, openView: (name) => showView(name), close: () => showView(lastTab) });
 // 左上の自分のアイコン（押すとマイページ）
 initMeButtons(

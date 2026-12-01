@@ -60,6 +60,8 @@ let editing = false;
 const boxOpen = { season: false, week: false, daily: false };
 /** ホームの横のページ（0 ホーム・1 シーズン・2 クエスト。2026-12-01、ユーザーの希望で横スワイプ） */
 let homePage = 0;
+/** フェスの帯・お知らせから開いた */
+let fromFes = false;
 /** 横のページ（フェスがあるあいだは、いちばん左にフェス） */
 const homePages = (): string[] => (hasFesPage() ? ['フェス', 'ホーム', 'シーズン', 'クエスト'] : ['ホーム', 'シーズン', 'クエスト']);
 const isSeasonPage = (i: number): boolean => homePages()[i] === 'シーズン';
@@ -715,7 +717,9 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     render();
     // シーズン中にはじめて開いたときは、シーズンのはじまりの演出
     const { cur } = liveSeasons();
-    if (cur && introUnseen(cur)) playSeasonIntro(cur);
+    // フェスのお知らせから来たときは、シーズンの演出を重ねない（次に開いたときに出す）
+    if (cur && introUnseen(cur) && !fromFes) playSeasonIntro(cur);
+    fromFes = false;
     if (api.user() && !settings.homeHidden.includes('season')) {
       // 先に自分の分を送ってから、全員の合計を読む（送ったときは読み直す）
       const { cur, prev } = liveSeasons();
@@ -734,6 +738,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
   // 上の帯を押したとき：フェスのページへ
   document.addEventListener(FES_OPEN, () => {
     homePage = 0;
+    fromFes = true;
     document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'event' }));
     setHomePage(0, false);
   });

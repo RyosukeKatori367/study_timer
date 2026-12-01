@@ -34,6 +34,7 @@ import { HOUR, fmtHM } from '../time';
 import { esc } from '../ui/dom';
 import { pickList } from '../ui/sheet';
 import { toast } from '../ui/toast';
+import { playFesIntro } from './fes-intro';
 import { avatar } from './group/ui';
 import { setTag } from './style';
 
@@ -211,7 +212,7 @@ function heroHtml(f: Fes, s: FesScore | null): string {
       : '';
   const win = ph === 'result' && s ? teamOf(f, s.winner ?? undefined) : undefined;
   return `
-    <section class="fes-hero" style="--a:${a.color};--b:${b.color};--ad:${a.dark};--bd:${b.dark}">
+    <section class="fes-hero" role="button" tabindex="0" aria-label="${esc(f.name)}の演出をもう一度見る" style="--a:${a.color};--b:${b.color};--ad:${a.dark};--bd:${b.dark}">
       <div class="fes-kicker">FESTIVAL</div>
       <h1 class="fes-title">${esc(f.name)}</h1>
       <div class="fes-vs">
@@ -465,6 +466,8 @@ function repaintBoard(f: Fes): boolean {
 function bind(f: Fes): void {
   const root = host!;
   root.querySelector<HTMLElement>('[data-fes-login]')?.addEventListener('click', () => openLoginFn());
+  // 見出しを押すと、はじまりの演出をもう一度
+  root.querySelector<HTMLElement>('.fes-hero')?.addEventListener('click', () => playFesIntro(f));
   root.querySelector<HTMLElement>('[data-fes-tag]')?.addEventListener('click', () => {
     const team = myTeam(f);
     if (team) void setTag(team.tag).then(() => render(f));

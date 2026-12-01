@@ -11222,3 +11222,395 @@ button.ev-season {
 .fes-claim {
   width: 100%;
 }
+
+/* ===== フェスの全画面のお知らせ（2026-12-01） ===== */
+.fes-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #050505;
+  overflow: hidden;
+  color: #fff;
+  animation: fi-in 0.25s ease-out both;
+}
+.fes-intro.out {
+  animation: fi-out 0.5s ease-in forwards;
+}
+@keyframes fi-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fi-out {
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+    filter: blur(4px);
+  }
+}
+/* ぶつかったときに揺れる */
+.fi-stage {
+  position: absolute;
+  inset: 0;
+  animation: fi-shake 0.45s 0.62s both;
+}
+@keyframes fi-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translate(-9px, 6px);
+  }
+  30% {
+    transform: translate(8px, -7px);
+  }
+  45% {
+    transform: translate(-6px, -4px);
+  }
+  60% {
+    transform: translate(5px, 5px);
+  }
+  80% {
+    transform: translate(-2px, 2px);
+  }
+}
+/* 斜めにぶつかる2色 */
+.fi-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.fi-a {
+  background: linear-gradient(150deg, var(--a), var(--ad) 70%);
+  clip-path: polygon(0 0, 100% 0, 100% 34%, 0 66%);
+  animation:
+    fi-from-left 0.62s cubic-bezier(0.7, 0, 0.9, 0.4) both,
+    fi-dim-a 0.7s 1.45s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+.fi-b {
+  background: linear-gradient(330deg, var(--b), var(--bd) 70%);
+  clip-path: polygon(0 66%, 100% 34%, 100% 100%, 0 100%);
+  animation:
+    fi-from-right 0.62s cubic-bezier(0.7, 0, 0.9, 0.4) both,
+    fi-dim-b 0.7s 1.45s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+@keyframes fi-from-left {
+  from {
+    transform: translateX(-105%);
+  }
+}
+@keyframes fi-from-right {
+  from {
+    transform: translateX(105%);
+  }
+}
+@keyframes fi-dim-a {
+  to {
+    transform: translate(-4%, -7%);
+    filter: brightness(0.42) saturate(1.2);
+  }
+}
+@keyframes fi-dim-b {
+  to {
+    transform: translate(4%, 7%);
+    filter: brightness(0.42) saturate(1.2);
+  }
+}
+.fi-team {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fi-a .fi-team {
+  top: calc(env(safe-area-inset-top) + 13%);
+  left: 8%;
+  animation: fi-team-a 0.5s 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.fi-b .fi-team {
+  bottom: calc(env(safe-area-inset-bottom) + 13%);
+  right: 8%;
+  text-align: right;
+  animation: fi-team-b 0.5s 0.85s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.fi-team b {
+  font-size: clamp(34px, 11vw, 54px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  font-style: italic;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+.fi-team small {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+@keyframes fi-team-a {
+  from {
+    opacity: 0;
+    transform: translateX(-60px) skewX(-12deg);
+  }
+}
+@keyframes fi-team-b {
+  from {
+    opacity: 0;
+    transform: translateX(60px) skewX(-12deg);
+  }
+}
+/* VS と光 */
+.fi-vs {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 64px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow:
+    0 0 18px rgba(255, 255, 255, 0.9),
+    4px 4px 0 var(--b),
+    -4px -4px 0 var(--a);
+  transform: translate(-50%, -50%);
+  animation:
+    fi-vs 0.5s 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+    fi-vs-out 0.35s 1.45s ease-in forwards;
+}
+@keyframes fi-vs {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.2) rotate(-12deg);
+  }
+}
+@keyframes fi-vs-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+}
+.fi-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  box-shadow: 0 0 24px #fff;
+  opacity: 0;
+  animation: fi-ring 0.7s 0.62s ease-out both;
+}
+@keyframes fi-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(18);
+    border-width: 1px;
+  }
+}
+.fi-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.fi-rays i {
+  position: absolute;
+  left: 0;
+  top: -1.5px;
+  width: var(--l);
+  height: 3px;
+  transform-origin: 0 50%;
+  transform: rotate(var(--a)) scaleX(0);
+  background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0));
+  animation: fi-ray 0.75s 0.64s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes fi-ray {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) scaleX(0);
+  }
+  60% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) scaleX(1);
+  }
+}
+.fi-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  animation: fi-flash 0.5s 0.6s ease-out both;
+}
+@keyframes fi-flash {
+  0% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* まんなか：はんこのように押される題 */
+.fi-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 0 20px;
+}
+.fi-kicker {
+  font-size: 11px;
+  letter-spacing: 0.45em;
+  color: rgba(255, 255, 255, 0.75);
+  animation: fi-up 0.5s 1.85s ease-out both;
+}
+.fi-title {
+  font-size: clamp(48px, 16vw, 76px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  background: linear-gradient(100deg, var(--a), #fff 45%, #fff 55%, var(--b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.35)) drop-shadow(0 6px 0 rgba(0, 0, 0, 0.5));
+  animation:
+    fi-stamp 0.45s 1.6s cubic-bezier(0.5, 0, 0.75, 0) both,
+    fi-glow 2.4s 2.4s ease-in-out infinite;
+}
+@keyframes fi-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes fi-glow {
+  50% {
+    filter: drop-shadow(0 0 26px rgba(255, 255, 255, 0.6)) drop-shadow(0 6px 0 rgba(0, 0, 0, 0.5));
+  }
+}
+.fi-sub {
+  font-size: clamp(30px, 10vw, 44px);
+  font-weight: 900;
+  font-style: italic;
+  color: #fff;
+  text-shadow:
+    3px 3px 0 var(--b),
+    -3px -3px 0 var(--a);
+  animation: fi-pop 0.5s 2s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes fi-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-8deg);
+  }
+}
+.fi-match {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 800;
+  animation: fi-up 0.5s 2.35s ease-out both;
+}
+.fi-match span {
+  font-size: 12px;
+  font-style: italic;
+  opacity: 0.7;
+}
+.fi-dates {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+  animation: fi-up 0.5s 2.5s ease-out both;
+}
+.fi-go {
+  margin-top: 18px;
+  height: 50px;
+  padding: 0 30px;
+  border-radius: 25px;
+  background: linear-gradient(90deg, var(--a), var(--b));
+  color: #000;
+  font-size: 16px;
+  font-weight: 800;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  animation: fi-up 0.5s 2.7s ease-out both;
+}
+.fi-go:active {
+  filter: brightness(0.85);
+}
+@keyframes fi-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.fi-skip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 22px);
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  animation: fi-up 0.5s 3.2s ease-out both;
+}
+/* 紙吹雪 */
+.fi-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fi-confetti i {
+  position: absolute;
+  top: -5%;
+  border-radius: 2px;
+  opacity: 0;
+  animation: fi-fall var(--t) var(--d) linear infinite;
+}
+@keyframes fi-fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), 112vh) rotate(var(--r));
+  }
+}
+/* 動きを減らす設定：最後の形だけ */
+.fes-intro.still *,
+.fes-intro.still {
+  animation-duration: 0.01s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+}
+.fes-intro.still .fi-confetti,
+.fes-intro.still .fi-rays,
+.fes-intro.still .fi-ring,
+.fes-intro.still .fi-flash,
+.fes-intro.still .fi-vs {
+  display: none;
+}
