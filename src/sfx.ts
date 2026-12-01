@@ -358,54 +358,133 @@ const CHORD: Record<Rarity, number[]> = {
 };
 const STAR_N: Record<Rarity, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, UR: 5, LEGEND: 6 };
 
-/** 動画（彗星）に合わせた音。動画が流れはじめたときに呼ぶ（public/gacha/star*.mp4、30fps・6.4秒）。
- *  0.0 四芒星 → 0.7 動きだす → 2.7 カメラのそばを通り過ぎる → 4.7 地球へ消えるときの八芒星 */
-/** 動画が流れはじめてから、音を始めるまで（秒）。2026-12-01、ユーザーの指摘「0.7秒くらい早い」で足した */
-export const COMET_DELAY = 0.7;
+// ---- 音のタイミング（ラボで調節できる。2026-12-01、ユーザーの希望） ----
+// 秒。comet・fes・season は演出のはじまりから、reveal は演出の時間からのずらし（マイナスで早く）。
+// ラボで変えた値はこの端末の localStorage（LAB_CUES）に入り、アプリのガチャや演出でもそのまま使われる。
 
-export function comet(r: Rarity, delay = COMET_DELAY): Scene | null {
+export const CUE_GROUPS = {
+  comet: {
+    name: '彗星の動画',
+    note: '動画が流れはじめてから（秒）。全体のずらし＋それぞれの時刻',
+    cues: {
+      delay: ['全体のずらし', 0.7, 0, 2],
+      star: ['四芒星のきらっ', 0.05, 0, 2],
+      approach: ['近づく風が始まる', 0.7, 0, 4],
+      pass: ['通り過ぎる（ゴーッ・ドン）', 2.62, 0.5, 5],
+      away: ['遠ざかる風', 3.4, 1, 6],
+      glint: ['八芒星のきらきら・遠くのドン', 4.72, 2, 7],
+    },
+  },
+  reveal: {
+    name: '出た後の演出',
+    note: '演出の動きからのずらし（秒。マイナスで早く）',
+    cues: {
+      zoom: ['シュッ（ズーム）', 0, -0.5, 0.5],
+      halo: ['後光の和音', 0, -0.5, 0.5],
+      sparks: ['粒・筋のきらきら', 0, -0.5, 0.5],
+      chord: ['色が付く和音・ドン', 0, -0.5, 0.5],
+      name: ['名前のすっ', 0, -0.5, 0.5],
+      stars: ['星の音', 0, -0.5, 0.5],
+      fin: ['NEW・かぶり', 0, -0.5, 0.5],
+    },
+  },
+  fes: {
+    name: 'フェスのお知らせ',
+    note: 'お知らせのはじまりから（秒）',
+    cues: {
+      panels: ['左右から風', 0, 0, 1.5],
+      impact: ['ぶつかる（ドン・シャーン）', 0.62, 0, 2],
+      names: ['陣営の名前のシュッ', 0.75, 0, 2],
+      charge: ['ためる', 1.45, 0, 3],
+      stamp: ['「期末フェス」のドン', 1.96, 0, 4],
+      fanfare: ['ファンファーレ', 2.05, 0, 4],
+      confetti: ['紙吹雪', 1.8, 0, 4],
+    },
+  },
+  season: {
+    name: 'シーズンのはじまり',
+    note: '演出のはじまりから（秒）',
+    cues: {
+      line: ['光の線', 0.15, 0, 2],
+      glitch: ['ザザッ（組み上がる）', 0.75, 0, 3],
+      hit: ['そろったドン', 1.45, 0, 4],
+      shimmer: ['光が通る・灰', 2.2, 0, 5],
+    },
+  },
+} as const satisfies Record<string, { name: string; note: string; cues: Record<string, readonly [string, number, number, number]> }>;
+
+export type CueGroup = keyof typeof CUE_GROUPS;
+export const LAB_CUES = 'gumiben-lab:sfx-cues';
+
+/** ラボで変えた値 */
+export function cueOverrides(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(LAB_CUES) ?? '{}') as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+/** タイミング（秒） */
+export function cue<G extends CueGroup>(g: G, k: keyof (typeof CUE_GROUPS)[G]['cues']): number {
+  const v = cueOverrides()[`${g}.${String(k)}`];
+  const def = (CUE_GROUPS[g].cues as Record<string, readonly [string, number, number, number]>)[k as string][1];
+  return typeof v === 'number' && Number.isFinite(v) ? v : def;
+}
+
+/** 動画（彗星）に合わせた音。動画が流れはじめたときに呼ぶ（public/gacha/star*.mp4、30fps・6.4秒）。
+ *  四芒星 → 動きだす → カメラのそばを通り過ぎる → 地球へ消えるときの八芒星。時刻は CUE_GROUPS.comet */
+export function comet(r: Rarity, delay = cue('comet', 'delay')): Scene | null {
   const sc = scene(delay);
   if (!sc) return null;
   const s = STAR_N[r];
   const root = CHORD[r][0];
+  const star = cue('comet', 'star');
+  const ap = cue('comet', 'approach');
+  const pass = cue('comet', 'pass');
+  const away = cue('comet', 'away');
+  const glint = cue('comet', 'glint');
+  const len = Math.max(0.3, pass - ap);
   // 四芒星：きらっと回る
-  bell(sc, hz(root + 12), 0.05, 1.2, 0.07);
-  sparkle(sc, 0.05, 6, 0.5, 0.025, 3000, 7000);
-  // 近づいてくる：低いうなりと風が、だんだん大きく高く
-  noise(sc, 0.7, 2.0, 0.22, { type: 'bandpass', f: 140, to: 1600, q: 0.9, shape: 'swell' });
-  tone(sc, 42, 0.7, 2.2, 0.16, { to: 70, a: 1.6 });
-  if (s >= 5) pad(sc, CHORD[r].map((m) => m - 12), 0.9, 2.2, 0.08, 1.6);
+  bell(sc, hz(root + 12), star, 1.2, 0.07);
+  sparkle(sc, star, 6, 0.5, 0.025, 3000, 7000);
+  // 近づいてくる：低いうなりと風が、だんだん大きく高く（通り過ぎるところでいちばん大きく）
+  noise(sc, ap, len + 0.08, 0.22, { type: 'bandpass', f: 140, to: 1600, q: 0.9, shape: 'swell' });
+  tone(sc, 42, ap, len + 0.2, 0.16, { to: 70, a: Math.max(0.1, len - 0.4) });
+  if (s >= 5) pad(sc, CHORD[r].map((m) => m - 12), ap + 0.2, len + 0.2, 0.08, Math.max(0.2, len - 0.4));
   // 通り過ぎる：ゴーッと右へ抜けて、低くなる
-  noise(sc, 2.62, 1.6, 0.55, { type: 'bandpass', f: 2200, to: 260, q: 0.8, a: 0.03, pan: 0, panTo: 0.85 });
-  boom(sc, 2.66, 0.2 + s * 0.02, 0.8);
-  noise(sc, 2.65, 0.4, 0.14, { type: 'highpass', f: 4000, to: 1500, wet: true, pan: 0.5 });
-  tone(sc, 160, 2.65, 1.3, 0.12, { to: 50, type: 'triangle' });
+  noise(sc, pass, 1.6, 0.55, { type: 'bandpass', f: 2200, to: 260, q: 0.8, a: 0.03, pan: 0, panTo: 0.85 });
+  boom(sc, pass + 0.04, 0.2 + s * 0.02, 0.8);
+  noise(sc, pass + 0.03, 0.4, 0.14, { type: 'highpass', f: 4000, to: 1500, wet: true, pan: 0.5 });
+  tone(sc, 160, pass + 0.03, 1.3, 0.12, { to: 50, type: 'triangle' });
   // 地球へ向かう：遠くなっていく風
-  noise(sc, 3.4, 1.4, 0.1, { type: 'lowpass', f: 900, to: 200 });
+  noise(sc, away, 1.4, 0.1, { type: 'lowpass', f: 900, to: 200 });
   // 八芒星：きらきら → 遠くでドン
-  bell(sc, hz(root + 24), 4.72, 1.4, 0.06);
-  sparkle(sc, 4.7, 8 + s * 2, 0.8, 0.03, 3500, 8000);
-  boom(sc, 4.75, 0.12 + s * 0.02, 1.2);
+  bell(sc, hz(root + 24), glint, 1.4, 0.06);
+  sparkle(sc, glint - 0.02, 8 + s * 2, 0.8, 0.03, 3500, 8000);
+  boom(sc, glint + 0.03, 0.12 + s * 0.02, 1.2);
   return sc;
 }
 
-/** 出た後の演出の音（reveal.ts の時間に合わせる。ms） */
+/** 出た後の演出の音（reveal.ts の時間に合わせる。ms）。ずらしは CUE_GROUPS.reveal */
 export function reveal(r: Rarity, t: { zoom: number; show: number; haloT: number; sparkT: number; shardT: number; name: number; star0: number; step: number; end: number }, dupe: boolean): Scene | null {
   const sc = scene();
   if (!sc) return null;
   const s = STAR_N[r];
   const ch = CHORD[r];
-  const sec = (ms: number) => ms / 1000;
+  const sec = (ms: number) => Math.max(0, ms / 1000);
+  const o = (k: keyof (typeof CUE_GROUPS)['reveal']['cues']) => cue('reveal', k);
   // シルエットが大きいところから小さくなる：シュッ
-  noise(sc, 0, sec(t.zoom), 0.14, { type: 'bandpass', f: 3200, to: 350, q: 1.1, a: 0.02 });
-  tone(sc, 90, sec(t.zoom) - 0.05, 0.25, 0.1, { to: 55 });
+  const z = o('zoom');
+  noise(sc, Math.max(0, z), sec(t.zoom), 0.14, { type: 'bandpass', f: 3200, to: 350, q: 1.1, a: 0.02 });
+  tone(sc, 90, Math.max(0, sec(t.zoom) - 0.05 + z), 0.25, 0.1, { to: 55 });
   // 後光：ふわっと和音がふくらむ
-  pad(sc, ch.map((m) => m - 12), sec(t.haloT), sec(t.show - t.haloT) + 0.6, 0.05 + s * 0.012, 0.35);
+  pad(sc, ch.map((m) => m - 12), sec(t.haloT) + Math.max(-sec(t.haloT), o('halo')), sec(t.show - t.haloT) + 0.6, 0.05 + s * 0.012, 0.35);
   // 小さな粒・光の筋
-  sparkle(sc, sec(t.sparkT), 3 + s, 0.25, 0.025);
-  noise(sc, sec(t.shardT), 0.5, 0.05 + s * 0.01, { type: 'highpass', f: 6000, to: 3000, wet: true });
+  sparkle(sc, Math.max(0, sec(t.sparkT) + o('sparks')), 3 + s, 0.25, 0.025);
+  noise(sc, Math.max(0, sec(t.shardT) + o('sparks')), 0.5, 0.05 + s * 0.01, { type: 'highpass', f: 6000, to: 3000, wet: true });
   // シルエットが消えてアイテムが見える：レア度の和音
-  const at = sec(t.show);
+  const at = Math.max(0, sec(t.show) + o('chord'));
   ch.forEach((m, i) => bell(sc, hz(m), at + i * (s >= 5 ? 0.025 : 0.015), s >= 5 ? 2.4 : 1.4, (0.11 - i * 0.012) * (s >= 3 ? 1 : 0.8), (i % 2 ? 1 : -1) * 0.25));
   if (s >= 4) crash(sc, at, 0.05 + (s - 4) * 0.04);
   if (s >= 5) {
@@ -416,15 +495,17 @@ export function reveal(r: Rarity, t: { zoom: number; show: number; haloT: number
   }
   if (s === 6) pad(sc, [50, 57, 62, 66, 69], at, 3.2, 0.09, 0.15);
   // 名前：すっと上がる
-  noise(sc, sec(t.name), 0.35, 0.04, { type: 'bandpass', f: 1200, to: 4500, q: 1.5, shape: 'swell' });
+  noise(sc, Math.max(0, sec(t.name) + o('name')), 0.35, 0.04, { type: 'bandpass', f: 1200, to: 4500, q: 1.5, shape: 'swell' });
   // 星：1つずつ高くなる
   const scale = [0, 2, 4, 7, 9, 12, 14];
-  for (let i = 0; i < s; i++) pluck(sc, hz(ch[0] + scale[i]), sec(t.star0 + t.step * i) + 0.24, 0.09 + (i === s - 1 && s >= 5 ? 0.04 : 0), (i / Math.max(1, s - 1) - 0.5) * 0.6);
+  for (let i = 0; i < s; i++)
+    pluck(sc, hz(ch[0] + scale[i]), Math.max(0, sec(t.star0 + t.step * i) + 0.24 + o('stars')), 0.09 + (i === s - 1 && s >= 5 ? 0.04 : 0), (i / Math.max(1, s - 1) - 0.5) * 0.6);
   // NEW・かぶり
-  if (dupe) tone(sc, hz(79), sec(t.end) - 0.2, 0.25, 0.05, { type: 'triangle', wet: true });
+  const fin = Math.max(0, sec(t.end) + o('fin'));
+  if (dupe) tone(sc, hz(79), fin - 0.2, 0.25, 0.05, { type: 'triangle', wet: true });
   else {
-    bell(sc, hz(84), sec(t.end) - 0.22, 0.6, 0.05);
-    bell(sc, hz(91), sec(t.end) - 0.12, 0.8, 0.04);
+    bell(sc, hz(84), Math.max(0, fin - 0.22), 0.6, 0.05);
+    bell(sc, hz(91), Math.max(0, fin - 0.12), 0.8, 0.04);
   }
   return sc;
 }
@@ -449,55 +530,68 @@ export function summary(rarities: Rarity[], best: Rarity): void {
 
 // ---- 全画面の演出 ----
 
-/** フェスのお知らせ（style.css の「フェスの全画面のお知らせ」の時間に合わせる） */
+/** フェスのお知らせ（style.css の「フェスの全画面のお知らせ」の時間に合わせる。時刻は CUE_GROUPS.fes） */
 export function fesIntro(): Scene | null {
   const sc = scene();
   if (!sc) return null;
-  // 0〜0.62：左右から2色が飛んでくる
-  noise(sc, 0, 0.62, 0.2, { type: 'bandpass', f: 500, to: 3500, q: 0.9, shape: 'swell', pan: -0.8, panTo: -0.1 });
-  noise(sc, 0.04, 0.58, 0.2, { type: 'bandpass', f: 450, to: 3200, q: 0.9, shape: 'swell', pan: 0.8, panTo: 0.1 });
-  // 0.62：ぶつかる（ドン・シャーン・キーン）
-  boom(sc, 0.62, 0.45, 1.1);
-  crash(sc, 0.62, 0.14, 1.6);
-  bell(sc, hz(88), 0.63, 1.2, 0.06);
-  tone(sc, hz(76), 0.62, 0.5, 0.06, { type: 'square', to: hz(64) });
+  const c = (k: keyof (typeof CUE_GROUPS)['fes']['cues']) => cue('fes', k);
+  // 左右から2色が飛んでくる（ぶつかるところでいちばん大きく）
+  const p0 = c('panels');
+  const plen = Math.max(0.2, c('impact') - p0);
+  noise(sc, p0, plen, 0.2, { type: 'bandpass', f: 500, to: 3500, q: 0.9, shape: 'swell', pan: -0.8, panTo: -0.1 });
+  noise(sc, p0 + 0.04, Math.max(0.2, plen - 0.04), 0.2, { type: 'bandpass', f: 450, to: 3200, q: 0.9, shape: 'swell', pan: 0.8, panTo: 0.1 });
+  // ぶつかる（ドン・シャーン・キーン）
+  const hit = c('impact');
+  boom(sc, hit, 0.45, 1.1);
+  crash(sc, hit, 0.14, 1.6);
+  bell(sc, hz(88), hit + 0.01, 1.2, 0.06);
+  tone(sc, hz(76), hit, 0.5, 0.06, { type: 'square', to: hz(64) });
   // 陣営の名前：シュッ（左・右）
-  noise(sc, 0.75, 0.22, 0.08, { type: 'highpass', f: 2500, to: 6000, pan: -0.6, a: 0.02 });
-  noise(sc, 0.85, 0.22, 0.08, { type: 'highpass', f: 2500, to: 6000, pan: 0.6, a: 0.02 });
-  // 1.45：色が下がる・ためる
-  noise(sc, 1.45, 0.55, 0.1, { type: 'bandpass', f: 300, to: 2500, q: 1.2, shape: 'swell' });
-  tone(sc, 60, 1.45, 0.6, 0.1, { to: 110, a: 0.5 });
-  // 1.95：「期末フェス」がはんこのように押される（ドン！）
-  boom(sc, 1.96, 0.5, 0.9);
-  noise(sc, 1.96, 0.08, 0.2, { type: 'lowpass', f: 3000, to: 500 });
-  // 2.0〜：「開催決定‼️」とファンファーレ
-  [67, 72, 76].forEach((m, i) => brass(sc, m, 2.05 + i * 0.11, 0.1, 0.1, (i - 1) * 0.3));
-  [60, 67, 72, 76, 79].forEach((m) => brass(sc, m, 2.4, 1.1, 0.07));
-  boom(sc, 2.4, 0.2, 0.7);
-  crash(sc, 2.4, 0.08, 1.8);
+  const nm = c('names');
+  noise(sc, nm, 0.22, 0.08, { type: 'highpass', f: 2500, to: 6000, pan: -0.6, a: 0.02 });
+  noise(sc, nm + 0.1, 0.22, 0.08, { type: 'highpass', f: 2500, to: 6000, pan: 0.6, a: 0.02 });
+  // 色が下がる・ためる
+  const ch = c('charge');
+  noise(sc, ch, 0.55, 0.1, { type: 'bandpass', f: 300, to: 2500, q: 1.2, shape: 'swell' });
+  tone(sc, 60, ch, 0.6, 0.1, { to: 110, a: 0.5 });
+  // 「期末フェス」がはんこのように押される（ドン！）
+  const st = c('stamp');
+  boom(sc, st, 0.5, 0.9);
+  noise(sc, st, 0.08, 0.2, { type: 'lowpass', f: 3000, to: 500 });
+  // 「開催決定‼️」とファンファーレ
+  const ff = c('fanfare');
+  [67, 72, 76].forEach((m, i) => brass(sc, m, ff + i * 0.11, 0.1, 0.1, (i - 1) * 0.3));
+  [60, 67, 72, 76, 79].forEach((m) => brass(sc, m, ff + 0.35, 1.1, 0.07));
+  boom(sc, ff + 0.35, 0.2, 0.7);
+  crash(sc, ff + 0.35, 0.08, 1.8);
   // 紙吹雪：ぽんぽん
-  for (let i = 0; i < 14; i++) tone(sc, rnd(900, 2200), 1.8 + rnd(0, 1.8), 0.06, 0.03, { type: 'triangle', to: rnd(1500, 3000), pan: rnd(-0.9, 0.9), wet: true });
-  sparkle(sc, 2.4, 14, 1.4, 0.025);
+  const cf = c('confetti');
+  for (let i = 0; i < 14; i++) tone(sc, rnd(900, 2200), cf + rnd(0, 1.8), 0.06, 0.03, { type: 'triangle', to: rnd(1500, 3000), pan: rnd(-0.9, 0.9), wet: true });
+  sparkle(sc, cf + 0.6, 14, 1.4, 0.025);
   return sc;
 }
 
-/** シーズンのはじまり（暗い中で光の線 → 文字が組み上がる → しばらく止まる） */
+/** シーズンのはじまり（暗い中で光の線 → 文字が組み上がる → しばらく止まる。時刻は CUE_GROUPS.season） */
 export function seasonIntro(): Scene | null {
   const sc = scene();
   if (!sc) return null;
+  const c = (k: keyof (typeof CUE_GROUPS)['season']['cues']) => cue('season', k);
   // 低いうなり
   pad(sc, [38, 45, 50], 0, 5.2, 0.07, 1.2);
   // 光の線：すーっと
-  noise(sc, 0.15, 1.0, 0.07, { type: 'bandpass', f: 800, to: 5000, q: 3, shape: 'swell', pan: -0.6, panTo: 0.6 });
+  noise(sc, c('line'), 1.0, 0.07, { type: 'bandpass', f: 800, to: 5000, q: 3, shape: 'swell', pan: -0.6, panTo: 0.6 });
   // 帯がずれて組み上がる：ザザッ（ノイズの切れはし）
-  for (let i = 0; i < 9; i++) noise(sc, 0.75 + i * 0.06 + rnd(0, 0.04), 0.04, 0.06, { type: 'bandpass', f: rnd(1500, 6000), q: 4, pan: rnd(-0.7, 0.7) });
+  const g = c('glitch');
+  for (let i = 0; i < 9; i++) noise(sc, g + i * 0.06 + rnd(0, 0.04), 0.04, 0.06, { type: 'bandpass', f: rnd(1500, 6000), q: 4, pan: rnd(-0.7, 0.7) });
   // そろったところでドン
-  boom(sc, 1.45, 0.3, 1.4);
-  bell(sc, hz(62), 1.46, 2.5, 0.06);
-  bell(sc, hz(69), 1.5, 2.5, 0.05);
+  const h = c('hit');
+  boom(sc, h, 0.3, 1.4);
+  bell(sc, hz(62), h + 0.01, 2.5, 0.06);
+  bell(sc, hz(69), h + 0.05, 2.5, 0.05);
   // 光が文字を通る・灰
-  noise(sc, 2.2, 0.8, 0.05, { type: 'highpass', f: 5000, to: 9000, wet: true, pan: -0.5, panTo: 0.5 });
-  sparkle(sc, 2.6, 10, 2.4, 0.018, 2500, 6000);
+  const sh = c('shimmer');
+  noise(sc, sh, 0.8, 0.05, { type: 'highpass', f: 5000, to: 9000, wet: true, pan: -0.5, panTo: 0.5 });
+  sparkle(sc, sh + 0.4, 10, 2.4, 0.018, 2500, 6000);
   return sc;
 }
 

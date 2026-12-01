@@ -16,7 +16,8 @@ import * as sfx from './sfx';
 
 const app = document.getElementById('app')!;
 const fxThemes = THEMES.filter((t) => fxOf(t.id));
-let tab: 'bg' | 'band' | 'show' = 'bg';
+let tab: 'bg' | 'band' | 'show' | 'snd' = 'bg';
+let cueGroup: sfx.CueGroup = 'comet';
 let cur = fxThemes[0];
 let cards = true;
 let player: FxPlayer | null = null;
@@ -110,9 +111,10 @@ function render(): void {
           <button type="button" data-tab="bg" aria-pressed="${tab === 'bg'}">背景</button>
           <button type="button" data-tab="band" aria-pressed="${tab === 'band'}">帯</button>
           <button type="button" data-tab="show" aria-pressed="${tab === 'show'}">演出</button>
+          <button type="button" data-tab="snd" aria-pressed="${tab === 'snd'}">音のタイミング</button>
         </div>
       </div>
-      <div class="lab-body">${tab === 'bg' ? bgHtml() : tab === 'band' ? bandHtml() : showHtml()}</div>
+      <div class="lab-body">${tab === 'bg' ? bgHtml() : tab === 'band' ? bandHtml() : tab === 'snd' ? cueHtml() : showHtml()}</div>
     </div>`;
   app.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => {
     b.onclick = () => {
@@ -123,6 +125,7 @@ function render(): void {
   if (tab === 'bg') bindBg();
   if (tab === 'band') paintBanners(app);
   if (tab === 'show') bindShow();
+  if (tab === 'snd') bindCues();
 }
 
 function bgHtml(): string {
@@ -238,6 +241,98 @@ function revealItem(r: string): StyleItem {
 function playRv(k: string): void {
   const items = k === 'all' ? ['SR', 'SSR', 'UR', 'LEGEND'].map(revealItem) : [revealItem(k)];
   void playReveal(fake(items), { tune, again: () => playRv(k) });
+}
+
+// ---- 音のタイミング（2026-12-01、ユーザーの希望。値は sfx.ts が読む localStorage に入れる。アプリのガチャ・演出でもこの値になる） ----
+
+function saveCues(v: Record<string, number>): void {
+  try {
+    if (Object.keys(v).length) localStorage.setItem(sfx.LAB_CUES, JSON.stringify(v));
+    else localStorage.removeItem(sfx.LAB_CUES);
+  } catch {
+    /* 覚えられなくてもよい */
+  }
+}
+
+const cueList = (g: sfx.CueGroup) => Object.entries(sfx.CUE_GROUPS[g].cues) as [string, readonly [string, number, number, number]][];
+
+function cueText(): string {
+  return (Object.keys(sfx.CUE_GROUPS) as sfx.CueGroup[])
+    .map((g) => `${sfx.CUE_GROUPS[g].name}：${cueList(g).map(([k, [name]]) => `${name} ${sfx.cue(g, k as never).toFixed(2)}`).join('、')}`)
+    .join('\n');
+}
+
+function cueHtml(): string {
+  const g = sfx.CUE_GROUPS[cueGroup];
+  const tests =
+    cueGroup === 'comet' || cueGroup === 'reveal'
+      ? ['SR', 'SSR', 'UR', 'LEGEND'].map((r) => `<button type="button" class="btn dark" data-sfx="none" data-cue-rv="${r}">${{ SR: '★3', SSR: '★4', UR: '★5', LEGEND: '★6' }[r]}で流す</button>`).join('')
+      : `<button type="button" class="btn dark" data-sfx="none" data-cue-play>流す</button>`;
+  return `
+    <p class="lab-note">それぞれの音が鳴る時刻を変えられます。変えた値はこの端末で覚えて、アプリのガチャや演出でもその値で鳴ります。決まったら「今の値をコピー」で送ってください（初期値にします）</p>
+    <div class="seg lab-tabs" role="group">
+      ${(Object.keys(sfx.CUE_GROUPS) as sfx.CueGroup[])
+        .map((k) => `<button type="button" data-cue-group="${k}" aria-pressed="${k === cueGroup}">${esc(sfx.CUE_GROUPS[k].name)}</button>`)
+        .join('')}
+    </div>
+    <div class="lab-row">${tests}</div>
+    <div class="sns-card lab-tune">
+      <div class="lab-tune-head"><b>${esc(g.name)}</b><button type="button" class="btn ghost" data-cue-reset>この演出を初期値に戻す</button></div>
+      <p class="lab-note">${esc(g.note)}</p>
+      ${cueList(cueGroup)
+        .map(([k, [name, def, min, max]]) => {
+          const v = sfx.cue(cueGroup, k as never);
+          return `
+        <label class="lab-slider">
+          <span>${esc(name)}<b data-cue-val="${k}">${v.toFixed(2)}秒${Math.abs(v - def) > 1e-9 ? `（初期 ${def}）` : ''}</b></span>
+          <input type="range" min="${min}" max="${max}" step="0.01" value="${v}" data-cue="${k}">
+        </label>`;
+        })
+        .join('')}
+      <button type="button" class="btn dark" data-cue-copy>今の値をコピー（Claude に送る用）</button>
+    </div>`;
+}
+
+function bindCues(): void {
+  app.querySelectorAll<HTMLElement>('[data-cue-group]').forEach((b) => {
+    b.onclick = () => {
+      cueGroup = b.dataset.cueGroup as sfx.CueGroup;
+      render();
+    };
+  });
+  app.querySelectorAll<HTMLInputElement>('[data-cue]').forEach((el) => {
+    el.oninput = () => {
+      const k = el.dataset.cue!;
+      const def = (sfx.CUE_GROUPS[cueGroup].cues as Record<string, readonly [string, number, number, number]>)[k][1];
+      const v = Number(el.value);
+      const all = sfx.cueOverrides();
+      if (Math.abs(v - def) < 1e-9) delete all[`${cueGroup}.${k}`];
+      else all[`${cueGroup}.${k}`] = v;
+      saveCues(all);
+      app.querySelector(`[data-cue-val="${k}"]`)!.textContent = `${v.toFixed(2)}秒${Math.abs(v - def) > 1e-9 ? `（初期 ${def}）` : ''}`;
+    };
+  });
+  app.querySelector<HTMLElement>('[data-cue-reset]')!.onclick = () => {
+    const all = sfx.cueOverrides();
+    for (const k of Object.keys(all)) if (k.startsWith(`${cueGroup}.`)) delete all[k];
+    saveCues(all);
+    render();
+  };
+  app.querySelector<HTMLElement>('[data-cue-copy]')!.onclick = (e) => {
+    const b = e.currentTarget as HTMLElement;
+    void navigator.clipboard?.writeText(cueText()).then(
+      () => (b.textContent = 'コピーしました'),
+      () => (b.textContent = cueText()),
+    );
+  };
+  app.querySelectorAll<HTMLElement>('[data-cue-rv]').forEach((b) => (b.onclick = () => playRv(b.dataset.cueRv!)));
+  app.querySelector<HTMLElement>('[data-cue-play]')?.addEventListener('click', () => {
+    if (cueGroup === 'fes') playFesIntro(FESTS[0]);
+    else {
+      const s = seasonAt('2026-12-01');
+      if (s) playSeasonIntro(s);
+    }
+  });
 }
 
 function bindShow(): void {
