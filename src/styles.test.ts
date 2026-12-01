@@ -69,7 +69,7 @@ describe('グミガチャ', () => {
     expect(r.rarity.N).toBeCloseTo((wN / (wN + REST)) * 99.65, 6);
   });
   it('全部で186種類（テーマと模様が100・タグ62・期間限定9・ピックアップ15）、ベースカラー12・★5 10', () => {
-    expect(ALL_ITEMS.length).toBe(186);
+    expect(ALL_ITEMS.length).toBe(188);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND').map((x) => x.name)).toEqual(['K']);
     expect(THEMES.filter((x) => x.rarity === 'BASE').length).toBe(12);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').length).toBe(10);

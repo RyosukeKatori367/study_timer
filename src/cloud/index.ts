@@ -6,7 +6,7 @@ import { USER_CHANGE, cloudUser, deleteLogin, reauth, startCloud } from './accou
 import { fb } from './firebase';
 import { leaveGroup, publishStudy } from './groups';
 import { deleteMyMessages } from './chat';
-import { deleteMyEvents, publishEvent } from './events';
+import { checkTopRanker, deleteMyEvents, publishEvent } from './events';
 import { loadGrants } from './grants';
 import { presenceChanged, startPresence, stopPresence } from './presence';
 import { deleteMyPosts } from './posts';
@@ -77,6 +77,7 @@ function afterSync(): void {
   publishAll();
   startPresence();
   void loadGrants().catch((e) => console.warn('配られたタグを読めませんでした', e));
+  void checkTopRanker().catch((e) => console.warn('トップランカーを調べられませんでした', e));
 }
 
 /** 配られたタグの文書を消す（なければ何もしない） */

@@ -5,7 +5,8 @@
 import { dateKey } from './model';
 import { cloudUser } from './account';
 import { fb } from './firebase';
-import { inSeason, prevSeason, seasonAt, seasonsUntil, type Season } from '../seasons';
+import { addDayKey, inSeason, prevSeason, seasonAt, seasonsUntil, type Season } from '../seasons';
+import { addEntries, hasEntry } from '../gumi';
 import { getSessions, settings } from '../store';
 import { cachedProfile, getProfile } from './profile';
 import type { Icon } from './model';
@@ -122,6 +123,32 @@ export async function eventRanking(id: string, n = 30): Promise<{ top: RankEntry
     }
   }
   return { top, me };
+}
+
+/** トップランカー（2026-12-01、ユーザーの指示）：シーズンが終わったときの勉強時間ランキングの上位5人。台帳に T:<シーズン>（0グミ）を足すと、そのタグを持っていることになる */
+export const TOP_RANK = 5;
+export const topRankKey = (id: string): string => `T:${id}`;
+
+/** 終わったいちばん新しいシーズンで上位5人に入っていたら、トップランカーを受け取る。
+ *  終わった次の日から調べる（最後の日の分を送り終わるのを待つ）。調べたら、その端末ではもう読まない */
+export async function checkTopRanker(): Promise<boolean> {
+  const uid = cloudUser()?.uid;
+  if (!uid) return false;
+  const day = today();
+  const ended = seasonsUntil(day).filter((s) => addDayKey(s.end, 1) < day);
+  const last = ended[ended.length - 1];
+  if (!last || hasEntry(topRankKey(last.id))) return false;
+  const flag = `studytimer:rankcheck:${last.id}:${uid}`;
+  if (localStorage.getItem(flag)) return false;
+  const { top } = await eventRanking(last.id, TOP_RANK);
+  const won = top.some((x) => x.uid === uid);
+  if (won) addEntries({ [topRankKey(last.id)]: 0 });
+  try {
+    localStorage.setItem(flag, '1');
+  } catch {
+    /* 覚えられなくても、次に開いたときにもう一度調べるだけ */
+  }
+  return won;
 }
 
 /** アカウントを消すときに、自分の分を消す（今までのシーズンすべて） */

@@ -16,6 +16,8 @@ export interface TagDef {
   custom?: number;
   /** みんなのイベントの段階の報酬なら、その台帳のキー（'e:c1s1:2000'） */
   tier?: string;
+  /** シーズンのランキングの報酬（台帳に T:<シーズン> があれば持っている） */
+  rank?: boolean;
 }
 
 export const TAGS: TagDef[] = [
@@ -35,6 +37,8 @@ export const TAGS: TagDef[] = [
   { id: 'kosan', name: '古参', look: 'silver' },
   // みんなのイベントの報酬（シーズンの段階。src/seasons.ts）
   { id: 'c1s1', name: 'C1S1', look: 'c1s1', tier: 'e:c1s1:2000' },
+  // シーズンが終わったときの勉強時間ランキング上位5人（2026-12-01、ユーザーの指示。src/cloud/events.ts の checkTopRanker）
+  { id: 'topranker', name: 'トップランカー', look: 'topranker', rank: true },
   // 実績の報酬
   { id: 'doryoku', name: '努力家', look: 'bronze', ach: 'total100' },
   { id: 'kyudo', name: '求道者', look: 'sapphire', ach: 'total500' },
@@ -99,6 +103,9 @@ export const TAGS: TagDef[] = [
   { id: 'daiichi', name: 'どう見たって儚いだろ', look: 'ssr-dream' },
   { id: 'tenka', name: '本質厨', look: 'ssr-tenka' },
   { id: 'mugen', name: '鉄緑勢', look: 'ssr-infinite' },
+  // 2026-12-01 に足したガチャのタグ（名前はユーザー、レア度は Claude が決めた）
+  { id: 'tamtam', name: 'タムタム', look: 'r-tamtam' },
+  { id: 'schumpeter', name: 'シュンペーター', look: 'sr-schumpeter' },
   // 期間限定ガチャのタグ（チャプター1 シーズン1「虚空劫灰のプラーナ」）
   { id: 'kaijin', name: 'チル', look: 'lim-ash' },
   { id: 'kokuu', name: '女体化マルフォイ', look: 'lim-void' },

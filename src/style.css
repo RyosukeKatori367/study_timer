@@ -6803,6 +6803,15 @@ button.ev-season {
   box-shadow: 0 0 8px rgba(110, 120, 255, 0.5);
 }
 
+/* 2026-12-01：タムタム（★2、太鼓の赤と黄）・シュンペーター（★3、紺に金。創造的破壊のひび） */
+.tag.tag-r-tamtam { background: linear-gradient(135deg, #e0442b, #ffb84a); color: #fff; font-weight: 700; }
+.tag.tag-sr-schumpeter {
+  background: linear-gradient(135deg, #14183a, #2b2f6b);
+  color: #ffd76a;
+  font-weight: 800;
+  box-shadow: 0 0 8px rgba(255, 215, 106, 0.55), inset 0 0 0 1px #c9a43c;
+}
+
 /* SSR：動く */
 .tag.tag-ssr-divine {
   background: linear-gradient(110deg, #fff7d6 0%, #ffffff 30%, #ffe08a 50%, #ffffff 70%, #fff7d6 100%);
@@ -9879,6 +9888,27 @@ button.ev-season {
 
 @media (prefers-reduced-motion: reduce) {
   .tag.tag-c1s1 {
+    animation: none;
+  }
+}
+
+/* トップランカー（シーズンのランキング上位5人）：黒に金と白金の光が流れ、王冠 */
+.tag.tag-topranker {
+  background: linear-gradient(110deg, #0c0c10 0%, #26232e 35%, #6b5420 48%, #fff3c4 50%, #6b5420 52%, #26232e 65%, #0c0c10 100%);
+  background-size: 260% 100%;
+  color: #ffe08a;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.6), 0 0 10px rgba(255, 200, 80, 0.4);
+  animation: gold-shine 3.5s linear infinite;
+}
+
+.tag.tag-topranker::before {
+  content: '♛ ';
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tag.tag-topranker {
     animation: none;
   }
 }

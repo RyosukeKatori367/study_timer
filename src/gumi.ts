@@ -194,6 +194,8 @@ export function entryLabel(key: string, names: (key: string) => string | undefin
       return item('日曜ボーナス', md(a));
     case 'r':
       return item('かぶりのお返し', idDate(a));
+    case 'T':
+      return item(`トップランカー（${seasonShort(a)}）`);
     case 'x':
       return item(named ? `交換「${named}」` : '交換所');
     case 'p':

@@ -120,6 +120,8 @@ const GACHA_TAGS: [string, Rarity][] = [
   ['daiichi', 'SSR'],
   ['tenka', 'SSR'],
   ['mugen', 'SSR'],
+  ['tamtam', 'R'],
+  ['schumpeter', 'SR'],
   ['gouun', 'LEGEND'],
   // ★5（2026-11-30、ユーザーの希望。0.3% で、今後は背景も足す）
   ['ur-keisetsu', 'UR'],
@@ -570,6 +572,9 @@ export function ownedTags(uid: string | undefined): string[] {
   const ach = TAGS.filter((t) => t.ach && `a:${t.ach}` in settings.gumi).map((t) => t.id);
   // みんなのイベントの報酬のタグは、その段階を受け取っていれば持っている
   const tier = TAGS.filter((t) => t.tier && t.tier in settings.gumi).map((t) => t.id);
-  const extra = [...(uid && isDeveloper(uid) ? ['dev'] : []), ...grantedTags(uid), ...ach, ...tier];
+  // シーズンのランキングの報酬（トップランカー）
+  const ranked = Object.keys(settings.gumi).some((k) => k.startsWith('T:'));
+  const rank = ranked ? TAGS.filter((t) => t.rank).map((t) => t.id) : [];
+  const extra = [...(uid && isDeveloper(uid) ? ['dev'] : []), ...grantedTags(uid), ...ach, ...tier, ...rank];
   return [...new Set([...extra, ...out])];
 }
