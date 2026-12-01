@@ -347,7 +347,17 @@ export interface DrawResult {
   dupe: boolean;
   /** かぶりで返ってくるグミ */
   refund: number;
+  /** かぶりでもらえるかけら（shop で入れる） */
+  kakera?: number;
+  /** 天井で出た */
+  pity?: boolean;
 }
+
+/** 天井（2026-12-01、ユーザーの指示）：★5以上が出ないまま PITY 回目に引くと、必ず★5以上（まだ持っていないものがあれば） */
+export const PITY = 80;
+/** かけら（2026-12-01、ユーザーの指示）：かぶり1回で KAKERA_PER_DUPE、KAKERA_UR_PRICE で★5と交換（★6は交換できない） */
+export const KAKERA_PER_DUPE = 20;
+export const KAKERA_UR_PRICE = 2000;
 
 interface Outcome<R> {
   r: R;
@@ -442,8 +452,33 @@ function ratesOf<R extends string>(
 
 const gachaPool = (r: GachaRarity) => GACHA_ITEMS.filter((x) => x.rarity === r);
 
-/** 1回引く（持っているかどうかは owned で調べる） */
-export function pickReward(owned: (id: string) => boolean, rand: () => number = Math.random): DrawResult {
+/** 天井で★5以上を出す（★5・★6 のまだ持っていないものから、もとの確率の割合で）。全部持っていたら null */
+export function pickFixed(owned: (id: string) => boolean, rand: () => number = Math.random): DrawResult | null {
+  const cands = FIXED_RARITIES.map((r) => ({ r, items: gachaPool(r).filter((x) => !owned(x.id)) })).filter((x) => x.items.length);
+  if (!cands.length) return null;
+  const total = cands.reduce((t, x) => t + RARITY_RATE[x.r], 0);
+  let roll = rand() * total;
+  let pick = cands.at(-1)!;
+  for (const x of cands) {
+    roll -= RARITY_RATE[x.r];
+    if (roll < 0) {
+      pick = x;
+      break;
+    }
+  }
+  const item = pick.items[Math.min(pick.items.length - 1, Math.floor(rand() * pick.items.length))];
+  return { item, dupe: false, refund: 0, pity: true };
+}
+
+/** ★5 以上か（天井が戻る） */
+export const isTopRarity = (r: Rarity): boolean => (FIXED_RARITIES as readonly string[]).includes(r);
+
+/** 1回引く（持っているかどうかは owned で調べる）。force なら天井（★5以上） */
+export function pickReward(owned: (id: string) => boolean, rand: () => number = Math.random, force = false): DrawResult {
+  if (force) {
+    const f = pickFixed(owned, rand);
+    if (f) return f;
+  }
   return pickWeighted(GACHA_RARITIES, RARITY_RATE, gachaPool, owned, rand, (r) => REFUND[r], FIXED_RARITIES);
 }
 

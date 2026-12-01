@@ -6,6 +6,7 @@ import {
   STARS,
   ALL_ITEMS,
   GACHA_ITEMS,
+  KAKERA_UR_PRICE,
   isListed,
   listedPatterns,
   TAG_ITEMS,
@@ -20,8 +21,8 @@ import {
 } from '../styles';
 import { fxOf } from '../ui/bgfx';
 import { api } from '../cloud/api';
-import { balance, fmtGumi } from '../gumi';
-import { exchange } from '../shop';
+import { balance, fmtGumi, kakera } from '../gumi';
+import { exchange, exchangeKakera } from '../shop';
 import { TAGS, TAG_MAX, askTagText, joinTags, shownTags, splitTag, tagById, tagHtml, tagParts } from '../tags';
 import { ACHIEVEMENTS } from '../achievements';
 import { GRANTS_CHANGE } from '../grants';
@@ -63,7 +64,13 @@ function tileHtml(item: StyleItem, selected: boolean): string {
         owned ? '' : item.kind === 'tag' ? `<span class="lock-mini">${LOCK}</span>` : `<span class="lock-badge">${LOCK}</span>`
       }${selected ? '<span class="sel-badge">✓</span>' : ''}</span>
       <span class="style-name">${esc(item.name)}</span>
-      ${price ? `<span class="style-price">${fmtGumi(price)}</span>` : rarityTag(item.rarity)}
+      ${
+        price
+          ? `<span class="style-price">${fmtGumi(price)}</span>`
+          : !owned && item.rarity === 'UR'
+            ? `<span class="style-price"><span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span></span>`
+            : rarityTag(item.rarity)
+      }
     </button>`;
 }
 
@@ -223,8 +230,22 @@ export async function offerExchange(item: StyleItem): Promise<boolean> {
       toast(s ? `${s.kind === 'pickup' ? 'ピックアップガチャ' : '期間限定ガチャ'}で出ます（${md(s.end)}まで）` : '期間限定でした（今は手に入りません）');
       return false;
     }
-    toast(item.rarity === 'UR' ? '★5はグミガチャでだけ出ます（0.3%）' : 'K（★6）はグミガチャでだけ出ます（0.05%）');
-    return false;
+    if (item.rarity !== 'UR') {
+      toast('K（★6）はグミガチャでだけ出ます（0.05%）');
+      return false;
+    }
+    // ★5 はかけらで交換
+    const kk = kakera();
+    if (kk < KAKERA_UR_PRICE) {
+      toast(`★5 の交換には かけら ◆${fmtGumi(KAKERA_UR_PRICE)} いります（今 ◆${fmtGumi(kk)}。ガチャでかぶるたびに ◆20）`);
+      return false;
+    }
+    const j = await pickList(`「${item.name}」を交換しますか？`, [
+      { label: `かけら ◆${fmtGumi(KAKERA_UR_PRICE)}で交換する`, sub: `残り ◆${fmtGumi(kk - KAKERA_UR_PRICE)}` },
+    ]);
+    if (j !== 0 || !exchangeKakera(item)) return false;
+    toast(`「${item.name}」を手に入れました`);
+    return true;
   }
   const have = balance();
   if (have < price) {

@@ -270,7 +270,9 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult, tune: Tune): 
   }
   $('.rv-name').textContent = item.name;
   $('.rv-stars').innerHTML = Array.from({ length: stars }, () => '<i>★</i>').join('');
-  $('.rv-kind').textContent = res.dupe ? `もう持っていたので ${res.refund}グミ 返ってきました` : `${KIND_NAME[item.kind]}・NEW`;
+  $('.rv-kind').textContent = res.dupe
+    ? `もう持っていたので ${res.refund}グミ${res.kakera ? `とかけら◆${res.kakera}` : ''} が返ってきました`
+    : `${KIND_NAME[item.kind]}・NEW${res.pity ? '（天井）' : ''}`;
 
   // 前のアイテムの動きを消す（CSS のくり返しの動きは残す）
   host

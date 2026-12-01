@@ -150,3 +150,6 @@ export const daysLeftIn = (s: Season, today: string): number => dayDiff(today, s
 
 /** '11/28' */
 export const md = (key: string): string => `${Number(key.slice(5, 7))}/${Number(key.slice(8, 10))}`;
+
+/** トップランカー：シーズンが終わったときの貢献度ランキングで、この順位以内（2026-12-01、ユーザーの指示） */
+export const TOP_RANK = 5;

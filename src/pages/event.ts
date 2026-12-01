@@ -5,7 +5,7 @@
 
 import { api } from '../cloud/api';
 import { JOIN_MS, cachedTotal, claimTiers, liveSeasons, loadTotal, mySeasonMs, tiers, type TierState } from '../events';
-import { daysLeftIn, md, type Season } from '../seasons';
+import { TOP_RANK, daysLeftIn, md, type Season } from '../seasons';
 import { emblemSvg, introUnseen, playSeasonIntro } from './season-intro';
 import { dateKey } from '../cloud/model';
 import { GUMI_CHANGE, STUDY_BLOCK, balance, STUDY_BONUS, fmtGumi, nextStudyBonusIn } from '../gumi';
@@ -57,6 +57,9 @@ function widgetOrder(): WidgetId[] {
 let editing = false;
 /** シーズンと今週の箱を開いているか */
 const boxOpen = { season: false, week: false, daily: false };
+/** ホームの横のページ（0 ホーム・1 シーズン・2 クエスト。2026-12-01、ユーザーの希望で横スワイプ） */
+let homePage = 0;
+const HOME_PAGES = ['ホーム', 'シーズン', 'クエスト'] as const;
 
 const hours = (ms: number): string => Math.floor(ms / HOUR).toLocaleString('ja-JP');
 /** 目標の時間（「1時間」「30分」「1時間30分」。0分は書かない） */
@@ -164,11 +167,17 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     const tags = e?.tag ? tagsHtml(e.uid, e.tag) : '';
     return `
       <div class="rk-row${mine ? ' me' : ''}">
-        <span class="rk-no${rank <= 3 ? ` top${rank}` : ''}">${rank}</span>
+        <span class="rk-no${rank <= 3 ? ` top${rank}` : ''}${rank <= TOP_RANK ? ' tr' : ''}">${rank}</span>
         ${e?.name && e.icon ? avatar(e.icon, 30) : '<span class="av anon" style="--s:30px" aria-hidden="true"><span>？</span></span>'}
         <span class="rk-name">${e?.name ? esc(e.name) : 'ひみつの参加者'}${tags}${mine ? '<small>あなた</small>' : ''}</span>
         <span class="rk-ms">${esc(fmtHM(ms))}</span>
       </div>`;
+  };
+
+  /** トップランカーの説明（シーズンが終わったときに5位以内） */
+  const topRankerNote = (s: Season): string => {
+    const t = tagById('topranker');
+    return `<div class="rk-top-note">${t ? tagHtml(t) : ''}<span>${md(s.end)}にシーズンが終わったとき、<b>${TOP_RANK}位以内</b>の人は「トップランカー」のタグがもらえます</span></div>`;
   };
 
   const rankingCard = (s: Season): string => {
@@ -186,6 +195,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     return `
       <section class="sns-card ev-card">
         <div class="ev-card-head"><span>貢献度ランキング</span><span class="head-note">シーズン中の勉強時間</span></div>
+        ${topRankerNote(s)}
         <div class="rk-list">${body}</div>
         <button type="button" class="row rk-opt" role="switch" aria-checked="${settings.eventName}" data-rkname>
           <span class="row-label">ランキングに名前を出す<small class="rk-sub">出さないと「ひみつの参加者」と出ます</small></span>
@@ -195,14 +205,14 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
   };
 
   /** 今週の目標の箱（日曜ボーナスもここ） */
-  const weekBox = (now: number): string => {
+  const weekBox = (now: number, full = false): string => {
     const wk = weekInfo(now);
     const nextWeek = new Date(wk.next);
     const weekly = weeklyQuests(now);
     const sun = sundayBonus(now);
     const ready = weekly.filter((q) => q.done && !q.claimed).length + (sun.done && !sun.claimed ? 1 : 0);
     const done = weekly.filter((q) => q.done).length;
-    const open = boxOpen.week;
+    const open = full || boxOpen.week;
     const sunRow = sun.today
       ? questRow({
           key: sun.key,
@@ -221,7 +231,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
          </div>`;
     return `
       <section class="sns-card ev-card ev-box week-box${open ? ' open' : ''}">
-        <div class="ev-box-head" role="button" tabindex="0" aria-expanded="${open}" data-box="week">
+        <div class="ev-box-head"${full ? '' : ` role="button" tabindex="0" aria-expanded="${open}" data-box="week"`}>
           <span class="ev-box-title">今週の目標${ready ? '<i class="box-dot" aria-label="受け取れるものがあります"></i>' : ''}</span>
           <span class="head-note">${done}/${weekly.length} 達成${sun.today && !sun.claimed ? '・日曜ボーナス' : ''}</span>
           <span class="sec-chev" aria-hidden="true">›</span>
@@ -239,7 +249,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
   };
 
   /** シーズンの箱（開くと報酬・ランキング・限定ガチャ・説明）と、前のシーズンの受け取り忘れ */
-  const seasonWidget = (): string => {
+  const seasonWidget = (full = false): string => {
     const now = Date.now();
     const { cur, prev } = liveSeasons(now);
     const signed = !!api.user();
@@ -251,11 +261,11 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     const prevList = signed && prev ? tiers(prev, cachedTotal(prev.id)?.total ?? null, mySeasonMs(prev)) : [];
     const today = dateKey(now, settings.dayBoundaryMin);
     const goal = cur.goalH.toLocaleString('ja-JP');
-    const open = boxOpen.season;
+    const open = full || boxOpen.season;
     const ready = list.some((t) => t.ready);
     return `
       <section class="ev-banner ev-box season-box${cur.look ? ` season-${esc(cur.look)}` : ''}${open ? ' open' : ''}">
-        <div class="ev-box-head" role="button" tabindex="0" aria-expanded="${open}" data-box="season">
+        <div class="ev-box-head"${full ? '' : ` role="button" tabindex="0" aria-expanded="${open}" data-box="season"`}>
           ${cur.title ? `<span class="ev-emblem">${emblemSvg(96, cur.look)}</span>` : ''}
           <div class="ev-month"><span class="ev-season">${esc(cur.name)}</span><span>${md(cur.start)}〜${md(cur.end)}</span></div>
           ${
@@ -273,7 +283,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
               : `<p class="ev-sub">ログインしている人みんなの、シーズン中の勉強時間を合わせます。ログインすると参加できます</p>
                  <button type="button" class="btn primary small" data-login>ログイン・登録</button>`
           }
-          <div class="ev-more">${ready ? '<i class="box-dot"></i>' : ''}${open ? 'とじる' : '報酬・ランキング・限定ガチャ'}<span class="sec-chev" aria-hidden="true">›</span></div>
+          ${full ? '' : `<div class="ev-more">${ready ? '<i class="box-dot"></i>' : ''}${open ? 'とじる' : '報酬・ランキング・限定ガチャ'}<span class="sec-chev" aria-hidden="true">›</span></div>`}
         </div>
       </section>
       ${
@@ -287,7 +297,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
                ${limitedEntry()}
                <section class="sns-card ev-card season-about">
                  <div class="ev-card-head"><span>シーズンについて</span></div>
-                 <p class="sns-lead">ログインしている人みんなの、${md(cur.start)}〜${md(cur.end)}の勉強時間を合わせて、目標をめざします。報酬は、シーズン中に1時間以上 勉強した人が受け取れます。受け取り忘れは、次のシーズンのあいだなら受け取れます</p>
+                 <p class="sns-lead">ログインしている人みんなの、${md(cur.start)}〜${md(cur.end)}の勉強時間を合わせて、目標をめざします。報酬は、シーズン中に1時間以上 勉強した人が受け取れます。受け取り忘れは、次のシーズンのあいだなら受け取れます。シーズンが終わったとき、貢献度ランキングで${TOP_RANK}位以内の人には「トップランカー」のタグ（ずっと使えます）</p>
                  <button type="button" class="btn dark small" data-intro>シーズンのはじまりをもう一度見る</button>
                </section>
              </div>`
@@ -304,17 +314,17 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
   };
 
   /** 今日のクエストの箱（開くと3つと全部達成、勉強ボーナスの次まで） */
-  const questWidget = (): string => {
+  const questWidget = (full = false): string => {
     const now = Date.now();
     const daily = dailyQuests(now);
     const all = dailyAllClear(now);
     const left = nextStudyBonusIn();
-    const open = boxOpen.daily;
+    const open = full || boxOpen.daily;
     const ready = daily.filter((q) => q.done && !q.claimed).length + (all.done && !all.claimed ? 1 : 0);
     const done = daily.filter((q) => q.done).length;
     return `
       <section class="sns-card ev-card ev-box home-quest${open ? ' open' : ''}">
-        <div class="ev-box-head" role="button" tabindex="0" aria-expanded="${open}" data-box="daily">
+        <div class="ev-box-head"${full ? '' : ` role="button" tabindex="0" aria-expanded="${open}" data-box="daily"`}>
           <span class="ev-box-title">今日のクエスト${ready ? '<i class="box-dot" aria-label="受け取れるものがあります"></i>' : ''}</span>
           <span class="head-note">${done}/${daily.length} 達成${all.claimed ? '・全部クリア' : ''}</span>
           <span class="sec-chev" aria-hidden="true">›</span>
@@ -496,14 +506,41 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
   };
 
   const render = () => {
-    // 描き直しても、見ている位置はそのまま
+    // 描き直しても、見ている位置はそのまま（横のページは、それぞれの縦の位置も）
     const y = view.scrollTop;
+    const ys = [...view.querySelectorAll<HTMLElement>('.home-pager > .store-page')].map((p) => p.scrollTop);
     renderInner();
     view.scrollTop = y;
+    view.querySelectorAll<HTMLElement>('.home-pager > .store-page').forEach((p, i) => (p.scrollTop = ys[i] ?? 0));
+  };
+
+  /** シーズン・クエストのページに、受け取れるものがあるか（上の切り替えに点） */
+  const seasonReady = (): boolean => {
+    const { cur, prev } = liveSeasons();
+    if (!api.user()) return false;
+    return [cur, prev].some((x) => x && tiers(x, cachedTotal(x.id)?.total ?? null, mySeasonMs(x)).some((t) => t.ready));
+  };
+  const questReady = (): boolean => {
+    const now = Date.now();
+    const all = dailyAllClear(now);
+    const sun = sundayBonus(now);
+    return (
+      [...dailyQuests(now), ...weeklyQuests(now)].some((q) => q.done && !q.claimed) || (all.done && !all.claimed) || (sun.done && !sun.claimed)
+    );
+  };
+
+  const setHomePage = (i: number, smooth = true) => {
+    homePage = i;
+    const pager = view.querySelector<HTMLElement>('.home-pager');
+    pager?.scrollTo({ left: pager.clientWidth * i, behavior: smooth ? 'smooth' : 'instant' });
+    view.querySelectorAll<HTMLElement>('[data-hp]').forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+    const { cur } = liveSeasons();
+    if (i === 1 && cur) loadRanking(cur.id);
   };
 
   const renderInner = () => {
     if (editing) {
+      view.classList.remove('home-paged');
       view.innerHTML = editHtml();
       view.querySelector<HTMLElement>('[data-home-done]')!.onclick = () => {
         editing = false;
@@ -531,11 +568,47 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     }
     const hidden = new Set(settings.homeHidden);
     const list = widgetOrder().filter((id) => !hidden.has(id));
+    view.classList.add('home-paged');
+    const dots = [false, seasonReady(), questReady()];
     view.innerHTML = `
-      <div class="home-head"><h1>ホーム</h1><button type="button" class="home-edit" data-home-edit>編集</button></div>
-      <div class="event-body">${giftHtml()}${list.map(widgetHtml).join('')}${
-        list.length === 0 ? '<p class="sns-lead">何も出していません。右上の「編集」で選べます</p>' : ''
-      }</div>`;
+      <div class="store-top">
+        <div class="sns-seg small store-seg home-seg" role="group" aria-label="ホーム・シーズン・クエスト">
+          ${HOME_PAGES.map(
+            (n, i) =>
+              `<button type="button" data-hp="${i}" aria-pressed="${i === homePage}">${n}${dots[i] ? '<i class="box-dot" aria-label="受け取れるものがあります"></i>' : ''}</button>`,
+          ).join('')}
+        </div>
+      </div>
+      <div class="store-pager home-pager">
+        <section class="store-page" aria-label="ホーム">
+          <div class="home-head"><h1>ホーム</h1><button type="button" class="home-edit" data-home-edit>編集</button></div>
+          <div class="event-body">${giftHtml()}${list.map(widgetHtml).join('')}${
+            list.length === 0 ? '<p class="sns-lead">何も出していません。右上の「編集」で選べます</p>' : ''
+          }</div>
+        </section>
+        <section class="store-page" aria-label="シーズン">
+          <div class="event-body">${seasonWidget(true)}</div>
+        </section>
+        <section class="store-page" aria-label="クエスト">
+          <div class="event-body">${questWidget(true)}${weekBox(Date.now(), true)}</div>
+        </section>
+      </div>`;
+    const pager = view.querySelector<HTMLElement>('.home-pager')!;
+    pager.scrollLeft = pager.clientWidth * homePage;
+    view.querySelectorAll<HTMLElement>('[data-hp]').forEach((b) => (b.onclick = () => setHomePage(Number(b.dataset.hp))));
+    pager.addEventListener(
+      'scroll',
+      () => {
+        // 指でめくったとき：今のページを覚えて、上の切り替えを合わせる（ここでは動かさない）
+        const i = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
+        if (i === homePage) return;
+        homePage = i;
+        view.querySelectorAll<HTMLElement>('[data-hp]').forEach((x, j) => x.setAttribute('aria-pressed', String(j === i)));
+        const { cur } = liveSeasons();
+        if (i === 1 && cur) loadRanking(cur.id);
+      },
+      { passive: true },
+    );
     view.querySelector<HTMLElement>('[data-home-edit]')!.onclick = () => {
       editing = true;
       render();
@@ -642,7 +715,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         .then((sent) => {
           if (cur) refreshTotal(cur.id, sent);
           if (prev) refreshTotal(prev.id, sent);
-          if (cur && boxOpen.season) loadRanking(cur.id, sent);
+          if (cur && (boxOpen.season || homePage === 1)) loadRanking(cur.id, sent);
         });
     }
   };

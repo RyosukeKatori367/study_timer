@@ -32,7 +32,14 @@ export const OPEN_BONUS = 300;
 export const STUDY_BLOCK = 3 * HOUR;
 export const STUDY_BONUS = 30;
 
-export const balance = (): number => Object.values(settings.gumi).reduce((t, v) => t + v, 0);
+// 台帳には、グミのほかに次のものも入れる（グミの残高には数えない。端末どうしの合わせ方が同じなので）
+//   c:<ガチャの id> かけら（かぶり1回で20）／ C:<アイテムの id> かけらで交換（-2000）／ h:<ガチャの id>:<何回目> ★5以上が出た（0。天井を数えるため）
+const isKakera = (k: string): boolean => k.startsWith('c:') || k.startsWith('C:');
+const isMark = (k: string): boolean => k.startsWith('h:');
+
+export const balance = (): number => Object.entries(settings.gumi).reduce((t, [k, v]) => (isKakera(k) ? t : t + v), 0);
+/** かけらの残り */
+export const kakera = (): number => Object.entries(settings.gumi).reduce((t, [k, v]) => (isKakera(k) ? t + v : t), 0);
 export const hasEntry = (key: string): boolean => key in settings.gumi;
 
 const changed = () => {
@@ -58,6 +65,33 @@ export const newId = (): string => `${Date.now().toString(36)}${Math.random().to
  * 使う。足りなければ null。extra は同時に台帳に入れるもの（かぶりのお返しなど）。
  * 使ったときのキーを返す
  */
+export function spendKakera(amount: number, key: string, patch: Partial<Settings> = {}): boolean {
+  if (kakera() < amount || hasEntry(key)) return false;
+  addEntries({ [key]: -amount }, patch);
+  return true;
+}
+
+/** 天井を数えはじめた時刻（これより前のガチャは数えない） */
+export const PITY_SINCE = Date.UTC(2026, 11, 1, 11, 0); // 2026-12-01 20:00 JST
+
+/** 前に★5以上が出てから、グミガチャ（1回・10回）を何回引いたか。
+ *  台帳を入れた順に見る（ガチャのキーのすぐ後ろに、そのガチャの h: が入っている）。ほかの端末の分は後ろにつく */
+export function pityCount(): number {
+  const size: Record<string, number> = {};
+  let n = 0;
+  for (const k of Object.keys(settings.gumi)) {
+    const [p, id, i] = k.split(':');
+    if (p === 'g' || p === 'G') {
+      if (!(parseInt(id.slice(0, -4), 36) >= PITY_SINCE)) continue;
+      size[id] = p === 'G' ? 10 : 1;
+      n += size[id];
+    } else if (isMark(k) && id in size) {
+      n = size[id] - Number(i) - 1;
+    }
+  }
+  return n;
+}
+
 export function spend(amount: number, key: string, extra: Record<string, number> = {}, patch: Partial<Settings> = {}): string | null {
   if (balance() < amount || hasEntry(key)) return null;
   addEntries({ [key]: -amount, ...extra }, patch);
@@ -216,6 +250,7 @@ function idDate(id: string): string | undefined {
 /** 台帳を新しい順に（台帳に入れた順の逆） */
 export function history(names?: (key: string) => string | undefined): HistoryItem[] {
   return Object.keys(settings.gumi)
+    .filter((k) => !isKakera(k) && !isMark(k))
     .reverse()
     .map((k) => entryLabel(k, names));
 }

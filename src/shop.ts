@@ -1,40 +1,79 @@
 // ショップ：グミガチャ（1回・10回）と交換所。グミが足りなければ何もしない。
 
-import { newId, spend } from './gumi';
+import { balance, newId, pityCount, spend, spendKakera } from './gumi';
 import { settings } from './store';
-import { GACHA10_COST, GACHA_COST, exchangePrice, isOwned, itemById, pickLimited, pickReward, type DrawResult, type StyleItem } from './styles';
+import {
+  GACHA10_COST,
+  GACHA_COST,
+  KAKERA_PER_DUPE,
+  KAKERA_UR_PRICE,
+  PITY,
+  exchangePrice,
+  isOwned,
+  isTopRarity,
+  itemById,
+  pickLimited,
+  pickReward,
+  type DrawResult,
+  type StyleItem,
+} from './styles';
 
-/** ガチャを n 回引く。グミが足りなければ null */
+/** ガチャを n 回引く。グミが足りなければ null。
+ *  天井：★5以上が出ないまま PITY 回目なら★5以上。かぶりはグミのお返し＋かけら */
 export function drawGacha(n: 1 | 10, rand: () => number = Math.random): DrawResult[] | null {
   const cost = n === 10 ? GACHA10_COST : GACHA_COST;
+  if (balance() < cost) return null;
   const owned = new Set(settings.unlocked);
   const has = (id: string) => itemById(id)?.rarity === 'BASE' || owned.has(id);
   const results: DrawResult[] = [];
+  const hits: number[] = [];
+  let since = pityCount();
   for (let i = 0; i < n; i++) {
-    const r = pickReward(has, rand);
+    const r = pickReward(has, rand, since >= PITY - 1);
+    if (isTopRarity(r.item.rarity)) {
+      hits.push(i);
+      since = 0;
+    } else since++;
+    if (r.dupe) r.kakera = KAKERA_PER_DUPE;
     results.push(r);
     if (!r.dupe) owned.add(r.item.id);
   }
   const id = newId();
+  const extra: Record<string, number> = {};
   const refund = results.reduce((t, r) => t + r.refund, 0);
-  const key = spend(cost, `${n === 10 ? 'G' : 'g'}:${id}`, refund ? { [`r:${id}`]: refund } : {}, { unlocked: [...owned] });
+  if (refund) extra[`r:${id}`] = refund;
+  const kk = results.reduce((t, r) => t + (r.kakera ?? 0), 0);
+  if (kk) extra[`c:${id}`] = kk;
+  for (const i of hits) extra[`h:${id}:${i}`] = 0;
+  const key = spend(cost, `${n === 10 ? 'G' : 'g'}:${id}`, extra, { unlocked: [...owned] });
   return key ? results : null;
 }
 
-/** 期間限定ガチャを n 回引く（値段はいつものガチャと同じ）。グミが足りなければ null */
+/** 期間限定ガチャを n 回引く（値段はいつものガチャと同じ）。グミが足りなければ null。かぶりはかけらも */
 export function drawLimited(season: string, n: 1 | 10, rand: () => number = Math.random): DrawResult[] | null {
   const cost = n === 10 ? GACHA10_COST : GACHA_COST;
   const owned = new Set(settings.unlocked);
   const results: DrawResult[] = [];
   for (let i = 0; i < n; i++) {
     const r = pickLimited(season, (id) => owned.has(id), rand);
+    if (r.dupe) r.kakera = KAKERA_PER_DUPE;
     results.push(r);
     if (!r.dupe) owned.add(r.item.id);
   }
   const id = newId();
+  const extra: Record<string, number> = {};
   const refund = results.reduce((t, r) => t + r.refund, 0);
-  const key = spend(cost, `${n === 10 ? 'K' : 'k'}:${id}`, refund ? { [`r:${id}`]: refund } : {}, { unlocked: [...owned] });
+  if (refund) extra[`r:${id}`] = refund;
+  const kk = results.reduce((t, r) => t + (r.kakera ?? 0), 0);
+  if (kk) extra[`c:${id}`] = kk;
+  const key = spend(cost, `${n === 10 ? 'K' : 'k'}:${id}`, extra, { unlocked: [...owned] });
   return key ? results : null;
+}
+
+/** かけらで★5と交換する。できたら true */
+export function exchangeKakera(item: StyleItem): boolean {
+  if (item.rarity !== 'UR' || isOwned(item.id)) return false;
+  return spendKakera(KAKERA_UR_PRICE, `C:${item.id}`, { unlocked: [...settings.unlocked, item.id] });
 }
 
 /** 交換所で手に入れる。できたら true */

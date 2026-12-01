@@ -5,7 +5,7 @@
 import { dateKey } from './model';
 import { cloudUser } from './account';
 import { fb } from './firebase';
-import { addDayKey, inSeason, prevSeason, seasonAt, seasonsUntil, type Season } from '../seasons';
+import { TOP_RANK, addDayKey, inSeason, prevSeason, seasonAt, seasonsUntil, type Season } from '../seasons';
 import { addEntries, hasEntry } from '../gumi';
 import { getSessions, settings } from '../store';
 import { cachedProfile, getProfile } from './profile';
@@ -126,7 +126,6 @@ export async function eventRanking(id: string, n = 30): Promise<{ top: RankEntry
 }
 
 /** トップランカー（2026-12-01、ユーザーの指示）：シーズンが終わったときの勉強時間ランキングの上位5人。台帳に T:<シーズン>（0グミ）を足すと、そのタグを持っていることになる */
-export const TOP_RANK = 5;
 export const topRankKey = (id: string): string => `T:${id}`;
 
 /** 終わったいちばん新しいシーズンで上位5人に入っていたら、トップランカーを受け取る。

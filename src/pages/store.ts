@@ -2,7 +2,7 @@
 // ロッカーのジャンルのボタンは、今使っているもの（テーマ・模様・タグ・計測画面）の見た目にする。
 
 import { api } from '../cloud/api';
-import { GUMI_CHANGE, balance, fmtGumi } from '../gumi';
+import { GUMI_CHANGE, balance, fmtGumi, kakera, pityCount } from '../gumi';
 import { drawGacha } from '../shop';
 import { settings } from '../store';
 import {
@@ -10,6 +10,8 @@ import {
   GACHA10_COST,
   GACHA_COST,
   GACHA_ITEMS,
+  KAKERA_UR_PRICE,
+  PITY,
   currentPattern,
   currentTheme,
   isOwned,
@@ -35,15 +37,20 @@ let page = 0;
 
 // ---- ストア（ガチャ・交換所） ----
 
-const SHOP_RARITIES: Rarity[] = ['N', 'R', 'SR', 'SSR'];
+const SHOP_RARITIES: Rarity[] = ['N', 'R', 'SR', 'SSR', 'UR'];
 let shopRarity: Rarity = 'N';
 
 function paintShop(el: HTMLElement): void {
   const have = balance();
   const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
   const items = GACHA_ITEMS.filter((x) => x.rarity === shopRarity && !isOwned(x.id));
+  const kk = kakera();
+  const urLeft = GACHA_ITEMS.some((x) => x.rarity === 'UR' && !isOwned(x.id));
+  const pityLeft = Math.max(1, PITY - pityCount());
+  // ★5（かけらで交換）のときは、値段がかけら
+  const priceOf = (r: Rarity) => (r === 'UR' ? `<span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span>` : fmtGumi(EXCHANGE_PRICE[r]!));
   el.innerHTML = `
-    <div class="shop-coin">${coinHtml(have)}</div>
+    <div class="shop-coin">${coinHtml(have)}<span class="kakera-chip" title="かけら">◆ ${fmtGumi(kk)}</span></div>
     ${limitedEntry()}
     <section class="gacha-card shop-gacha">
       <div class="gacha-jar-mini">${jarSvg()}</div>
@@ -54,6 +61,11 @@ function paintShop(el: HTMLElement): void {
           <button type="button" class="gacha-btn" data-draw="1" ${have < GACHA_COST ? 'disabled' : ''}>1回<small>${GACHA_COST}グミ</small></button>
           <button type="button" class="gacha-btn ten" data-draw="10" ${have < GACHA10_COST ? 'disabled' : ''}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
         </div>
+        <div class="gacha-pity">${
+          urLeft || GACHA_ITEMS.some((x) => x.rarity === 'LEGEND' && !isOwned(x.id))
+            ? `★5以上まで <b>あと${pityLeft}回</b><small>（${PITY}回引くと必ず★5以上）</small>`
+            : '★5・★6 は全部持っています'
+        }</div>
         <div class="gacha-progress"><span style="width:${(owned / GACHA_ITEMS.length) * 100}%"></span></div>
         <div class="gacha-foot">
           <span class="gacha-count">集めた ${owned} / ${GACHA_ITEMS.length}</span>
@@ -63,9 +75,10 @@ function paintShop(el: HTMLElement): void {
     </section>
     <section class="sns-card exch">
       <div class="ev-card-head"><span>交換所</span><span class="head-note">ほしいものを直接</span></div>
+      ${shopRarity === 'UR' ? `<p class="sns-lead kk-lead">★5 は<b>かけら ◆${fmtGumi(KAKERA_UR_PRICE)}</b>で交換できます（今 ◆${fmtGumi(kk)}）。かけらは、ガチャでかぶるたびに ◆20 もらえます</p>` : ''}
       <div class="sns-seg small" role="group">
         ${SHOP_RARITIES.map(
-          (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}">${starsOf(r)}<small>${fmtGumi(EXCHANGE_PRICE[r]!)}</small></button>`,
+          (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}">${starsOf(r)}<small>${priceOf(r)}</small></button>`,
         ).join('')}
       </div>
       ${
@@ -76,14 +89,14 @@ function paintShop(el: HTMLElement): void {
             <button type="button" class="style-tile" data-id="${esc(x.id)}" aria-label="${esc(x.name)}を交換">
               <span class="style-prev">${previewHtml(x)}</span>
               <span class="style-name">${esc(x.name)}</span>
-              <span class="style-price">${fmtGumi(EXCHANGE_PRICE[x.rarity]!)}</span>
+              <span class="style-price">${priceOf(x.rarity)}</span>
             </button>`,
               )
               .join('')}</div>`
           : `<p class="sns-lead">${rarityTag(shopRarity)} は全部持っています</p>`
       }
     </section>
-    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。★5と★6（K）は交換所に出ません。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
+    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。★5 はかけら（◆）で交換できます。★6（K）は交換所に出ません。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
   paintPatterns(el, currentTheme().light);
   el.querySelectorAll<HTMLElement>('[data-draw]').forEach((b) => {
     b.onclick = () => {

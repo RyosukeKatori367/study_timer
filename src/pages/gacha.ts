@@ -5,6 +5,9 @@ import {
   GACHA_COST,
   GACHA_ITEMS,
   GACHA_RARITIES,
+  KAKERA_PER_DUPE,
+  KAKERA_UR_PRICE,
+  PITY,
   REFUND,
   RARITY_RATE,
   FIXED_RARITIES,
@@ -16,6 +19,7 @@ import {
   type Rarity,
   type StyleItem,
 } from '../styles';
+import { pityCount } from '../gumi';
 import { $, esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
 import { playReveal } from './reveal';
@@ -100,6 +104,7 @@ function showSummary(results: DrawResult[], onDone: () => void): void {
 function manyHtml(results: DrawResult[], best: Rarity): string {
   const fresh = results.filter((r) => !r.dupe).length;
   const refund = results.reduce((t, r) => t + r.refund, 0);
+  const kk = results.reduce((t, r) => t + (r.kakera ?? 0), 0);
   const cells = results
     .map(
       (r, i) => `
@@ -114,7 +119,7 @@ function manyHtml(results: DrawResult[], best: Rarity): string {
     <div class="g-rarity small">${starsOf(best)}</div>
     ${bigWin(best)}
     <div class="g-multi">${cells}</div>
-    <div class="g-kind">新しく ${fresh}個${refund ? `・かぶりのお返し <b class="g-refund">${refund}グミ</b>` : ''}</div>
+    <div class="g-kind">新しく ${fresh}個${refund ? `・かぶりのお返し <b class="g-refund">${refund}グミ</b>` : ''}${kk ? `・かけら <b class="g-refund">◆${kk}</b>` : ''}</div>
     <div class="g-buttons"><button type="button" class="btn primary" data-close>閉じる</button></div>`;
 }
 
@@ -167,6 +172,8 @@ export function openRates(): void {
         <p><b>かぶりません。</b>出るのは、まだ持っていないものだけです。</p>
         <p>レア度は星の数（★1〜★6）です。★5（${RARITY_RATE.UR}%）と★6（${RARITY_RATE.LEGEND}%）は、集めても確率が変わりません。全部持つと出なくなります（かぶりません）。</p>
         <p>★1〜★4 は、残りの確率を「もとの確率 × まだ持っていない数の割合」で分けます。集めた星ほど出にくくなり、そろった星は出なくなります（そのぶん、ほかの星が出やすくなります）。星が決まったら、その星のまだ持っていないものから同じ確率で1つ。★1〜★4 が全部そろったあとだけ「かぶり」になり、グミが返ってきます（★1 ${REFUND.N}・★2 ${REFUND.R}・★3 ${REFUND.SR}・★4 ${REFUND.SSR}）。ベースカラーは、はじめから使えるのでガチャには出ません。</p>
+        <p><b>天井：</b>★5以上が出ないまま ${PITY}回目を引くと、必ず★5以上（まだ持っていない★5・★6から）が出ます。★5以上が出たら数え直し。今は<b>あと${Math.max(1, PITY - pityCount())}回</b>です（期間限定・ピックアップは数えません）。</p>
+        <p><b>かけら：</b>かぶるたびに、グミのお返しといっしょにかけら ◆${KAKERA_PER_DUPE}。◆${KAKERA_UR_PRICE.toLocaleString()} で、交換所で好きな★5と交換できます（★6は交換できません）。</p>
       </div>
       <table class="rate-table">
         <thead><tr><th>星</th><th>もと</th><th>残り</th><th>今の確率</th></tr></thead>

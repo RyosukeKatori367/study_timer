@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addSession, mergeLedger, settings } from './store';
-import { balance, claimLogin, earn, loginStatus, spend, syncStudyBonus } from './gumi';
-import { drawGacha, exchange } from './shop';
+import { balance, claimLogin, earn, kakera, loginStatus, pityCount, spend, syncStudyBonus } from './gumi';
+import { drawGacha, exchange, exchangeKakera } from './shop';
 import { GACHA_ITEMS, isOwned } from './styles';
 
 const HOUR = 3600000;
@@ -79,5 +79,44 @@ describe('ショップ', () => {
     expect(balance()).toBe(700);
     expect(exchange(n)).toBe(false);
     expect(exchange(secret)).toBe(false);
+  });
+});
+
+describe('天井とかけら（2026-12-01）', () => {
+  it('★5以上が出ないまま80回目は★5以上。出たら数え直す', () => {
+    settings.gumi = { 'a:big': 1_000_000 };
+    settings.unlocked = [];
+    let i = 0;
+    const tops: number[] = [];
+    // rand が 0 なら、いつもいちばん低い星
+    for (; i < 85; i++) {
+      const r = drawGacha(1, () => 0)!;
+      if (r[0].item.rarity === 'UR' || r[0].item.rarity === 'LEGEND') tops.push(i + 1);
+    }
+    expect(tops).toEqual([80]);
+    expect(pityCount()).toBe(5);
+  });
+  it('10回の途中で天井が来ても、その後ろから数える', () => {
+    settings.gumi = { 'a:big': 1_000_000 };
+    settings.unlocked = [];
+    for (let i = 0; i < 75; i++) drawGacha(1, () => 0);
+    const r = drawGacha(10, () => 0)!;
+    expect(r.findIndex((x) => x.pity)).toBe(4);
+    expect(pityCount()).toBe(5);
+  });
+  it('かぶり1回で20かけら。グミの残高には入らない。2000で★5と交換', () => {
+    settings.gumi = { 'a:big': 1_000_000 };
+    settings.unlocked = GACHA_ITEMS.filter((x) => x.rarity !== 'UR' && x.rarity !== 'LEGEND').map((x) => x.id);
+    const before = balance();
+    const r = drawGacha(10, () => 0)!;
+    expect(r.every((x) => x.dupe && x.kakera === 20)).toBe(true);
+    expect(kakera()).toBe(200);
+    expect(balance()).toBe(before - 1000 + r.reduce((t, x) => t + x.refund, 0));
+    const ur = GACHA_ITEMS.find((x) => x.rarity === 'UR')!;
+    expect(exchangeKakera(ur)).toBe(false);
+    settings.gumi['c:test'] = 1800;
+    expect(exchangeKakera(ur)).toBe(true);
+    expect(isOwned(ur.id)).toBe(true);
+    expect(kakera()).toBe(0);
   });
 });

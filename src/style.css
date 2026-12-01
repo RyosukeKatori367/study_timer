@@ -10518,3 +10518,87 @@ button.ev-season {
   color: #fff;
   font-size: 13px;
 }
+
+/* かけら（2026-12-01）・天井 */
+.kakera-chip {
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(242, 201, 76, 0.14);
+  color: #f7d774;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kk {
+  color: #f7d774;
+}
+
+.kk-lead {
+  margin: 8px 0 10px;
+}
+
+.gacha-pity {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.gacha-pity b {
+  color: #f7d774;
+}
+
+.gacha-pity small {
+  margin-left: 4px;
+  font-size: 11px;
+}
+
+/* ホームの横のページ（ホーム・シーズン・クエスト。2026-12-01） */
+.view.home-paged {
+  overflow: hidden;
+  padding: var(--pad-top) 0 0;
+  gap: 0;
+}
+
+.home-seg {
+  width: min(300px, 100%);
+}
+
+.home-seg button {
+  position: relative;
+}
+
+.home-seg .box-dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+}
+
+.home-pager {
+  margin-top: 10px;
+}
+
+/* トップランカーの説明・5位以内の印 */
+.rk-top-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.rk-top-note .tag {
+  flex: none;
+  margin: 0;
+}
+
+.rk-top-note b {
+  color: #ffe08a;
+}
+
+.rk-no.tr {
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.55);
+}
