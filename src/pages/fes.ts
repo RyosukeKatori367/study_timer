@@ -36,6 +36,7 @@ import { pickList } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { playFesIntro } from './fes-intro';
 import { avatar } from './group/ui';
+import * as sfx from '../sfx';
 import { setTag } from './style';
 
 export const FES_CHANGE = 'fes:change';
@@ -482,6 +483,7 @@ function bind(f: Fes): void {
         await api.joinFes(f.id, t.id);
         markJoined(f, t.id);
         usedLoaded = true;
+        sfx.joinFanfare();
         toast(`${t.name}で参加しました！`, { label: 'タグを付ける', run: () => void setTag(t.tag).then(() => render(f)) });
         void loadMembers(f, true);
       } catch (e) {
@@ -502,6 +504,7 @@ function bind(f: Fes): void {
   if (!bd) return;
   let down = false;
   let warned = false;
+  let stroke = 0;
   const at = (e: PointerEvent): HTMLElement | null => {
     const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     return el && el.parentElement === bd && el.dataset.i !== undefined ? el : null;
@@ -510,15 +513,19 @@ function bind(f: Fes): void {
     const c = at(e);
     if (!c) return;
     const ok = paintCell(f, Number(c.dataset.i), c);
-    if (ok) repaintBoard(f);
-    else if (inkNow(f) <= 0 && !warned) {
+    if (ok) {
+      repaintBoard(f);
+      sfx.paint(stroke++);
+    } else if (inkNow(f) <= 0 && !warned) {
       warned = true;
+      sfx.ui('error');
       toast('塗れるマスがありません。勉強すると増えます');
     }
   };
   bd.addEventListener('pointerdown', (e) => {
     down = true;
     warned = false;
+    stroke = 0;
     bd.setPointerCapture(e.pointerId);
     hit(e);
   });

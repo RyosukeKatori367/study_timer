@@ -1,3 +1,4 @@
+import { ui } from '../sfx';
 import { $, esc, html } from './dom';
 
 let timer: number | undefined;
@@ -21,6 +22,8 @@ export function toast(message: string, action?: ToastAction): void {
     el.append(b);
   }
   el.classList.add('show');
+  // グミをもらったとき（「+120グミ」など）はチャリーン
+  if (/^\+[\d,]+/.test(message)) ui('coin');
   clearTimeout(timer);
   timer = window.setTimeout(() => el.classList.remove('show'), action ? 6000 : 2200);
 }

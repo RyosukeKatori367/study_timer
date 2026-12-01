@@ -60,8 +60,8 @@ function paintShop(el: HTMLElement): void {
         <div class="gacha-title">グミガチャ</div>
         <div class="gacha-sub">テーマ・模様・タグ・特典のどれかが出ます。まだ持っていないものから選ばれます</div>
         <div class="gacha-buttons">
-          <button type="button" class="gacha-btn" data-draw="1" ${have < GACHA_COST ? 'disabled' : ''}>1回<small>${GACHA_COST}グミ</small></button>
-          <button type="button" class="gacha-btn ten" data-draw="10" ${have < GACHA10_COST ? 'disabled' : ''}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
+          <button type="button" class="gacha-btn" data-sfx="draw" data-draw="1" ${have < GACHA_COST ? 'disabled' : ''}>1回<small>${GACHA_COST}グミ</small></button>
+          <button type="button" class="gacha-btn ten" data-sfx="draw" data-draw="10" ${have < GACHA10_COST ? 'disabled' : ''}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
         </div>
         <div class="gacha-pity">${
           urLeft || GACHA_ITEMS.some((x) => x.rarity === 'LEGEND' && !isOwned(x.id))

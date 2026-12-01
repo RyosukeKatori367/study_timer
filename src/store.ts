@@ -58,6 +58,8 @@ export interface Settings {
   finishHold: boolean;
   /** lap を押したときに短い音を鳴らす */
   lapSound: boolean;
+  /** 効果音（ボタン・ガチャ・演出。src/sfx.ts） */
+  sfx: boolean;
   /** 計測中にアプリから離れた回数と時間を記録する */
   leaveTrack: boolean;
 
@@ -148,6 +150,7 @@ const DEFAULTS: Settings = {
   lapEstimate: 'average',
   finishHold: true,
   lapSound: false,
+  sfx: true,
   leaveTrack: false,
   dayBoundaryMin: 0,
   weekStartsOn: 1,

@@ -4,6 +4,7 @@
 import type { Season } from '../seasons';
 import { md } from '../seasons';
 import { esc, html } from '../ui/dom';
+import * as sfx from '../sfx';
 
 const SEEN = 'studytimer:seasonIntro';
 
@@ -122,10 +123,12 @@ export function playSeasonIntro(s: Season, onDone?: () => void): void {
       <div class="si-skip">タップで閉じる</div>
     </div>`);
   document.body.append(host);
+  const sound = reduce ? null : sfx.seasonIntro();
   let done = false;
   const close = () => {
     if (done) return;
     done = true;
+    sound?.stop(0.6);
     host.classList.add('out');
     window.setTimeout(() => {
       host.remove();

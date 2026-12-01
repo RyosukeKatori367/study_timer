@@ -91,8 +91,8 @@ export function openLimitedGacha(id?: string): void {
         </section>
         <div class="shop-coin">${coinHtml(have)}</div>
         <div class="gacha-buttons lim-buttons">
-          <button type="button" class="gacha-btn" data-draw="1" ${have < GACHA_COST ? 'disabled' : ''}>1回<small>${GACHA_COST}グミ</small></button>
-          <button type="button" class="gacha-btn ten" data-draw="10" ${have < GACHA10_COST ? 'disabled' : ''}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
+          <button type="button" class="gacha-btn" data-sfx="draw" data-draw="1" ${have < GACHA_COST ? 'disabled' : ''}>1回<small>${GACHA_COST}グミ</small></button>
+          <button type="button" class="gacha-btn ten" data-sfx="draw" data-draw="10" ${have < GACHA10_COST ? 'disabled' : ''}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
         </div>
         <div class="gacha-foot"><span class="gacha-count">集めた ${owned} / ${items.length}</span></div>
         ${order

@@ -1,5 +1,6 @@
 // グミガチャの演出（全画面）と、排出確率のページ。
 
+import * as sfx from '../sfx';
 import {
   GACHA10_COST,
   GACHA_COST,
@@ -97,6 +98,10 @@ function showSummary(results: DrawResult[], onDone: () => void): void {
     </div>`);
   document.body.append(host);
   paintPatterns(host, currentTheme().light);
+  sfx.summary(
+    results.map((r) => r.item.rarity),
+    best,
+  );
   $('[data-close]', host).addEventListener('click', () => {
     host.remove();
     onDone();

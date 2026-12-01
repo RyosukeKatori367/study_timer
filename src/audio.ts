@@ -6,6 +6,9 @@ import { settings } from './store';
 type AudioCtor = typeof AudioContext;
 let ctx: AudioContext | null = null;
 
+/** 効果音（src/sfx.ts）と同じものを使う */
+export const audioCtx = (): AudioContext | null => ctx;
+
 export function unlockAudio(): void {
   const Ctor: AudioCtor | undefined =
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioCtor }).webkitAudioContext;

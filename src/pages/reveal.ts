@@ -14,6 +14,7 @@ import { PATTERNS, STARS, patternUrl, type DrawResult, type Rarity, type StyleIt
 import { tagById, tagHtml } from '../tags';
 import { esc, html } from '../ui/dom';
 import { KIND_NAME, themePreview } from './styleparts';
+import * as sfx from '../sfx';
 
 /** レア度ごとの見た目（動画の色に合わせて、ここだけ直せばよい） */
 interface Look {
@@ -106,6 +107,8 @@ export interface RevealOptions {
 }
 
 const ORDER: Rarity[] = ['BASE', 'N', 'R', 'SR', 'SSR', 'UR', 'LEGEND'];
+/** 今鳴っている演出の音（閉じたら止める） */
+let liveSound: sfx.Scene | null = null;
 const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 結果を1つずつ見せる（複数なら、タップで次へ） */
@@ -138,6 +141,8 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
     if (closed) return;
     closed = true;
     fx.stop();
+    liveSound?.stop(0.2);
+    liveSound = null;
     host.remove();
     opts.onClose?.();
   };
@@ -205,6 +210,15 @@ function playIntro(host: HTMLElement, r: Rarity): Promise<void> {
     v.preload = 'auto';
     let over = false;
     let blobUrl = '';
+    let sound: ReturnType<typeof sfx.comet> = null;
+    v.addEventListener(
+      'playing',
+      () => {
+        sound ??= sfx.comet(r);
+        liveSound = sound;
+      },
+      { once: true },
+    );
     const cleanup = () => {
       v.remove();
       if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -227,7 +241,15 @@ function playIntro(host: HTMLElement, r: Rarity): Promise<void> {
     v.addEventListener('error', finish);
     v.addEventListener('ended', finish);
     v.addEventListener('canplay', () => void v.play().catch(finish), { once: true });
-    host.addEventListener('pointerdown', finish, { once: true });
+    // タップで飛ばしたときは、音もすぐ消す
+    host.addEventListener(
+      'pointerdown',
+      () => {
+        sound?.stop(0.15);
+        finish();
+      },
+      { once: true },
+    );
     host.append(v);
     // 動画は丸ごと読んでから流す（Service Worker が端末に保存できるように。iPhone で保存した動画を部分読みすると流れないことがあるのも避けられる）
     fetch(introVideoUrl(r))
@@ -378,6 +400,12 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult, tune: Tune): 
   at(STAR0, () => starEls.forEach((el, i) => window.setTimeout(() => fx.pop(el), STEP * i + 240)));
   play(kindEl, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: END - 250, easing: 'ease-out' });
 
+  // 音（時間はこの演出に合わせる）
+  const sound = reduced()
+    ? (sfx.revealSkip(item.rarity), null)
+    : sfx.reveal(item.rarity, { zoom: IN, show: SHOW, haloT: tune.haloT, sparkT: tune.sparkT, shardT: tune.shardT, name: NAME, star0: STAR0, step: STEP, end: END }, !!res.dupe);
+  liveSound = sound;
+
   if (reduced()) anims.forEach((a) => a.finish());
 
   return new Promise((done) => {
@@ -390,6 +418,10 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult, tune: Tune): 
       if (skipped) {
         anims.forEach((a) => a.finish());
         fx.clearShards();
+        if (sound) {
+          sound.stop(0.1);
+          sfx.revealSkip(item.rarity);
+        }
       }
       done();
     };

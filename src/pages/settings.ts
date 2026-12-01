@@ -20,7 +20,7 @@ import { pickDrums, pickOption } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { disableTilt, enableTilt } from '../tilt';
 
-type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'leaveTrack' | 'bgAnim' | 'presence';
+type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence';
 
 interface ToggleRow {
   kind: 'toggle';
@@ -193,6 +193,7 @@ const GROUPS: Group[] = [
     rows: [
       { kind: 'toggle', key: 'sound', label: '終了・切り替えで音を鳴らす' },
       { kind: 'toggle', key: 'lapSound', label: 'lap を押したときに音を鳴らす' },
+      { kind: 'toggle', key: 'sfx', label: '効果音（ボタン・ガチャ・演出）' },
     ],
   },
   {

@@ -3,7 +3,10 @@
 // 流れ：左上から陣営Aの色、右下から陣営Bの色が斜めにぶつかる → VS と光の輪・画面が揺れる → 陣営の名前
 //       → 色が下がって、まんなかに大きな「期末フェス」がはんこのように押される → 紙吹雪 → 日付とボタン
 
+import { audioCtx, unlockAudio } from '../audio';
 import { canJoin, fesNow, fesPhase, myTeam, type Fes } from '../fes';
+import * as sfx from '../sfx';
+import { settings } from '../store';
 import { esc, html } from '../ui/dom';
 import { FES_OPEN } from './fes';
 
@@ -75,8 +78,10 @@ export function playFesIntro(f: Fes): void {
   }).join('');
   // 光の筋（VS のところから外へ）
   const rays = Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360) / 14 + ((i * 17) % 9)}deg;--l:${40 + ((i * 29) % 35)}vmax"></i>`).join('');
+  // 音を出すには一度画面に触ってもらう必要がある（iPhone）。まだなら「タップして見る」から始める
+  const gate = settings.sfx !== false && !sfx.sfxReady() && !reduce;
   const host = html(`
-    <div class="fes-intro${reduce ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(f.name)} ${sub}"
+    <div class="fes-intro${reduce ? ' still' : ''}${gate ? ' wait' : ''}" role="dialog" aria-modal="true" aria-label="${esc(f.name)} ${sub}"
       style="--a:${a.color};--b:${b.color};--ad:${a.dark};--bd:${b.dark}">
       <div class="fi-stage">
         <div class="fi-panel fi-a"><div class="fi-team"><b>${esc(a.name)}</b><small>${esc(a.motto)}</small></div></div>
@@ -96,12 +101,22 @@ export function playFesIntro(f: Fes): void {
         <button type="button" class="fi-go">${go}</button>
       </div>
       <div class="fi-skip">タップで閉じる</div>
+      ${gate ? `<div class="fi-gate"><div class="fi-gate-icon">📣</div><div class="fi-gate-text">${esc(f.name)}のお知らせ</div><div class="fi-gate-tap">タップして見る</div></div>` : ''}
     </div>`);
   document.body.append(host);
   let done = false;
+  let waiting = gate;
+  let sound: sfx.Scene | null = null;
+  const start = () => {
+    waiting = false;
+    host.classList.remove('wait');
+    sound = sfx.fesIntro();
+  };
+  if (!gate) start();
   const close = (open = false) => {
     if (done) return;
     done = true;
+    sound?.stop(0.4);
     host.classList.add('out');
     if (open) document.dispatchEvent(new CustomEvent(FES_OPEN));
     window.setTimeout(() => host.remove(), 500);
@@ -110,5 +125,16 @@ export function playFesIntro(f: Fes): void {
     e.stopPropagation();
     close(true);
   });
-  host.addEventListener('click', () => close());
+  host.addEventListener('click', () => {
+    if (!waiting) return close();
+    // 音を準備してから始める（準備に少しかかる）
+    waiting = false;
+    unlockAudio();
+    const t0 = performance.now();
+    const go = () => {
+      if (audioCtx()?.state === 'running' || performance.now() - t0 > 500) start();
+      else window.setTimeout(go, 20);
+    };
+    go();
+  });
 }

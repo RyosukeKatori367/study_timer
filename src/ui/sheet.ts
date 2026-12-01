@@ -1,5 +1,6 @@
 // 画面の下から出てくる入力シート（ドラムで選ぶ／数字を打つ）。
 
+import { ui } from '../sfx';
 import { $, esc, html } from './dom';
 import { createDrum } from './drum';
 import { toast } from './toast';
@@ -35,6 +36,7 @@ function open(
   $('.sheet-body', panel).append(body);
   host.replaceChildren(panel);
   host.hidden = false;
+  ui('open');
 
   return new Promise((resolve) => {
     const close = (result: number[] | null) => {

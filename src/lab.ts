@@ -10,6 +10,9 @@ import { openGacha } from './pages/gacha';
 import { DEFAULT_TUNE, playReveal, type Tune } from './pages/reveal';
 import { seasonAt } from './seasons';
 import { esc } from './ui/dom';
+import { FESTS } from './fes';
+import { playFesIntro } from './pages/fes-intro';
+import * as sfx from './sfx';
 
 const app = document.getElementById('app')!;
 const fxThemes = THEMES.filter((t) => fxOf(t.id));
@@ -181,6 +184,27 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="g10">ガチャ 10回</button>
       <button type="button" class="btn dark" data-show="ur">ガチャ 1回（★5）</button>
       <button type="button" class="btn dark" data-show="legend">ガチャ 1回（★6）</button>
+      <button type="button" class="btn dark" data-fesintro>フェスのお知らせ</button>
+    </div>
+    <h2 class="lab-h">効果音</h2>
+    <p class="lab-note">音のファイルは使わず、その場で作っています（src/sfx.ts）。iPhone はマナーモードだと鳴りません</p>
+    <div class="lab-buttons">
+      ${(
+        [
+          ['tap', 'ボタン'],
+          ['tab', '下のメニュー'],
+          ['toggle', 'スイッチ'],
+          ['open', 'シートを開く'],
+          ['coin', 'グミをもらう'],
+          ['error', 'できない'],
+          ['draw', 'ガチャを引く'],
+        ] as const
+      )
+        .map(([k, n]) => `<button type="button" class="btn dark" data-sfx="none" data-ui="${k}">${n}</button>`)
+        .join('')}
+      <button type="button" class="btn dark" data-sfx="none" data-snd="paint">陣取りで塗る（5回）</button>
+      <button type="button" class="btn dark" data-sfx="none" data-snd="join">フェスに参加</button>
+      ${['N', 'SR', 'SSR', 'UR', 'LEGEND'].map((r) => `<button type="button" class="btn dark" data-sfx="none" data-comet="${r}">彗星の動画の音（${r}）</button>`).join('')}
     </div>
     <h2 class="lab-h">出た後の演出（新しい案）</h2>
     <p class="lab-note">シルエットが大きいところから出る → 後光・粒・光の筋 → 色が付いて、名前と星。下の「調節」で時間や後光を変えられます。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5 はタグ、★6 は特典（名前の色・字体）</p>
@@ -217,6 +241,11 @@ function playRv(k: string): void {
 }
 
 function bindShow(): void {
+  app.querySelector<HTMLElement>('[data-fesintro]')!.onclick = () => playFesIntro(FESTS[0]);
+  app.querySelectorAll<HTMLElement>('[data-ui]').forEach((b) => (b.onclick = () => sfx.ui(b.dataset.ui as sfx.UiSound)));
+  app.querySelector<HTMLElement>('[data-snd="paint"]')!.onclick = () => [0, 1, 2, 3, 4].forEach((i) => setTimeout(() => sfx.paint(i), i * 90));
+  app.querySelector<HTMLElement>('[data-snd="join"]')!.onclick = () => sfx.joinFanfare();
+  app.querySelectorAll<HTMLElement>('[data-comet]').forEach((b) => (b.onclick = () => sfx.comet(b.dataset.comet as 'N')));
   app.querySelectorAll<HTMLElement>('[data-rvkind]').forEach((b) => {
     b.onclick = () => {
       rvKind = b.dataset.rvkind as typeof rvKind;
@@ -247,4 +276,5 @@ function bindShow(): void {
   });
 }
 
+sfx.installSfx();
 render();

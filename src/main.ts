@@ -15,6 +15,7 @@ import { GRANTS_CHANGE } from './grants';
 import { tagById } from './tags';
 import { initEventPage } from './pages/event';
 import { applyFesChrome } from './pages/fes';
+import { installSfx } from './sfx';
 import { maybeFesIntro } from './pages/fes-intro';
 import { fesClaimable } from './fes';
 import { initMyPage, myHome } from './pages/my';
@@ -44,6 +45,9 @@ const TABS: ViewName[] = ['main', 'stats', 'group', 'event', 'store'];
 /** 下のメニューのどれを光らせるか（ジャンルの一覧はストア、計測画面は開いたところ。マイページと設定はどれも光らせない） */
 const litOf = (name: ViewName): ViewName | '' =>
   name === 'style' ? 'store' : name === 'runcfg' ? runCfgFrom() : name === 'my' || name === 'settings' ? '' : name;
+
+// 効果音（最初のタップで準備する・ボタンの音）
+installSfx();
 
 // オフラインでも動くようにする。新しい版を公開したら自動で入れ替わる
 registerSW({ immediate: true });
