@@ -360,8 +360,11 @@ const STAR_N: Record<Rarity, number> = { BASE: 0, N: 1, R: 2, SR: 3, SSR: 4, UR:
 
 /** 動画（彗星）に合わせた音。動画が流れはじめたときに呼ぶ（public/gacha/star*.mp4、30fps・6.4秒）。
  *  0.0 四芒星 → 0.7 動きだす → 2.7 カメラのそばを通り過ぎる → 4.7 地球へ消えるときの八芒星 */
-export function comet(r: Rarity): Scene | null {
-  const sc = scene();
+/** 動画が流れはじめてから、音を始めるまで（秒）。2026-12-01、ユーザーの指摘「0.7秒くらい早い」で足した */
+export const COMET_DELAY = 0.7;
+
+export function comet(r: Rarity, delay = COMET_DELAY): Scene | null {
+  const sc = scene(delay);
   if (!sc) return null;
   const s = STAR_N[r];
   const root = CHORD[r][0];

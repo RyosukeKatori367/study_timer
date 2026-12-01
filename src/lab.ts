@@ -245,7 +245,7 @@ function bindShow(): void {
   app.querySelectorAll<HTMLElement>('[data-ui]').forEach((b) => (b.onclick = () => sfx.ui(b.dataset.ui as sfx.UiSound)));
   app.querySelector<HTMLElement>('[data-snd="paint"]')!.onclick = () => [0, 1, 2, 3, 4].forEach((i) => setTimeout(() => sfx.paint(i), i * 90));
   app.querySelector<HTMLElement>('[data-snd="join"]')!.onclick = () => sfx.joinFanfare();
-  app.querySelectorAll<HTMLElement>('[data-comet]').forEach((b) => (b.onclick = () => sfx.comet(b.dataset.comet as 'N')));
+  app.querySelectorAll<HTMLElement>('[data-comet]').forEach((b) => (b.onclick = () => sfx.comet(b.dataset.comet as 'N', 0)));
   app.querySelectorAll<HTMLElement>('[data-rvkind]').forEach((b) => {
     b.onclick = () => {
       rvKind = b.dataset.rvkind as typeof rvKind;
