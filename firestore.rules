@@ -394,6 +394,42 @@ service cloud.firestore {
       allow delete: if isMe(uid);
     }
 
+    // ---- フェス（2つの陣営で3部門を競う。src/fes.ts・src/cloud/fes.ts、2026-12-01） ----
+    // fes/{fes}/users/{uid}：参加した人の陣営・フェス中の勉強時間（合計と日ごと）・塗ったマスの数。陣営はあとから変えられない
+    function validFesUser(d, uid) {
+      return d.keys().hasOnly(['team', 'ms', 'days', 'used', 'name', 'icon', 'tag', 'updatedAt'])
+        && d.team is string && d.team.matches('^[a-z0-9-]{1,20}$')
+        && d.ms is number && d.ms >= 0 && d.ms <= 8640000000
+        && d.days is map && d.days.size() <= 40
+        && d.used is int && d.used >= 0 && d.used <= 100000
+        && (!('name' in d) || validName(d.name))
+        && (!('icon' in d) || validIcon(d.icon))
+        && validTag(d, uid)
+        && d.updatedAt == request.time;
+    }
+    match /fes/{fes}/users/{uid} {
+      allow read: if signedIn();
+      allow create: if isMe(uid) && fes.matches('^[a-z0-9-]{1,20}$') && validFesUser(request.resource.data, uid);
+      allow update: if isMe(uid) && validFesUser(request.resource.data, uid)
+        && request.resource.data.team == resource.data.team;
+      allow delete: if isMe(uid);
+    }
+    // fes/{fes}/board/map：陣取りの盤面 { t: { c0: '陣営', … } }。参加した人だけ塗れる（1回で40マスまで）
+    match /fes/{fes}/board/{b} {
+      allow read: if signedIn();
+      allow create: if signedIn() && b == 'map'
+        && exists(/databases/$(database)/documents/fes/$(fes)/users/$(me()))
+        && request.resource.data.keys().hasOnly(['t'])
+        && request.resource.data.t is map && request.resource.data.t.size() <= 40;
+      allow update: if signedIn() && b == 'map'
+        && exists(/databases/$(database)/documents/fes/$(fes)/users/$(me()))
+        && request.resource.data.keys().hasOnly(['t'])
+        && request.resource.data.t is map && request.resource.data.t.size() <= 400
+        && request.resource.data.t.diff(resource.data.t).affectedKeys().size() <= 40;
+      // 確かめるページ（cloud-test.html）が作ったテスト用のフェスの盤面だけ消せる
+      allow delete: if signedIn() && fes.matches('^t-[0-9]+$');
+    }
+
     // ---- 機能のアンケート（1人1票。src/cloud/polls.ts） ----
     match /polls/{poll}/votes/{uid} {
       allow read: if signedIn();

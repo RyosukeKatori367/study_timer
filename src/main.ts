@@ -14,6 +14,8 @@ import { initStylePage, setTag } from './pages/style';
 import { GRANTS_CHANGE } from './grants';
 import { tagById } from './tags';
 import { initEventPage } from './pages/event';
+import { applyFesChrome } from './pages/fes';
+import { fesClaimable } from './fes';
 import { initMyPage, myHome } from './pages/my';
 import { STORE_SHOW, initStorePage, openShop } from './pages/store';
 import { initRunCfgPage, openRunCfg, runCfgFrom } from './pages/runcfg';
@@ -90,6 +92,9 @@ initStylePage($('.view[data-view="style"]'));
 initStorePage($('.view[data-view="store"]'));
 initRunCfgPage($('.view[data-view="runcfg"]'), () => showView(runCfgFrom()));
 initEventPage($('.view[data-view="event"]'), openLogin);
+// フェス：いちばん上を流れる帯と、下のメニューのホームを「フェス」に（1分ごとに見直す）
+applyFesChrome();
+setInterval(applyFesChrome, 60 * 1000);
 initMyPage($('.view[data-view="my"]'), { openLogin, openView: (name) => showView(name), close: () => showView(lastTab) });
 // 左上の自分のアイコン（押すとマイページ）
 initMeButtons(
@@ -188,7 +193,7 @@ function setBadge(view: ViewName, on: boolean): void {
 
 function updateBadges(): void {
   try {
-    setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() + openGifts().length > 0);
+    setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() + openGifts().length > 0 || fesClaimable());
     refreshMeButtons(claimableAchievements().length > 0);
   } catch (e) {
     console.warn(e);

@@ -10776,3 +10776,449 @@ button.ev-season {
 .ns-body .group-head {
   margin: 10px 0 0;
 }
+
+/* フェスの陣営のタグ（2026-12 の期末フェス）と優勝 */
+.tag.tag-fes-kotsu {
+  background: linear-gradient(135deg, #0f4a3c, #1f8a70);
+  color: #c9fff0;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(54, 201, 165, 0.7);
+}
+.tag.tag-fes-kotsu::before {
+  content: '◆ ';
+  color: #36c9a5;
+}
+.tag.tag-fes-oikomi {
+  background: linear-gradient(135deg, #5a2410, #b8461a);
+  color: #ffe2d2;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(255, 122, 61, 0.7);
+}
+.tag.tag-fes-oikomi::before {
+  content: '▲ ';
+  color: #ff7a3d;
+}
+.tag.tag-fes-win {
+  background: linear-gradient(110deg, #0f4a3c 0%, #2b2b2b 40%, #fff3c4 50%, #2b2b2b 60%, #5a2410 100%);
+  background-size: 260% 100%;
+  color: #ffe08a;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.6), 0 0 8px rgba(255, 200, 80, 0.35);
+  animation: gold-shine 3.5s linear infinite;
+}
+.tag.tag-fes-win::before {
+  content: '🏆 ';
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag.tag-fes-win {
+    animation: none;
+  }
+}
+
+/* ===== フェス（2026-12-01） ===== */
+/* いちばん上を流れる帯 */
+#fes-ticker {
+  flex: none;
+  position: relative;
+  z-index: 2;
+  height: 24px;
+  width: 100%;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--a), #1a1a1a 50%, var(--b));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+#fes-ticker .fes-tk {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  animation: fes-ticker 22s linear infinite;
+}
+#fes-ticker .fes-tk > span {
+  padding-right: 56px;
+}
+#fes-ticker b {
+  font-weight: 800;
+}
+@keyframes fes-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fes-ticker .fes-tk {
+    animation: none;
+  }
+}
+
+/* 上の見出し */
+.fes-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 22px 18px 16px;
+  text-align: center;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--a) 45%, transparent), transparent 60%),
+    radial-gradient(120% 90% at 100% 100%, color-mix(in srgb, var(--b) 45%, transparent), transparent 60%),
+    #111;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.fes-kicker {
+  font-size: 10px;
+  letter-spacing: 0.4em;
+  color: rgba(255, 255, 255, 0.6);
+}
+.fes-title {
+  margin: 2px 0 8px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: linear-gradient(90deg, var(--a), #fff, var(--b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.fes-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 17px;
+}
+.fes-vsx {
+  font-size: 12px;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.7);
+}
+.fes-score {
+  margin-top: 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 14px;
+}
+.fes-score b {
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+}
+.fes-score span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.fes-winner {
+  margin-top: 10px;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--w, #fff);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--w, #fff) 60%, transparent);
+}
+.fes-status {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fes-period {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* 参加 */
+.fes-join .group-head {
+  margin-bottom: 8px;
+}
+.fes-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.fes-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 10px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, var(--d), #141414);
+  box-shadow: inset 0 0 0 2px var(--c);
+  color: #fff;
+}
+.fes-team b {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--c);
+}
+.fes-team small {
+  font-size: 11px;
+  color: #ddd;
+}
+.fes-team span {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fes-team:active {
+  filter: brightness(0.85);
+}
+.fes-closed {
+  text-align: center;
+}
+.fes-me {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, var(--d), #141414);
+  box-shadow: inset 0 0 0 1px var(--c);
+}
+.fes-me small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.fes-me b {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--c);
+}
+.fes-me .btn {
+  padding: 0 14px;
+  height: 36px;
+  font-size: 12px;
+}
+.fes-me .btn .tag {
+  margin: 0;
+}
+.fes-mine {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.fes-mine small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.fes-mine b {
+  font-size: 18px;
+}
+.fes-mine b span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.fes-mine .fes-bar span {
+  background: var(--c);
+}
+
+/* 部門 */
+.fes-cat {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fes-cat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fes-cat-head b {
+  flex: 1;
+  font-size: 15px;
+}
+.fes-cat-no {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2e2e2e;
+  font-size: 12px;
+  font-weight: 700;
+}
+.fes-chip {
+  padding: 3px 9px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c, #ddd);
+  background: color-mix(in srgb, var(--c, #888) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, #888) 60%, transparent);
+}
+.fes-row-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.fes-row-top span {
+  color: var(--c);
+  font-weight: 700;
+}
+.fes-row-top i {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border-radius: 8px;
+  background: var(--c);
+  color: #000;
+}
+.fes-row small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.fes-bar {
+  height: 8px;
+  margin: 4px 0 2px;
+  border-radius: 4px;
+  background: #2a2a2a;
+  overflow: hidden;
+}
+.fes-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--d, #555), var(--c, #aaa));
+}
+.fes-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* 陣取り */
+.fes-split {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #2a2a2a;
+}
+.fes-split span {
+  transition: flex 0.4s;
+}
+.fes-split .empty {
+  background: #2a2a2a;
+}
+.fes-split-n {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: -4px;
+}
+.fes-board {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 2px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #0c0c0c;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fes-board.paintable {
+  touch-action: none;
+  cursor: crosshair;
+}
+.fes-board i {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: #222;
+  transition: background 0.25s;
+}
+.fes-board i[data-t] {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.fes-board[data-a] i[data-t='kotsu'],
+.fes-board i[data-t='kotsu'] {
+  background: #36c9a5;
+}
+.fes-board i[data-t='oikomi'] {
+  background: #ff7a3d;
+}
+.fes-ink {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fes-ink b {
+  color: var(--c);
+  font-size: 15px;
+}
+.fes-ink small {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* 陣営のエース */
+.fes-roster {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.fes-roster > .sns-card {
+  padding: 10px 10px 8px;
+  box-shadow: inset 0 2px 0 var(--c);
+}
+.fes-roster-head {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--c);
+  margin-bottom: 6px;
+}
+.fes-roster-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.fes-rank {
+  width: 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.fes-roster-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fes-roster-row b {
+  font-size: 11px;
+  font-weight: 600;
+}
+.fes-rules {
+  padding: 12px 16px;
+}
+.fes-rules summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+.fes-rules ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #ccc;
+  line-height: 1.6;
+}
+.fes-claim {
+  width: 100%;
+}

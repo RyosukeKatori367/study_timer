@@ -3,6 +3,7 @@
 // 「編集」で並べ替えと、出す・出さないを決める（settings.homeOrder・homeHidden）。
 // シーズンの箱を押すと、報酬・貢献度ランキング・期間限定ガチャ・シーズンの説明が開く。今週の箱を押すと、今週の目標と日曜ボーナスが開く。
 
+import { FES_OPEN, hasFesPage, mountFes, refreshFes } from './fes';
 import { api } from '../cloud/api';
 import { JOIN_MS, cachedTotal, claimTiers, liveSeasons, loadTotal, mySeasonMs, tiers, type TierState } from '../events';
 import { TOP_RANK, daysLeftIn, md, type Season } from '../seasons';
@@ -59,7 +60,9 @@ let editing = false;
 const boxOpen = { season: false, week: false, daily: false };
 /** ホームの横のページ（0 ホーム・1 シーズン・2 クエスト。2026-12-01、ユーザーの希望で横スワイプ） */
 let homePage = 0;
-const HOME_PAGES = ['ホーム', 'シーズン', 'クエスト'] as const;
+/** 横のページ（フェスがあるあいだは、いちばん左にフェス） */
+const homePages = (): string[] => (hasFesPage() ? ['フェス', 'ホーム', 'シーズン', 'クエスト'] : ['ホーム', 'シーズン', 'クエスト']);
+const isSeasonPage = (i: number): boolean => homePages()[i] === 'シーズン';
 
 const hours = (ms: number): string => Math.floor(ms / HOUR).toLocaleString('ja-JP');
 /** 目標の時間（「1時間」「30分」「1時間30分」。0分は書かない） */
@@ -535,7 +538,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     pager?.scrollTo({ left: pager.clientWidth * i, behavior: smooth ? 'smooth' : 'instant' });
     view.querySelectorAll<HTMLElement>('[data-hp]').forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
     const { cur } = liveSeasons();
-    if (i === 1 && cur) loadRanking(cur.id);
+    if (isSeasonPage(i) && cur) loadRanking(cur.id);
+    if (homePages()[i] === 'フェス') refreshFes();
   };
 
   const renderInner = () => {
@@ -569,17 +573,20 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     const hidden = new Set(settings.homeHidden);
     const list = widgetOrder().filter((id) => !hidden.has(id));
     view.classList.add('home-paged');
-    const dots = [false, seasonReady(), questReady()];
+    const pages = homePages();
+    const dots = pages.map((n) => (n === 'シーズン' ? seasonReady() : n === 'クエスト' ? questReady() : false));
+    if (homePage >= pages.length) homePage = 0;
     view.innerHTML = `
       <div class="store-top">
-        <div class="sns-seg small store-seg home-seg" role="group" aria-label="ホーム・シーズン・クエスト">
-          ${HOME_PAGES.map(
+        <div class="sns-seg small store-seg home-seg" role="group" aria-label="${pages.join('・')}">
+          ${pages.map(
             (n, i) =>
               `<button type="button" data-hp="${i}" aria-pressed="${i === homePage}">${n}${dots[i] ? '<i class="box-dot" aria-label="受け取れるものがあります"></i>' : ''}</button>`,
           ).join('')}
         </div>
       </div>
       <div class="store-pager home-pager">
+        ${pages[0] === 'フェス' ? '<section class="store-page" aria-label="フェス" data-fes-page></section>' : ''}
         <section class="store-page" aria-label="ホーム">
           <div class="home-head"><h1>ホーム</h1><button type="button" class="home-edit" data-home-edit>編集</button></div>
           <div class="event-body">${giftHtml()}${list.map(widgetHtml).join('')}${
@@ -594,6 +601,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         </section>
       </div>`;
     const pager = view.querySelector<HTMLElement>('.home-pager')!;
+    const fesEl = view.querySelector<HTMLElement>('[data-fes-page]');
+    if (fesEl) mountFes(fesEl, openLogin);
     pager.scrollLeft = pager.clientWidth * homePage;
     view.querySelectorAll<HTMLElement>('[data-hp]').forEach((b) => (b.onclick = () => setHomePage(Number(b.dataset.hp))));
     pager.addEventListener(
@@ -605,7 +614,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         homePage = i;
         view.querySelectorAll<HTMLElement>('[data-hp]').forEach((x, j) => x.setAttribute('aria-pressed', String(j === i)));
         const { cur } = liveSeasons();
-        if (i === 1 && cur) loadRanking(cur.id);
+        if (isSeasonPage(i) && cur) loadRanking(cur.id);
+        if (pages[i] === 'フェス') refreshFes();
       },
       { passive: true },
     );
@@ -715,12 +725,18 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         .then((sent) => {
           if (cur) refreshTotal(cur.id, sent);
           if (prev) refreshTotal(prev.id, sent);
-          if (cur && (boxOpen.season || homePage === 1)) loadRanking(cur.id, sent);
+          if (cur && (boxOpen.season || isSeasonPage(homePage))) loadRanking(cur.id, sent);
         });
     }
   };
 
   document.addEventListener('event:show', show);
+  // 上の帯を押したとき：フェスのページへ
+  document.addEventListener(FES_OPEN, () => {
+    homePage = 0;
+    document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'event' }));
+    setHomePage(0, false);
+  });
   // 記録が増えたとき・グミが変わったとき・予定が変わったときに、開いていれば描き直す
   const again = () => {
     if (view.classList.contains('active') && !editing) render();

@@ -7,6 +7,7 @@ import { fb } from './firebase';
 import { leaveGroup, publishStudy } from './groups';
 import { deleteMyMessages } from './chat';
 import { checkTopRanker, deleteMyEvents, publishEvent } from './events';
+import { deleteMyFes, publishFes } from './fes';
 import { loadGrants } from './grants';
 import { presenceChanged, startPresence, stopPresence } from './presence';
 import { deleteMyPosts } from './posts';
@@ -70,6 +71,7 @@ export function initCloud(refresh: () => void): void {
 function publishAll(): void {
   void publishStudy().catch(() => undefined);
   void publishEvent().catch(() => undefined);
+  void publishFes().catch(() => undefined);
 }
 
 /** 起動・ログインしたとき（バックアップの読み込みのあと）。送るものと、配られたタグ */
@@ -106,6 +108,7 @@ export async function deleteAccount(password: string): Promise<void> {
     }
   }
   await deleteMyEvents(u.uid);
+  await deleteMyFes(u.uid);
   await deleteGrant(u.uid);
   await deleteBackup(u.uid);
   const { db, F } = await fb();

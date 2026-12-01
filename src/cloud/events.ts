@@ -20,7 +20,7 @@ interface Published {
 }
 
 /** ランキングに出す名前など（出さない設定なら null） */
-async function shownAs(): Promise<{ name: string; icon: Icon; tag?: string } | null> {
+export async function shownAs(): Promise<{ name: string; icon: Icon; tag?: string } | null> {
   if (!settings.eventName) return null;
   const p = cachedProfile() ?? (await getProfile().catch(() => null));
   if (!p?.name) return null;

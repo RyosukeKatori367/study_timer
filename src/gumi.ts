@@ -15,13 +15,17 @@
 //   a:<id>            実績
 //   g:<id> G:<id>     ガチャ1回・10回（マイナス）  r:<id>   かぶりのお返し
 //   x:<スタイルid>     交換所（マイナス）
+//   f:<フェス>:<陣営>  フェスに参加（0）          F:<フェス>:join / win  フェスの参加賞・優勝
 
 import { getSessions, saveSettings, settings, type Settings } from './store';
 import { dateKey } from './cloud/model';
+import { FESTS } from './fes';
 import { seasonShort } from './seasons';
 import { HOUR } from './time';
 
 export const GUMI_CHANGE = 'gumi:change';
+
+const fesName = (id: string): string => FESTS.find((f) => f.id === id)?.name ?? 'フェス';
 
 export const LOGIN_BONUS = 120;
 /** 7日連続で、7日目にもう1回分 */
@@ -228,6 +232,10 @@ export function entryLabel(key: string, names: (key: string) => string | undefin
       return item('日曜ボーナス', md(a));
     case 'r':
       return item('かぶりのお返し', idDate(a));
+    case 'f':
+      return item(`フェスに参加（${fesName(a)}）`);
+    case 'F':
+      return item(`${fesName(a)}の${b === 'win' ? '優勝' : '参加賞'}`);
     case 'T':
       return item(`トップランカー（${seasonShort(a)}）`);
     case 'x':

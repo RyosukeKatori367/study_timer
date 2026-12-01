@@ -3,6 +3,7 @@
 // ?fake     … ログインしていない状態から
 // ?fake=in  … ログインしてグループに2つ入っている状態から
 
+import type { FesMember } from '../fes';
 import type { Api } from './api';
 import type { CloudUser } from './account';
 import { USER_CHANGE } from './account';
@@ -41,6 +42,21 @@ const people: Record<string, { name: string; icon: { c: string; h: number } }> =
   rin: { name: 'りん', icon: { c: '🐱', h: 330 } },
   kei: { name: 'けい', icon: { c: 'け', h: 210 } },
 };
+
+/** 偽のフェス（参加した人と盤面） */
+const fakeFesDays = (h: number[]): Record<string, number> =>
+  Object.fromEntries(h.map((x, i) => [`2026-12-0${i + 2}`, x * 3600000]).filter(([, v]) => (v as number) > 0));
+const fakeFes: FesMember[] = [
+  { uid: 'dev', team: 'kotsu', ms: 9.5 * 3600000, days: fakeFesDays([3, 2.5, 4]), used: 20, ...people.dev, tag: 'dev' },
+  { uid: 'haru', team: 'kotsu', ms: 6 * 3600000, days: fakeFesDays([2, 2, 2]), used: 12, ...people.haru },
+  { uid: 'yuu', team: 'oikomi', ms: 4 * 3600000, days: fakeFesDays([0, 1, 3]), used: 8, ...people.yuu },
+  { uid: 'rin', team: 'oikomi', ms: 8 * 3600000, days: fakeFesDays([1, 2, 5]), used: 25, ...people.rin },
+  { uid: 'kei', team: 'oikomi', ms: 2 * 3600000, days: fakeFesDays([1, 0.5, 0.5]), used: 4, ...people.kei },
+  { uid: 'x1', team: 'kotsu', ms: 1 * 3600000, days: fakeFesDays([1]), used: 0 },
+];
+const fakeBoard: Record<string, string> = Object.fromEntries(
+  Array.from({ length: 60 }, (_, i) => [`c${(i * 37) % 192}`, i % 3 === 0 ? 'oikomi' : 'kotsu']),
+);
 
 /** 偽の教材の画像（色の地に白い文字） */
 function fakeImg(color: string, text: string): string {
@@ -450,6 +466,39 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
       return { total: 342 * 3600000, people: 6 };
     },
     publishEvent: async () => false,
+    // フェス：12人（自分は入っていない）。盤面は少し塗ってある
+    joinFes: async (_id: string, team: string) => {
+      await wait(300);
+      fakeFes.push({ uid: 'me', team, ms: 0, days: {}, used: 0, ...people.me });
+    },
+    myFesEntry: async () => {
+      const m = fakeFes.find((x) => x.uid === 'me');
+      return m ? { team: m.team, used: m.used } : null;
+    },
+    publishFes: async (used?: number) => {
+      const m = fakeFes.find((x) => x.uid === 'me');
+      if (m && used !== undefined) m.used = used;
+      return false;
+    },
+    fesMembers: async () => {
+      await wait(300);
+      return fakeFes.map((x) => ({ ...x }));
+    },
+    watchBoard: async (_id: string, cb: (t: Record<string, string>) => void) => {
+      cb({ ...fakeBoard });
+      const t = setInterval(() => {
+        const i = Math.floor(Math.random() * 192);
+        fakeBoard[`c${i}`] = Math.random() < 0.5 ? 'kotsu' : 'oikomi';
+        cb({ ...fakeBoard });
+      }, 4000);
+      return () => clearInterval(t);
+    },
+    paintFes: async (_id: string, tiles: Record<string, string>, used: number) => {
+      await wait(200);
+      Object.assign(fakeBoard, tiles);
+      const m = fakeFes.find((x) => x.uid === 'me');
+      if (m) m.used = used;
+    },
     pollResult: async (_id: string, choices: string[]) => {
       await wait(300);
       const base = [7, 4, 9, 2, 1];

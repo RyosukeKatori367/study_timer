@@ -39,6 +39,10 @@ export const TAGS: TagDef[] = [
   { id: 'c1s1', name: 'C1S1', look: 'c1s1', tier: 'e:c1s1:2000' },
   // シーズンが終わったときの勉強時間ランキング上位5人（2026-12-01、ユーザーの指示。src/cloud/events.ts の checkTopRanker）
   { id: 'topranker', name: 'トップランカー', look: 'topranker', rank: true },
+  // フェスの陣営（参加すると付けられる）と優勝（src/fes.ts。2026-12 の期末フェス）
+  { id: 'fes-kotsu', name: 'コツコツ派', look: 'fes-kotsu', tier: 'f:kimatsu2612:kotsu' },
+  { id: 'fes-oikomi', name: '追い込み派', look: 'fes-oikomi', tier: 'f:kimatsu2612:oikomi' },
+  { id: 'fes-win2612', name: '期末フェス優勝', look: 'fes-win', tier: 'F:kimatsu2612:win' },
   // 実績の報酬
   { id: 'doryoku', name: '努力家', look: 'bronze', ach: 'total100' },
   { id: 'kyudo', name: '求道者', look: 'sapphire', ach: 'total500' },

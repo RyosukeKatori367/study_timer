@@ -147,6 +147,9 @@ export function initStylePage(view: HTMLElement): void {
       b.onclick = () => {
         const t = tagById(b.dataset.achtag);
         if (t?.rank) return toast('シーズンが終わったときに、勉強時間のランキング（貢献度ランキング）で5位以内だった人がもらえます');
+        if (t?.tier?.startsWith('f:') || t?.tier?.startsWith('F:')) {
+          return toast(t.tier.endsWith(':win') ? 'フェスで優勝した陣営の人がもらえます' : `フェスで「${t.name}」の陣営に参加するともらえます`);
+        }
         if (t?.tier) {
           const [, sid, h] = t.tier.split(':');
           return toast(`みんなのイベント（${sid.toUpperCase()}）の「みんなで ${Number(h).toLocaleString('ja-JP')}時間」の報酬で手に入ります`);
@@ -207,7 +210,7 @@ function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], 
         <button type="button" class="style-tile locked achtag" data-achtag="${esc(t.id)}" aria-label="${secret ? 'ひみつのタグ' : `${esc(t.name)}（${t.tier || t.rank ? 'イベント' : '実績'}で手に入る）`}">
           <span class="style-prev"><span class="tag-prev" aria-hidden="true">${secret ? '<span class="tag">？？？</span>' : tagHtml(t)}</span><span class="lock-mini">${LOCK}</span></span>
           <span class="style-name">${secret ? '？？？' : esc(t.name)}</span>
-          <span class="style-ach">${t.tier || t.rank ? 'イベント' : '実績'}</span>
+          <span class="style-ach">${t.tier?.match(/^[fF]:/) ? 'フェス' : t.tier || t.rank ? 'イベント' : '実績'}</span>
         </button>`;
           })
           .join('');

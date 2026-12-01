@@ -527,6 +527,31 @@ async function run(): Promise<void> {
       await F.deleteDoc(vote(b, b.uid));
     });
 
+    // ---- フェス ----
+    const fesId = `t-${Math.floor(Math.random() * 1e8)}`;
+    const fu = (w: Who, uid: string) => F.doc(w.db, 'fes', fesId, 'users', uid);
+    const board = (w: Who) => F.doc(w.db, 'fes', fesId, 'board', 'map');
+    const fesUser = (team: string) => ({ team, ms: 3600000, days: { '2026-12-02': 3600000 }, used: 0, updatedAt: F.serverTimestamp() });
+    await deny('フェス：参加する前は塗れない', () => F.setDoc(board(a), { t: { c1: 'kotsu' } }, { merge: true }));
+    await allow('フェス：陣営を選んで参加できる', () => F.setDoc(fu(a, a.uid), fesUser('kotsu')));
+    await deny('フェス：人の分は書けない', () => F.setDoc(fu(a, b.uid), fesUser('kotsu')));
+    await deny('フェス：知らない項目は書けない', () => F.setDoc(fu(b, b.uid), { ...fesUser('oikomi'), x: 1 }));
+    await allow('フェス：もう1人参加', () => F.setDoc(fu(b, b.uid), fesUser('oikomi')));
+    await allow('フェス：合計と塗った数を送れる', () => F.setDoc(fu(a, a.uid), { ms: 7200000, used: 3, updatedAt: F.serverTimestamp() }, { merge: true }));
+    await deny('フェス：陣営は変えられない', () => F.setDoc(fu(a, a.uid), { team: 'oikomi', updatedAt: F.serverTimestamp() }, { merge: true }));
+    await allow('フェス：参加した人は塗れる', () => F.setDoc(board(a), { t: { c1: 'kotsu', c2: 'kotsu' } }, { merge: true }));
+    await allow('フェス：ほかの陣営が塗り返せる', () => F.setDoc(board(b), { t: { c2: 'oikomi' } }, { merge: true }));
+    await deny('フェス：1回で41マス以上は塗れない', () =>
+      F.setDoc(board(a), { t: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`c${i + 10}`, 'kotsu'])) }, { merge: true }),
+    );
+    await deny('フェス：参加していない人は塗れない', () => F.setDoc(board(c), { t: { c3: 'kotsu' } }, { merge: true }));
+    await allow('フェス：参加した人の一覧を読める', () => F.getDocs(F.collection(c.db, 'fes', fesId, 'users')));
+    await allow('フェス：片付け', async () => {
+      await F.deleteDoc(board(a));
+      await F.deleteDoc(fu(a, a.uid));
+      await F.deleteDoc(fu(b, b.uid));
+    });
+
     // ---- 片付け（グループを消す） ----
     await allow('作成者は、残ったメッセージを消せる', async () => {
       const rest = await F.getDocs(F.collection(a.db, 'groups', gid, 'messages'));

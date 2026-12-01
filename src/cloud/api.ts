@@ -4,6 +4,7 @@
 import * as account from './account';
 import * as chat from './chat';
 import * as events from './events';
+import * as fes from './fes';
 import * as groups from './groups';
 import * as polls from './polls';
 import { deleteAccount } from './index';
@@ -57,6 +58,13 @@ const real = {
   eventTotal: events.eventTotal,
   publishEvent: events.publishEvent,
   eventRanking: events.eventRanking,
+
+  joinFes: fes.joinFes,
+  myFesEntry: fes.myFesEntry,
+  publishFes: fes.publishFes,
+  fesMembers: fes.fesMembers,
+  watchBoard: fes.watchBoard,
+  paintFes: fes.paintFes,
 
   pollResult: polls.pollResult,
   votePoll: polls.votePoll,
