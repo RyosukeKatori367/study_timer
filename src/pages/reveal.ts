@@ -85,7 +85,10 @@ export const DEFAULT_TUNE: Tune = {
 };
 
 /** 星ごとの動画の場所（まだないものは飛ばす）。★1・★2 も ★3 の動画（2026-12-01、ユーザーの指示） */
-export const introVideoUrl = (r: Rarity): string => `${import.meta.env.BASE_URL}gacha/star${Math.max(3, STARS[r])}.mp4`;
+/** 動画を作り直したら 1 つ上げる（端末に保存したものを読み直させる） */
+const VIDEO_VERSION = 1;
+export const introVideoUrl = (r: Rarity): string =>
+  `${import.meta.env.BASE_URL}gacha/star${Math.max(3, STARS[r])}.mp4?v=${VIDEO_VERSION}`;
 
 export interface RevealOptions {
   /** 前に動画を流す（既定 true。ないときは自動で飛ばす） */
@@ -201,29 +204,40 @@ function playIntro(host: HTMLElement, r: Rarity): Promise<void> {
     v.setAttribute('playsinline', '');
     v.preload = 'auto';
     let over = false;
+    let blobUrl = '';
+    const cleanup = () => {
+      v.remove();
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
     const finish = () => {
       if (over) return;
       over = true;
       clearTimeout(guard);
       // 動画は少しずつ消して、次につなげる
-      v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out' }).onfinish = () => v.remove();
+      if (v.isConnected) {
+        v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out', fill: 'forwards' });
+        window.setTimeout(cleanup, 380);
+      } else cleanup();
       done();
     };
-    // 読み込めないまま止まったときの保険
+    // 読み込めないまま止まったときの保険（はじめての動画を読むのが遅いときは、今回は飛ばす。読み終われば次から端末に入っている）
     const guard = window.setTimeout(() => {
       if (v.readyState < 2) finish();
     }, 4000);
-    v.addEventListener('error', () => {
-      v.remove();
-      over = true;
-      clearTimeout(guard);
-      done();
-    });
+    v.addEventListener('error', finish);
     v.addEventListener('ended', finish);
     v.addEventListener('canplay', () => void v.play().catch(finish), { once: true });
     host.addEventListener('pointerdown', finish, { once: true });
-    v.src = introVideoUrl(r);
     host.append(v);
+    // 動画は丸ごと読んでから流す（Service Worker が端末に保存できるように。iPhone で保存した動画を部分読みすると流れないことがあるのも避けられる）
+    fetch(introVideoUrl(r))
+      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
+      .then((blob) => {
+        if (over) return;
+        blobUrl = URL.createObjectURL(blob);
+        v.src = blobUrl;
+      })
+      .catch(finish);
   });
 }
 
@@ -259,7 +273,13 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult, tune: Tune): 
   $('.rv-kind').textContent = res.dupe ? `もう持っていたので ${res.refund}グミ 返ってきました` : `${KIND_NAME[item.kind]}・NEW`;
 
   // 前のアイテムの動きを消す（CSS のくり返しの動きは残す）
-  host.getAnimations({ subtree: true }).forEach((a) => !(a instanceof CSSAnimation) && a.cancel());
+  host
+    .getAnimations({ subtree: true })
+    .forEach((a) => {
+      const target = (a.effect as KeyframeEffect | null)?.target;
+      // CSS のくり返しの動きと、消えていく動画はそのまま
+      if (!(a instanceof CSSAnimation) && !(target instanceof HTMLVideoElement)) a.cancel();
+    });
   fx.setLook(look);
 
   // 後光の中心＝アイテムの真ん中

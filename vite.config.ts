@@ -33,6 +33,16 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: { cacheName: 'help-images', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } },
           },
+          // ガチャの動画（2026-12-01、ユーザーが「一度流れたものだけ保存」を選んだ）。丸ごと読んだもの（200）だけ保存
+          {
+            urlPattern: /\/gacha\/star\d\.mp4/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'gacha-videos',
+              expiration: { maxEntries: 8 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
         ],
       },
       manifest: {

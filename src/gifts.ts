@@ -14,7 +14,11 @@ export interface Gift {
   until: string;
 }
 
-export const GIFTS: Gift[] = [{ id: '20261129', amount: 1000, title: '1000グミ（アップデート記念）', until: '2026-12-31' }];
+export const GIFTS: Gift[] = [
+  { id: '20261129', amount: 1000, title: '1000グミ（アップデート記念）', until: '2026-12-31' },
+  // 2026-12-01（ユーザーの指示）：新しいガチャの演出の記念
+  { id: '20261201', amount: 1000, title: '1000グミ（ガチャ演出リニューアル記念）', until: '2026-12-31' },
+];
 
 const key = (g: Gift) => `p:${g.id}`;
 
