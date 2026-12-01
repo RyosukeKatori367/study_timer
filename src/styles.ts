@@ -11,7 +11,7 @@ import { saveSettings, settings } from './store';
 
 /**
  * レア度。見せるときは星の数（N=★1・R=★2・SR=★3・SSR=★4・UR=★5・LEGEND=★6、2026-11-30 から）。
- * BASE ははじめから使えるもの（ガチャには出ない）。UR（★5）は 0.3%、LEGEND（★6、豪運）は 0.05% の決まった確率。
+ * BASE ははじめから使えるもの（ガチャには出ない）。UR（★5）は 0.3%、LEGEND（★6、特典）は 0.05% の決まった確率。
  * シークレットは 2026-11-30 にやめた（にじいろグミは ★4 に）。
  */
 export type Rarity = 'BASE' | 'N' | 'R' | 'SR' | 'SSR' | 'UR' | 'LEGEND';
@@ -65,7 +65,21 @@ export interface TagItem {
   limited?: string;
 }
 
-export type StyleItem = ThemeItem | PatternItem | TagItem;
+/** 特典（機能が使えるようになる。2026-12-01 の ★6「名前の文字色・フォント」） */
+export interface PerkItem {
+  kind: 'perk';
+  id: string;
+  name: string;
+  rarity: Rarity;
+  /** どの機能か */
+  perk: 'namestyle';
+  limited?: string;
+}
+
+export type StyleItem = ThemeItem | PatternItem | TagItem | PerkItem;
+
+/** 特典（2026-12-01、ユーザーの指示：K は ★5 にして、★6 は「名前の文字色とフォントを変えられる」。動画の背景もあとで ★6 に足す予定） */
+export const PERKS: PerkItem[] = [{ kind: 'perk', id: 'k:namestyle', name: '名前の文字色・フォント', rarity: 'LEGEND', perk: 'namestyle' }];
 
 /** ガチャで出るタグ */
 const GACHA_TAGS: [string, Rarity][] = [
@@ -122,7 +136,7 @@ const GACHA_TAGS: [string, Rarity][] = [
   ['mugen', 'SSR'],
   ['tamtam', 'R'],
   ['schumpeter', 'SR'],
-  ['gouun', 'LEGEND'],
+  ['gouun', 'UR'], // K（2026-12-01 に ★6 から ★5 へ。ユーザーの指示）
   // ★5（2026-11-30、ユーザーの希望。0.3% で、今後は背景も足す）
   ['ur-keisetsu', 'UR'],
   ['ur-ihen', 'UR'],
@@ -293,7 +307,7 @@ export const THEMES: ThemeItem[] = [
 
 export const PATTERNS: PatternItem[] = [{ kind: 'pattern', id: 'p:none', name: 'なし', rarity: 'BASE', alpha: 0 }, ...GENERATED_PATTERNS];
 
-export const ALL_ITEMS: StyleItem[] = [...THEMES, ...PATTERNS, ...TAG_ITEMS];
+export const ALL_ITEMS: StyleItem[] = [...THEMES, ...PATTERNS, ...TAG_ITEMS, ...PERKS];
 /** いつものガチャで出るもの（期間限定は入らない） */
 export const GACHA_ITEMS: StyleItem[] = ALL_ITEMS.filter((x) => x.rarity !== 'BASE' && !x.limited);
 /** そのシーズンの期間限定ガチャで出るもの */
@@ -325,7 +339,7 @@ export const GACHA_COST = 120;
 export const GACHA10_COST = 1000;
 /** かぶったときに返ってくるグミ（★5・★6 はかぶらない） */
 export const REFUND: Record<GachaRarity, number> = { N: 20, R: 40, SR: 80, SSR: 200, UR: 0, LEGEND: 0 };
-/** 交換所の値段（★5・★6 は交換できない） */
+/** 交換所の値段（グミ。★5・★6 はかけらで交換） */
 export const EXCHANGE_PRICE: Partial<Record<Rarity, number>> = { N: 300, R: 600, SR: 1200, SSR: 3000 };
 
 /** 交換の値段（期間限定は交換できない） */
@@ -355,7 +369,7 @@ export interface DrawResult {
 
 /** 天井（2026-12-01、ユーザーの指示）：★5以上が出ないまま PITY 回目に引くと、必ず★5以上（まだ持っていないものがあれば） */
 export const PITY = 80;
-/** かけら（2026-12-01、ユーザーの指示）：かぶり1回で KAKERA_PER_DUPE、KAKERA_UR_PRICE で★5と交換（★6は交換できない） */
+/** かけら（2026-12-01、ユーザーの指示）：かぶり1回で KAKERA_PER_DUPE、KAKERA_UR_PRICE で★5・★6と交換 */
 export const KAKERA_PER_DUPE = 20;
 export const KAKERA_UR_PRICE = 2000;
 
@@ -595,7 +609,7 @@ export async function applyStyle(): Promise<void> {
 
 /** スタイルを選ぶ（持っているものだけ） */
 export function useStyle(item: StyleItem): void {
-  if (!isOwned(item.id) || item.kind === 'tag') return;
+  if (!isOwned(item.id) || item.kind === 'tag' || item.kind === 'perk') return;
   saveSettings(item.kind === 'theme' ? { theme: item.id } : { pattern: item.id });
   void applyStyle();
 }

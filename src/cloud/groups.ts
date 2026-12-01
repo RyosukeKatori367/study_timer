@@ -2,6 +2,7 @@
 // 人数の増減はルールで確かめているので、入る・抜けるは必ず1回のまとめ書き（batch）で行う。
 
 import type { Unsubscribe } from 'firebase/firestore';
+import { myNameStyle } from '../namestyle';
 import { currentPattern, currentTheme } from '../styles';
 import { materialColor } from '../colors';
 import { getSessions, materialById, materialName, settings } from '../store';
@@ -365,11 +366,16 @@ export async function publishStudy(): Promise<void> {
   const last = getSessions().at(-1);
   const matImgs = myMatImgs(mats);
   const style = { t: currentTheme().id, p: currentPattern().id };
+  // ★6 の特典の名前の色・字体（ルールが古いと断られるので、そのときは style を t と p だけにして送り直す）
+  const ns = myNameStyle();
+  const styleNs = { ...style, ...ns };
+  const hasNs = Object.keys(ns).length > 0;
   // ひとことと志望大学も写す（入ったばかりのグループにも届くように）
   const prof = { bio: p.bio, goal: p.goal ?? '' };
   // ルールが古いと新しい項目は断られるので、そのときは項目を減らして送り直す
   const logs = myLogs();
   const tries: Record<string, unknown>[] = [
+    ...(hasNs ? [{ days, mats, matImgs, sums, style: styleNs, ...prof, logs, lastStudyAt: last?.end ?? 0 }] : []),
     { days, mats, matImgs, sums, style, ...prof, logs, lastStudyAt: last?.end ?? 0 },
     { days, mats, matImgs, sums, style, ...prof, lastStudyAt: last?.end ?? 0 },
     { days, mats, matImgs, sums, style, lastStudyAt: last?.end ?? 0 },

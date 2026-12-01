@@ -10602,3 +10602,177 @@ button.ev-season {
 .rk-no.tr {
   box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.55);
 }
+
+/* ===== ★6 の特典「名前の文字色・フォント」（2026-12-01） ===== */
+/* 帯のある行（paintBanners が .nstyled と --nc / data-nf を付ける）の名前 */
+.nstyled .sns-row-title,
+.nstyled .my-prof-name {
+  color: var(--nc, inherit);
+}
+.nstyled[style*='--nc'] .sns-row-title,
+.nstyled[style*='--nc'] .my-prof-name {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+[data-nf='bold'] .sns-row-title,
+[data-nf='bold'] .my-prof-name,
+.ns-font[data-nf='bold'] .ns-font-sample {
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+[data-nf='mincho'] .sns-row-title,
+[data-nf='mincho'] .my-prof-name,
+.ns-font[data-nf='mincho'] .ns-font-sample {
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  font-weight: 600;
+}
+[data-nf='maru'] .sns-row-title,
+[data-nf='maru'] .my-prof-name,
+.ns-font[data-nf='maru'] .ns-font-sample {
+  font-family: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', 'M PLUS Rounded 1c', 'Kosugi Maru', sans-serif;
+}
+[data-nf='mono'] .sns-row-title,
+[data-nf='mono'] .my-prof-name,
+.ns-font[data-nf='mono'] .ns-font-sample {
+  font-family: ui-monospace, 'SF Mono', Menlo, 'Osaka-Mono', 'Noto Sans Mono CJK JP', monospace;
+}
+[data-nf='italic'] .sns-row-title,
+[data-nf='italic'] .my-prof-name,
+.ns-font[data-nf='italic'] .ns-font-sample {
+  font-style: italic;
+  transform: skewX(-6deg);
+}
+/* タグは名前の色・字体に合わせない */
+.nstyled .tag {
+  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', Inter, system-ui, sans-serif;
+  font-style: normal;
+  text-shadow: none;
+}
+
+/* 選ぶページ */
+.ns-preview .sns-row {
+  padding: 12px 14px;
+}
+.ns-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 10px;
+}
+.ns-color {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--c);
+  padding: 0;
+}
+.ns-color.none {
+  grid-column: span 2;
+  aspect-ratio: auto;
+  border-radius: 20px;
+  background: var(--card);
+  color: #fff;
+  font-size: 13px;
+}
+.ns-color[aria-pressed='true'] {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px var(--light);
+}
+.ns-fonts {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.ns-font {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: #fff;
+}
+.ns-font-sample {
+  font-size: 18px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ns-font small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.ns-font[aria-pressed='true'] {
+  border-color: var(--light);
+}
+
+/* 特典の見本（タイル・当たったとき） */
+.perk-prev {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: radial-gradient(circle, #3a0f14, #0d0304);
+  color: #fff;
+}
+.perk-prev small {
+  font-size: 10px;
+  opacity: 0.8;
+}
+.perk-prev.big small {
+  font-size: 14px;
+}
+.perk-aa {
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  font-size: 30px;
+  font-weight: 700;
+  background: linear-gradient(90deg, #ff5a5f, #f2c94c, #4cd08a, #6ab7ff, #b18bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.perk-prev.big .perk-aa {
+  font-size: 64px;
+}
+.rv-perk .perk-aa {
+  font-size: 96px;
+  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.5));
+}
+.style-tile.locked .perk-prev {
+  filter: saturate(0.55) brightness(0.7);
+}
+
+/* ロッカーの「名前の色・字体」 */
+.lk-nsbox {
+  position: absolute;
+  inset: 0 0 40px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+}
+.lk-nsbox .sns-row-title {
+  font-size: 22px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  display: block;
+}
+.lk-ns.locked .lk-nsbox {
+  opacity: 0.4;
+}
+.ns-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ns-body .group-head {
+  margin: 10px 0 0;
+}

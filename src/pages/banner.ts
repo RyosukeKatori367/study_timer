@@ -2,6 +2,7 @@
 // テーマによっては、帯の中で花びらが散る・泡がのぼる などの動きをつける（動きを減らす設定のときは出さない）。
 
 import { PATTERNS, THEMES, patternUrl, type PatternItem } from '../styles';
+import { cleanNameStyle } from '../namestyle';
 import { esc } from '../ui/dom';
 
 export interface StyleRef {
@@ -9,6 +10,9 @@ export interface StyleRef {
   t: string;
   /** 模様の id（'p:none'） */
   p: string;
+  /** 名前の色・字体（★6 の特典。src/namestyle.ts） */
+  c?: string;
+  f?: string;
 }
 
 type Fx = 'petals' | 'wisteria' | 'leaves' | 'bubbles' | 'sparkle' | 'steam' | 'aurora' | 'neon' | 'rainbow' | 'glow';
@@ -78,14 +82,23 @@ export function bannerHtml(style: StyleRef | undefined, big = false): string {
   const bg = big
     ? `linear-gradient(160deg, ${rgba(th.light, 0.34)}, ${rgba(th.strong, 0.12)} 60%, ${rgba(th.light, 0.06)})`
     : `linear-gradient(90deg, ${rgba(th.light, 0.26)}, ${rgba(th.light, 0.1)} 55%, ${rgba(th.light, 0)} 92%)`;
-  return `<span class="tb${big ? ' big' : ''}${fx ? ` fx-${fx}` : ''}" style="background:${esc(bg)};--tb-a:${esc(th.light)};--tb-b:${esc(th.strong)}" aria-hidden="true">
+  const ns = cleanNameStyle(style);
+  const nsAttr = `${ns.c ? ` data-nc="${esc(ns.c)}"` : ''}${ns.f ? ` data-nf="${esc(ns.f)}"` : ''}`;
+  return `<span class="tb${big ? ' big' : ''}${fx ? ` fx-${fx}` : ''}"${nsAttr} style="background:${esc(bg)};--tb-a:${esc(th.light)};--tb-b:${esc(th.strong)}" aria-hidden="true">
     ${pat ? `<span class="tb-pat" data-tbp="${esc(pat.id)}" data-tbc="${esc(th.light)}"></span>` : ''}
     ${fx ? `<span class="tb-fx">${particles(fx)}</span>` : ''}
   </span>`;
 }
 
-/** 帯の模様を塗る（模様の SVG を読むのを待つので、描いたあとに呼ぶ） */
+/** 帯の模様を塗る（模様の SVG を読むのを待つので、描いたあとに呼ぶ）。名前の色・字体も、帯のある行に移す */
 export function paintBanners(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('.tb[data-nc], .tb[data-nf]').forEach((tb) => {
+    const row = tb.parentElement;
+    if (!row) return;
+    row.classList.add('nstyled');
+    if (tb.dataset.nc) row.style.setProperty('--nc', tb.dataset.nc);
+    if (tb.dataset.nf) row.dataset.nf = tb.dataset.nf;
+  });
   root.querySelectorAll<HTMLElement>('.tb-pat[data-tbp]').forEach((el) => {
     const p = PATTERNS.find((x) => x.id === el.dataset.tbp) as PatternItem | undefined;
     if (!p) return;

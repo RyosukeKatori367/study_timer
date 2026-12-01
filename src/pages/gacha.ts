@@ -22,6 +22,7 @@ import {
 import { pityCount } from '../gumi';
 import { $, esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
+import { openNameStyle } from './namestyle';
 import { playReveal } from './reveal';
 import { KIND_NAME, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
 
@@ -70,7 +71,7 @@ export function openGacha(results: DrawResult[], setTag: SetTag, onDone: () => v
       foot.innerHTML = `
         <div class="rv-buttons">
           <button type="button" class="btn ghost" data-close>閉じる</button>
-          ${dupe ? '' : `<button type="button" class="btn primary" data-use>${item.kind === 'tag' ? '付けてみる' : '使ってみる'}</button>`}
+          ${dupe ? '' : `<button type="button" class="btn primary" data-use>${item.kind === 'tag' ? '付けてみる' : item.kind === 'perk' ? '設定する' : '使ってみる'}</button>`}
         </div>`;
       foot.querySelector<HTMLElement>('[data-close]')!.onclick = close;
       const use = foot.querySelector<HTMLElement>('[data-use]');
@@ -78,6 +79,7 @@ export function openGacha(results: DrawResult[], setTag: SetTag, onDone: () => v
         use.onclick = () => {
           close();
           if (item.kind === 'tag') return void setTag(item.tag);
+          if (item.kind === 'perk') return openNameStyle();
           useStyle(item);
           toast(`「${item.name}」にしました`);
         };
@@ -130,8 +132,8 @@ const RARITY_NOTE: Record<string, string> = {
   R: 'やわらかいグラデーション・和柄や小物の模様',
   SR: 'あざやかなグラデーション・動物や理科の模様',
   SSR: '特別なグラデーション・文字や宇宙の模様',
-  UR: '名前の横に出る、光が流れる四字熟語のタグ',
-  LEGEND: '名前の横に出る金色のタグ「K」',
+  UR: '名前の横に出る、光が流れる四字熟語のタグと、金色のタグ「K」',
+  LEGEND: '特典「名前の文字色・フォント」（自分の帯の名前の色と字体を変えられる）',
 };
 
 const pct = (p: number): string => (p === 0 ? '0%' : p < 0.1 ? `${p.toFixed(2)}%` : p < 1 ? `${p.toFixed(2)}%` : `${p.toFixed(1)}%`);
@@ -173,7 +175,7 @@ export function openRates(): void {
         <p>レア度は星の数（★1〜★6）です。★5（${RARITY_RATE.UR}%）と★6（${RARITY_RATE.LEGEND}%）は、集めても確率が変わりません。全部持つと出なくなります（かぶりません）。</p>
         <p>★1〜★4 は、残りの確率を「もとの確率 × まだ持っていない数の割合」で分けます。集めた星ほど出にくくなり、そろった星は出なくなります（そのぶん、ほかの星が出やすくなります）。星が決まったら、その星のまだ持っていないものから同じ確率で1つ。★1〜★4 が全部そろったあとだけ「かぶり」になり、グミが返ってきます（★1 ${REFUND.N}・★2 ${REFUND.R}・★3 ${REFUND.SR}・★4 ${REFUND.SSR}）。ベースカラーは、はじめから使えるのでガチャには出ません。</p>
         <p><b>天井：</b>★5以上が出ないまま ${PITY}回目を引くと、必ず★5以上（まだ持っていない★5・★6から）が出ます。★5以上が出たら数え直し。今は<b>あと${Math.max(1, PITY - pityCount())}回</b>です（期間限定・ピックアップは数えません）。</p>
-        <p><b>かけら：</b>かぶるたびに、グミのお返しといっしょにかけら ◆${KAKERA_PER_DUPE}。◆${KAKERA_UR_PRICE.toLocaleString()} で、交換所で好きな★5と交換できます（★6は交換できません）。</p>
+        <p><b>かけら：</b>かぶるたびに、グミのお返しといっしょにかけら ◆${KAKERA_PER_DUPE}。◆${KAKERA_UR_PRICE.toLocaleString()} で、交換所で好きな★5・★6と交換できます。</p>
       </div>
       <table class="rate-table">
         <thead><tr><th>星</th><th>もと</th><th>残り</th><th>今の確率</th></tr></thead>

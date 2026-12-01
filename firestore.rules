@@ -57,9 +57,12 @@ service cloud.firestore {
     /** 使っているテーマと模様 { t: 't:sakura', p: 'p:none' }（あってもなくてもよい） */
     function validStyle(data) {
       return !('style' in data)
-        || (data.style is map && data.style.keys().hasOnly(['t', 'p'])
+        || (data.style is map && data.style.keys().hasOnly(['t', 'p', 'c', 'f'])
             && data.style.t is string && data.style.t.size() <= 40
-            && data.style.p is string && data.style.p.size() <= 40);
+            && data.style.p is string && data.style.p.size() <= 40
+            // 名前の色・字体（★6 の特典、2026-12-01）
+            && (!('c' in data.style) || (data.style.c is string && data.style.c.size() <= 7))
+            && (!('f' in data.style) || (data.style.f is string && data.style.f.size() <= 12)));
     }
     /** 教材の画像 { 教材の id: data URL }（あってもなくてもよい） */
     function validMatImgs(data) { return !('matImgs' in data) || (data.matImgs is map && data.matImgs.size() <= 20); }

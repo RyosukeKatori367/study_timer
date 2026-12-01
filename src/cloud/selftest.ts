@@ -240,6 +240,12 @@ async function run(): Promise<void> {
     await deny('テーマに知らない項目は入れられない', () =>
       F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { style: { t: 't:sakura', p: 'p:none', x: 1 } }),
     );
+    await allow('名前の色・字体を書ける（★6 の特典）', () =>
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { style: { t: 't:sakura', p: 'p:none', c: '#ff5a5f', f: 'mincho' } }),
+    );
+    await deny('名前の色は7文字まで', () =>
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { style: { t: 't:sakura', p: 'p:none', c: 'red;'.repeat(3) } }),
+    );
     await allow('累計と月の合計を書ける', () =>
       F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { sums: { all: 7200000, months: { '2026-11': 7200000 } } }),
     );

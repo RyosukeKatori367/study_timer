@@ -86,6 +86,9 @@ export interface Settings {
   gumi: Record<string, number>;
   /** 計測中の時計の見た目（src/ui/faces.ts。はじめから全部使える） */
   face: string;
+  /** 帯に出る名前の色（'#rrggbb'、'' でふつう）と字体（src/namestyle.ts の id）。★6 の特典を持っているときだけ使う */
+  nameColor: string;
+  nameFont: string;
   /**
    * ポモドーロで、途中から教材を変える並び（2つ以上のときだけ使う）。
    * n はそのまとまりのセット数（最後のまとまりは、そのあとずっと）。1つ目の教材は、いつも今の教材（materialId）
@@ -156,6 +159,8 @@ const DEFAULTS: Settings = {
   gachaDay: '',
   gumi: {},
   face: 'ring',
+  nameColor: '',
+  nameFont: '',
   pomoPlan: [],
   removed: [],
   eventName: true,

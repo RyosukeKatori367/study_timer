@@ -8,7 +8,7 @@ import { esc } from '../ui/dom';
 export const LOCK =
   '<svg class="lock" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
-export const KIND_NAME = { theme: 'テーマ', pattern: '模様', tag: 'タグ' } as const;
+export const KIND_NAME = { theme: 'テーマ', pattern: '模様', tag: 'タグ', perk: '特典' } as const;
 
 /** レア度の星（★1〜★6） */
 export const starsOf = (r: Rarity): string => '★'.repeat(STARS[r]);
@@ -32,6 +32,7 @@ export function previewHtml(item: StyleItem, big = false): string {
     const t = tagById(item.tag);
     return `<span class="tag-prev${big ? ' big' : ''}" aria-hidden="true">${t ? tagHtml(t) : ''}</span>`;
   }
+  if (item.kind === 'perk') return `<span class="perk-prev${big ? ' big' : ''}" aria-hidden="true"><span class="perk-aa">Aa</span><small>名前の色・字体</small></span>`;
   return `<span class="pattern-prev${big ? ' big' : ''}" data-pattern="${esc(item.id)}" aria-hidden="true"></span>`;
 }
 

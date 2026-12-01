@@ -29,7 +29,8 @@ import { GRANTS_CHANGE } from '../grants';
 import { $, esc } from '../ui/dom';
 import { pickList } from '../ui/sheet';
 import { toast } from '../ui/toast';
-import { LOCK, coinHtml, paintPatterns, previewHtml, rarityTag } from './styleparts';
+import { LOCK, coinHtml, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
+import { openNameStyle } from './namestyle';
 import { limitedBanner } from './limited';
 import { openLocker } from './store';
 import { md } from '../seasons';
@@ -67,7 +68,7 @@ function tileHtml(item: StyleItem, selected: boolean): string {
       ${
         price
           ? `<span class="style-price">${fmtGumi(price)}</span>`
-          : !owned && item.rarity === 'UR'
+          : !owned && (item.rarity === 'UR' || item.rarity === 'LEGEND')
             ? `<span class="style-price"><span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span></span>`
             : rarityTag(item.rarity)
       }
@@ -160,6 +161,7 @@ export function initStylePage(view: HTMLElement): void {
         const item = ALL_ITEMS.find((x) => x.id === b.dataset.id)!;
         if (!isOwned(item.id)) return void offerExchange(item).then((ok) => ok && render());
         if (item.kind === 'tag') return void setTag(item.tag).then(render);
+        if (item.kind === 'perk') return openNameStyle();
         useStyle(item);
         render();
       };
@@ -230,14 +232,10 @@ export async function offerExchange(item: StyleItem): Promise<boolean> {
       toast(s ? `${s.kind === 'pickup' ? 'ピックアップガチャ' : '期間限定ガチャ'}で出ます（${md(s.end)}まで）` : '期間限定でした（今は手に入りません）');
       return false;
     }
-    if (item.rarity !== 'UR') {
-      toast('K（★6）はグミガチャでだけ出ます（0.05%）');
-      return false;
-    }
-    // ★5 はかけらで交換
+    // ★5・★6 はかけらで交換
     const kk = kakera();
     if (kk < KAKERA_UR_PRICE) {
-      toast(`★5 の交換には かけら ◆${fmtGumi(KAKERA_UR_PRICE)} いります（今 ◆${fmtGumi(kk)}。ガチャでかぶるたびに ◆20）`);
+      toast(`${starsOf(item.rarity)} の交換には かけら ◆${fmtGumi(KAKERA_UR_PRICE)} いります（今 ◆${fmtGumi(kk)}。ガチャでかぶるたびに ◆20）`);
       return false;
     }
     const j = await pickList(`「${item.name}」を交換しますか？`, [
@@ -245,6 +243,7 @@ export async function offerExchange(item: StyleItem): Promise<boolean> {
     ]);
     if (j !== 0 || !exchangeKakera(item)) return false;
     toast(`「${item.name}」を手に入れました`);
+    if (item.kind === 'perk') openNameStyle();
     return true;
   }
   const have = balance();

@@ -1,6 +1,8 @@
 // ストアのタブ。左右にスワイプして「ストア（ガチャ・交換所）」と「ロッカー（着替え）」を行き来する。
 // ロッカーのジャンルのボタンは、今使っているもの（テーマ・模様・タグ・計測画面）の見た目にする。
 
+import { NAME_PERK, myNameStyle } from '../namestyle';
+import { openNameStyle } from './namestyle';
 import { api } from '../cloud/api';
 import { GUMI_CHANGE, balance, fmtGumi, kakera, pityCount } from '../gumi';
 import { drawGacha } from '../shop';
@@ -28,7 +30,7 @@ import { openGacha, openRates } from './gacha';
 import { bindLimitedEntries, limitedEntry } from './limited';
 import { LAYOUTS, openRunCfg } from './runcfg';
 import { offerExchange, openGenre, setTag } from './style';
-import { coinHtml, jarSvg, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
+import { LOCK, coinHtml, jarSvg, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
 
 export const STORE_SHOW = 'store:show';
 
@@ -37,7 +39,7 @@ let page = 0;
 
 // ---- ストア（ガチャ・交換所） ----
 
-const SHOP_RARITIES: Rarity[] = ['N', 'R', 'SR', 'SSR', 'UR'];
+const SHOP_RARITIES: Rarity[] = ['N', 'R', 'SR', 'SSR', 'UR', 'LEGEND'];
 let shopRarity: Rarity = 'N';
 
 function paintShop(el: HTMLElement): void {
@@ -47,8 +49,8 @@ function paintShop(el: HTMLElement): void {
   const kk = kakera();
   const urLeft = GACHA_ITEMS.some((x) => x.rarity === 'UR' && !isOwned(x.id));
   const pityLeft = Math.max(1, PITY - pityCount());
-  // ★5（かけらで交換）のときは、値段がかけら
-  const priceOf = (r: Rarity) => (r === 'UR' ? `<span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span>` : fmtGumi(EXCHANGE_PRICE[r]!));
+  // ★5・★6（かけらで交換）のときは、値段がかけら
+  const priceOf = (r: Rarity) => (r === 'UR' || r === 'LEGEND' ? `<span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span>` : fmtGumi(EXCHANGE_PRICE[r]!));
   el.innerHTML = `
     <div class="shop-coin">${coinHtml(have)}<span class="kakera-chip" title="かけら">◆ ${fmtGumi(kk)}</span></div>
     ${limitedEntry()}
@@ -56,7 +58,7 @@ function paintShop(el: HTMLElement): void {
       <div class="gacha-jar-mini">${jarSvg()}</div>
       <div class="gacha-info">
         <div class="gacha-title">グミガチャ</div>
-        <div class="gacha-sub">テーマ・模様・タグのどれかが出ます。まだ持っていないものから選ばれます</div>
+        <div class="gacha-sub">テーマ・模様・タグ・特典のどれかが出ます。まだ持っていないものから選ばれます</div>
         <div class="gacha-buttons">
           <button type="button" class="gacha-btn" data-draw="1" ${have < GACHA_COST ? 'disabled' : ''}>1回<small>${GACHA_COST}グミ</small></button>
           <button type="button" class="gacha-btn ten" data-draw="10" ${have < GACHA10_COST ? 'disabled' : ''}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
@@ -75,7 +77,7 @@ function paintShop(el: HTMLElement): void {
     </section>
     <section class="sns-card exch">
       <div class="ev-card-head"><span>交換所</span><span class="head-note">ほしいものを直接</span></div>
-      ${shopRarity === 'UR' ? `<p class="sns-lead kk-lead">★5 は<b>かけら ◆${fmtGumi(KAKERA_UR_PRICE)}</b>で交換できます（今 ◆${fmtGumi(kk)}）。かけらは、ガチャでかぶるたびに ◆20 もらえます</p>` : ''}
+      ${shopRarity === 'UR' || shopRarity === 'LEGEND' ? `<p class="sns-lead kk-lead">★5・★6 は<b>かけら ◆${fmtGumi(KAKERA_UR_PRICE)}</b>で交換できます（今 ◆${fmtGumi(kk)}）。かけらは、ガチャでかぶるたびに ◆20 もらえます</p>` : ''}
       <div class="sns-seg small" role="group">
         ${SHOP_RARITIES.map(
           (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}">${starsOf(r)}<small>${priceOf(r)}</small></button>`,
@@ -96,7 +98,7 @@ function paintShop(el: HTMLElement): void {
           : `<p class="sns-lead">${rarityTag(shopRarity)} は全部持っています</p>`
       }
     </section>
-    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。★5 はかけら（◆）で交換できます。★6（K）は交換所に出ません。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
+    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。★5・★6 はかけら（◆）で交換できます。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
   paintPatterns(el, currentTheme().light);
   el.querySelectorAll<HTMLElement>('[data-draw]').forEach((b) => {
     b.onclick = () => {
@@ -130,6 +132,7 @@ function paintLocker(el: HTMLElement): void {
   const layout = LAYOUTS.find((l) => l.id === settings.runLayout) ?? LAYOUTS[0];
   const uid = api.user()?.uid;
   const tags = uid ? shownTags(uid, api.cachedProfile()?.tag) : [];
+  const nsOwned = isOwned(NAME_PERK);
   const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
   el.innerHTML = `
     <div class="locker-top"><span>集めた ${owned} / ${GACHA_ITEMS.length}</span>${coinHtml(balance())}</div>
@@ -151,6 +154,11 @@ function paintLocker(el: HTMLElement): void {
         <span class="lk-tagbox">${tags.length ? tags.map((t) => tagHtml(t)).join('') : '<span class="lk-none">なし</span>'}</span>
         <span class="lk-label"><b>タグ</b><small>${uid ? `${tags.length}/3 付けている` : 'ログインで付けられます'}</small></span>
       </button>
+      <button type="button" class="lk-tile lk-ns${nsOwned ? ' has-tb' : ' locked'}" data-genre="namestyle" aria-label="名前の文字色・フォント">
+        ${nsOwned ? bannerHtml({ t: theme.id, p: 'p:none', ...myNameStyle() }, true) : ''}
+        <span class="lk-nsbox"><span class="sns-row-title">${esc(api.cachedProfile()?.name ?? 'Aa')}</span></span>
+        <span class="lk-label"><b>名前の色・字体</b><small>${nsOwned ? '★6 の特典' : `${LOCK} ★6 の特典（かけら◆${fmtGumi(KAKERA_UR_PRICE)}でも）`}</small></span>
+      </button>
     </div>
     <p class="settings-foot">押すと、そのジャンルの一覧を開きます。ボタンは、今使っているものの見た目です</p>`;
   paintBanners(el);
@@ -160,6 +168,7 @@ function paintLocker(el: HTMLElement): void {
     b.onclick = () => {
       const g = b.dataset.genre!;
       if (g === 'run') openRunCfg('store');
+      else if (g === 'namestyle') openNameStyle();
       else openGenre(g as 'theme' | 'pattern' | 'tag');
     };
   });

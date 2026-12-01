@@ -70,9 +70,9 @@ export function drawLimited(season: string, n: 1 | 10, rand: () => number = Math
   return key ? results : null;
 }
 
-/** かけらで★5と交換する。できたら true */
+/** かけらで★5・★6と交換する。できたら true */
 export function exchangeKakera(item: StyleItem): boolean {
-  if (item.rarity !== 'UR' || isOwned(item.id)) return false;
+  if ((item.rarity !== 'UR' && item.rarity !== 'LEGEND') || item.limited || isOwned(item.id)) return false;
   return spendKakera(KAKERA_UR_PRICE, `C:${item.id}`, { unlocked: [...settings.unlocked, item.id] });
 }
 

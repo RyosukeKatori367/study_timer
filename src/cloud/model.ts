@@ -166,7 +166,7 @@ export interface MemberDoc {
   /** 教材の画像 { 教材の id: data URL }（mats に出てくる教材のうち、画像があるものだけ） */
   matImgs?: Record<string, string>;
   /** 使っているテーマと模様 { t: 't:sakura', p: 'p:none' }（ランキングやメンバー一覧の帯に使う） */
-  style?: { t: string; p: string };
+  style?: { t: string; p: string; c?: string; f?: string };
   /** ひとことと志望大学（プロフィールの写し。グループの人が見る） */
   bio?: string;
   goal?: string;

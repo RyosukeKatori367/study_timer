@@ -180,10 +180,10 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="g1">ガチャ 1回（SSR）</button>
       <button type="button" class="btn dark" data-show="g10">ガチャ 10回</button>
       <button type="button" class="btn dark" data-show="ur">ガチャ 1回（★5）</button>
-      <button type="button" class="btn dark" data-show="legend">ガチャ 1回（★6 K）</button>
+      <button type="button" class="btn dark" data-show="legend">ガチャ 1回（★6）</button>
     </div>
     <h2 class="lab-h">出た後の演出（新しい案）</h2>
-    <p class="lab-note">シルエットが大きいところから出る → 後光・粒・光の筋 → 色が付いて、名前と星。下の「調節」で時間や後光を変えられます。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5・★6 はタグしかありません</p>
+    <p class="lab-note">シルエットが大きいところから出る → 後光・粒・光の筋 → 色が付いて、名前と星。下の「調節」で時間や後光を変えられます。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5 はタグ、★6 は特典（名前の色・字体）</p>
     <div class="seg lab-tabs" role="group">
       ${(['any', 'theme', 'pattern', 'tag'] as const)
         .map((k) => `<button type="button" data-rvkind="${k}" aria-pressed="${rvKind === k}">${{ any: 'おまかせ', theme: 'テーマ', pattern: '模様', tag: 'タグ' }[k]}</button>`)

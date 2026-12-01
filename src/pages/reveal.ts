@@ -248,6 +248,7 @@ function shapeHtml(item: StyleItem): string {
     const t = tagById(item.tag);
     return `<div class="rv-tag">${t ? tagHtml(t) : ''}</div>`;
   }
+  if (item.kind === 'perk') return '<div class="rv-perk"><span class="perk-aa">Aa</span></div>';
   return `<div class="rv-pattern" data-pattern="${esc(item.id)}"></div>`;
 }
 

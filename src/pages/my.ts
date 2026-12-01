@@ -2,6 +2,7 @@
 // 実績・グミの履歴・プロフィールはこの中で重ねて開く（戻るで戻る）。設定は別のページ。
 // ショップとスタイルは、2026-11-29 にストアのタブ（ストア・ロッカー）へ移した。
 
+import { myNameStyle } from '../namestyle';
 import { achName, achievements, claimAchievements, claimableAchievements, currentStreak, type Ach } from '../achievements';
 import { api } from '../cloud/api';
 import {
@@ -81,7 +82,7 @@ function homeScreen(n: Nav, hooks: MyPageHooks): Screen {
       <button type="button" class="view-back" data-myclose aria-label="閉じる">‹</button>
       <h1>マイページ</h1>
       <button type="button" class="sns-card my-prof has-tb" data-profile>
-        ${bannerHtml({ t: currentTheme().id, p: currentPattern().id })}
+        ${bannerHtml({ t: currentTheme().id, p: currentPattern().id, ...myNameStyle() })}
         ${p ? avatar(p.icon, 56) : '<span class="av guest" style="--s:56px" aria-hidden="true"><span>？</span></span>'}
         <span class="my-prof-main">
           <span class="my-prof-name">${esc(p?.name ?? (u ? 'プロフィールを作る' : 'ゲスト'))}${tags}</span>

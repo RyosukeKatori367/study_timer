@@ -8,13 +8,13 @@ import { tagById } from './tags';
 const none = () => false;
 
 describe('グミガチャ', () => {
-  it('レア度は書いてある確率で決まる（乱数 0 → ★1、0.999 → ★5、0.9996 → ★6 豪運）', () => {
+  it('レア度は書いてある確率で決まる（乱数 0 → ★1、0.999 → ★5、0.9996 → ★6 特典）', () => {
     expect(pickRarity(() => 0)).toBe('N');
     expect(pickRarity(() => 0.5)).toBe('R');
     expect(pickRarity(() => 0.999)).toBe('UR');
     expect(pickReward(none, () => 0.999).item.rarity).toBe('UR');
     expect(pickRarity(() => 0.9996)).toBe('LEGEND');
-    expect(pickReward(none, () => 0.9996).item.name).toBe('K');
+    expect(pickReward(none, () => 0.9996).item.name).toBe('名前の文字色・フォント');
   });
   it('そのレア度のまだ持っていないものから選ぶ', () => {
     const ownedN = new Set(GACHA_ITEMS.filter((x) => x.rarity === 'N').slice(1).map((x) => x.id));
@@ -68,11 +68,11 @@ describe('グミガチャ', () => {
     const wN = (50 * left) / n;
     expect(r.rarity.N).toBeCloseTo((wN / (wN + REST)) * 99.65, 6);
   });
-  it('全部で186種類（テーマと模様が100・タグ62・期間限定9・ピックアップ15）、ベースカラー12・★5 10', () => {
-    expect(ALL_ITEMS.length).toBe(188);
-    expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND').map((x) => x.name)).toEqual(['K']);
+  it('全部で186種類（テーマと模様が100・タグ62・期間限定9・ピックアップ15）、ベースカラー12・★5 11（四字熟語10と K）・★6 は特典', () => {
+    expect(ALL_ITEMS.length).toBe(189);
+    expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND').map((x) => x.name)).toEqual(['名前の文字色・フォント']);
     expect(THEMES.filter((x) => x.rarity === 'BASE').length).toBe(12);
-    expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').length).toBe(10);
+    expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').length).toBe(11);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').every((x) => x.kind === 'tag')).toBe(true);
     expect(GACHA_ITEMS.every((x) => x.rarity !== 'BASE')).toBe(true);
   });
