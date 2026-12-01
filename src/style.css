@@ -10504,3 +10504,17 @@ button.ev-season {
 .lab-slider input {
   width: 100%;
 }
+
+/* 出た後の演出：10連のスキップ */
+.rv-skip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 14px);
+  right: 14px;
+  z-index: 2;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 13px;
+}

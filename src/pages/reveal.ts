@@ -92,6 +92,10 @@ export interface RevealOptions {
   video?: boolean;
   /** 時間と後光の調節（なければ DEFAULT_TUNE） */
   tune?: Partial<Tune>;
+  /** 最後のアイテムの演出が終わったとき（なければ「閉じる」ボタン。foot に自分でボタンを出す） */
+  onEnd?: (ctx: { host: HTMLElement; foot: HTMLElement; close: () => void }) => void;
+  /** 右上に「スキップ」を出す（10連など）。押すと演出を閉じて onSkip */
+  onSkip?: () => void;
   /** 最後のボタン「もう一度」（ラボ用） */
   again?: () => void;
   /** 閉じたとき */
@@ -122,6 +126,7 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
       </div>
       <div class="rv-flash" aria-hidden="true"></div>
       <div class="rv-foot"></div>
+      ${opts.onSkip ? '<button type="button" class="rv-skip">スキップ ›</button>' : ''}
     </div>`);
   document.body.append(host);
   const fx = new Sparks(host.querySelector('canvas')!);
@@ -134,7 +139,19 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
     opts.onClose?.();
   };
 
-  if (opts.video !== false && !reduced()) await playIntro(host, best);
+  const skipBtn = host.querySelector<HTMLElement>('.rv-skip');
+  if (skipBtn) {
+    // 下の「タップで飛ばす・次へ」に届かないように
+    skipBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    skipBtn.onclick = (e) => {
+      e.stopPropagation();
+      close();
+      opts.onSkip?.();
+    };
+  }
+
+  // 動画は ★3〜★6 だけ（star3.mp4〜star6.mp4）
+  if (opts.video !== false && !reduced() && STARS[best] >= 3) await playIntro(host, best);
   if (closed) return;
   fx.start();
 
@@ -146,8 +163,14 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
     if (!last) {
       foot.innerHTML = `<div class="rv-next">タップして次へ（${i + 1}/${results.length}）</div>`;
       await tap(host);
+      if (closed) return;
       foot.innerHTML = '';
       continue;
+    }
+    if (opts.onEnd) {
+      skipBtn?.remove();
+      opts.onEnd({ host, foot, close });
+      return;
     }
     foot.innerHTML = `
       <div class="rv-buttons">

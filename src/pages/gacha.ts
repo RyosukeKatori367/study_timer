@@ -18,7 +18,8 @@ import {
 } from '../styles';
 import { $, esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
-import { KIND_NAME, cubeSvg, jarSvg, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
+import { playReveal } from './reveal';
+import { KIND_NAME, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
 
 const ORDER: Rarity[] = ['N', 'R', 'SR', 'SSR', 'UR', 'LEGEND'];
 
@@ -33,78 +34,67 @@ const bigWin = (r: Rarity): string =>
 /** タグを付ける（スタイルのページから渡してもらう。ログインやプロフィールのことはそちらで） */
 export type SetTag = (tag: string) => Promise<void>;
 
+/** 引いたあと：★ごとの動画（あれば）→ 1つずつ出た後の演出（reveal.ts）→ 10連はまとめ。
+ *  2026-12-01 から（ユーザーの指示。前の「びんが揺れる → グミが落ちる → タップで開ける」はやめた） */
 export function openGacha(results: DrawResult[], setTag: SetTag, onDone: () => void): void {
-  const best = results.reduce<Rarity>((b, r) => (ORDER.indexOf(r.item.rarity) > ORDER.indexOf(b) ? r.item.rarity : b), 'N');
-  const host = html(`
-    <div id="gacha" class="g-shake r-${best}" role="dialog" aria-modal="true" aria-label="グミガチャ">
-      <div class="g-rays" aria-hidden="true"></div>
-      <div class="g-flash" aria-hidden="true"></div>
-      <div class="g-jar">${jarSvg()}</div>
-      <div class="g-cube">${cubeSvg(best, 120)}</div>
-      <div class="g-hint">タップして開ける</div>
-      <div class="g-result"></div>
-    </div>`);
-  document.body.append(host);
-  const set = (stage: string) => {
-    host.className = `${stage} r-${best}${results.length > 1 ? ' g-many' : ''}`;
+  const many = results.length > 1;
+  let toSummary = false;
+  const summary = () => {
+    toSummary = true;
+    showSummary(results, onDone);
   };
-  // びんが揺れる → グミが落ちてくる → タップで開ける
-  const t1 = window.setTimeout(() => set('g-drop'), 1100);
-  const t2 = window.setTimeout(() => set('g-ready'), 1900);
-  let opened = false;
-  const open = () => {
-    if (opened) return;
-    opened = true;
-    clearTimeout(t1);
-    clearTimeout(t2);
-    $('.g-result', host).innerHTML = results.length === 1 ? oneHtml(results[0]) : manyHtml(results, best);
-    paintPatterns(host, currentTheme().light);
-    set('g-open');
-    host.querySelector<HTMLElement>('[data-use]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      close();
-      const item = results[0].item;
-      if (item.kind === 'tag') return void setTag(item.tag);
-      useStyle(item);
-      toast(`「${item.name}」にしました`);
-    });
-    $('[data-close]', host).addEventListener('click', (e) => {
-      e.stopPropagation();
-      close();
-    });
-  };
-  const close = () => {
-    host.remove();
-    onDone();
-  };
-  host.addEventListener('click', () => {
-    if (host.classList.contains('g-open')) return;
-    open();
+  void playReveal(results, {
+    onSkip: many ? summary : undefined,
+    onClose: () => {
+      if (!toSummary) onDone();
+    },
+    onEnd: ({ host, foot, close }) => {
+      if (many) {
+        foot.innerHTML = '<div class="rv-next">タップしてまとめを見る</div>';
+        host.addEventListener(
+          'pointerdown',
+          () => {
+            toSummary = true;
+            close();
+            showSummary(results, onDone);
+          },
+          { once: true },
+        );
+        return;
+      }
+      const { item, dupe } = results[0];
+      foot.innerHTML = `
+        <div class="rv-buttons">
+          <button type="button" class="btn ghost" data-close>閉じる</button>
+          ${dupe ? '' : `<button type="button" class="btn primary" data-use>${item.kind === 'tag' ? '付けてみる' : '使ってみる'}</button>`}
+        </div>`;
+      foot.querySelector<HTMLElement>('[data-close]')!.onclick = close;
+      const use = foot.querySelector<HTMLElement>('[data-use]');
+      if (use)
+        use.onclick = () => {
+          close();
+          if (item.kind === 'tag') return void setTag(item.tag);
+          useStyle(item);
+          toast(`「${item.name}」にしました`);
+        };
+    },
   });
 }
 
-function oneHtml({ item, dupe, refund }: DrawResult): string {
-  const prev = previewHtml(item, true);
-  if (dupe) {
-    return `
-      <div class="g-rarity">${starsOf(item.rarity)}</div>
-      <div class="g-prev">${prev}</div>
-      <div class="g-name">${esc(item.name)}</div>
-      <div class="g-kind">もう持っていたので、<b class="g-refund">${refund}グミ</b> 返ってきました</div>
-      <div class="g-buttons"><button type="button" class="btn primary" data-close>閉じる</button></div>`;
-  }
-  return `
-    <div class="g-rarity">${starsOf(item.rarity)}</div>
-    ${bigWin(item.rarity)}
-    <div class="g-prev">${prev}</div>
-    <div class="g-name">${esc(item.name)}</div>
-    <div class="g-kind">${
-      item.kind === 'tag' ? '名前の横に出るタグです。ロッカーかプロフィールで付けられます' : `${KIND_NAME[item.kind]}が使えるようになりました`
-    }</div>
-    <div class="g-buttons">
-      <button type="button" class="btn ghost" data-close>閉じる</button>
-      <button type="button" class="btn primary" data-use>${item.kind === 'tag' ? '付けてみる' : '使ってみる'}</button>
-    </div>`;
+/** 10連のまとめ（5列×2、NEW とかぶりのお返し） */
+function showSummary(results: DrawResult[], onDone: () => void): void {
+  const best = results.reduce<Rarity>((b, r) => (ORDER.indexOf(r.item.rarity) > ORDER.indexOf(b) ? r.item.rarity : b), 'N');
+  const host = html(`
+    <div id="gacha" class="g-open g-many r-${best}" role="dialog" aria-modal="true" aria-label="グミガチャの結果">
+      <div class="g-rays" aria-hidden="true"></div>
+      <div class="g-result">${manyHtml(results, best)}</div>
+    </div>`);
+  document.body.append(host);
+  paintPatterns(host, currentTheme().light);
+  $('[data-close]', host).addEventListener('click', () => {
+    host.remove();
+    onDone();
+  });
 }
 
 function manyHtml(results: DrawResult[], best: Rarity): string {
