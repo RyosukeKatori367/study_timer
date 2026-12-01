@@ -12,7 +12,7 @@ describe('タグ', () => {
   it('ほかの人は開発者タグを付けられない', () => {
     expect(shownTag('someone', 'dev')).toBeNull();
     expect(shownTag('someone', undefined)).toBeNull();
-    expect(shownTag('someone', 'gouun')?.name).toBe('豪運');
+    expect(shownTag('someone', 'gouun')?.name).toBe('K');
     expect(shownTag('someone', 'unknown')).toBeNull();
   });
   it('古参は銀色のタグ', () => {

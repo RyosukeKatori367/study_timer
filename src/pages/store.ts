@@ -83,7 +83,7 @@ function paintShop(el: HTMLElement): void {
           : `<p class="sns-lead">${rarityTag(shopRarity)} は全部持っています</p>`
       }
     </section>
-    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。★5と★6（豪運）は交換所に出ません。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
+    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。★5と★6（K）は交換所に出ません。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
   paintPatterns(el, currentTheme().light);
   el.querySelectorAll<HTMLElement>('[data-draw]').forEach((b) => {
     b.onclick = () => {

@@ -128,7 +128,7 @@ const DESC: Record<string, (d: AchDef) => string> = {
   ガチャ: (d) => `グミガチャを ${d.target}回 引く`,
   ログイン: (d) => `ログインボーナスを ${d.target}日 もらう`,
   みんなと: (d) => (d.id === 'group' ? 'グループに入る' : 'みんなのイベントで報酬を受け取る'),
-  ひみつ: (d) => (d.id === 'secret' ? 'にじいろグミのテーマを手に入れる' : '豪運のタグを手に入れる'),
+  ひみつ: (d) => (d.id === 'secret' ? 'にじいろグミのテーマを手に入れる' : 'Kのタグを手に入れる'),
 };
 for (const d of defs) {
   d.desc = DESC[d.group](d);

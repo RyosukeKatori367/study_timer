@@ -27,7 +27,7 @@ const bigWin = (r: Rarity): string =>
   r === 'UR'
     ? '<div class="g-secret">★5！ 0.3%を引きました</div>'
     : r === 'LEGEND'
-      ? '<div class="g-secret gold">★6 豪運！ 0.05%を引きました</div>'
+      ? '<div class="g-secret gold">★6！ 0.05%を引きました</div>'
       : '';
 
 /** タグを付ける（スタイルのページから渡してもらう。ログインやプロフィールのことはそちらで） */
@@ -136,7 +136,7 @@ const RARITY_NOTE: Record<string, string> = {
   SR: 'あざやかなグラデーション・動物や理科の模様',
   SSR: '特別なグラデーション・文字や宇宙の模様',
   UR: '名前の横に出る、光が流れる四字熟語のタグ',
-  LEGEND: '名前の横に出る金色のタグ「豪運」',
+  LEGEND: '名前の横に出る金色のタグ「K」',
 };
 
 const pct = (p: number): string => (p === 0 ? '0%' : p < 0.1 ? `${p.toFixed(2)}%` : p < 1 ? `${p.toFixed(2)}%` : `${p.toFixed(1)}%`);

@@ -14,7 +14,7 @@ describe('グミガチャ', () => {
     expect(pickRarity(() => 0.999)).toBe('UR');
     expect(pickReward(none, () => 0.999).item.rarity).toBe('UR');
     expect(pickRarity(() => 0.9996)).toBe('LEGEND');
-    expect(pickReward(none, () => 0.9996).item.name).toBe('豪運');
+    expect(pickReward(none, () => 0.9996).item.name).toBe('K');
   });
   it('そのレア度のまだ持っていないものから選ぶ', () => {
     const ownedN = new Set(GACHA_ITEMS.filter((x) => x.rarity === 'N').slice(1).map((x) => x.id));
@@ -70,7 +70,7 @@ describe('グミガチャ', () => {
   });
   it('全部で186種類（テーマと模様が100・タグ62・期間限定9・ピックアップ15）、ベースカラー12・★5 10', () => {
     expect(ALL_ITEMS.length).toBe(186);
-    expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND').map((x) => x.name)).toEqual(['豪運']);
+    expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND').map((x) => x.name)).toEqual(['K']);
     expect(THEMES.filter((x) => x.rarity === 'BASE').length).toBe(12);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').length).toBe(10);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').every((x) => x.kind === 'tag')).toBe(true);

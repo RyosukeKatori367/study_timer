@@ -222,7 +222,7 @@ export async function offerExchange(item: StyleItem): Promise<boolean> {
       toast(s ? `${s.kind === 'pickup' ? 'ピックアップガチャ' : '期間限定ガチャ'}で出ます（${md(s.end)}まで）` : '期間限定でした（今は手に入りません）');
       return false;
     }
-    toast(item.rarity === 'UR' ? '★5はグミガチャでだけ出ます（0.3%）' : '豪運（★6）はグミガチャでだけ出ます（0.05%）');
+    toast(item.rarity === 'UR' ? '★5はグミガチャでだけ出ます（0.3%）' : 'K（★6）はグミガチャでだけ出ます（0.05%）');
     return false;
   }
   const have = balance();

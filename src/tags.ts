@@ -20,7 +20,7 @@ export interface TagDef {
 
 export const TAGS: TagDef[] = [
   { id: 'dev', name: '開発者', look: 'dev' },
-  { id: 'gouun', name: '豪運', look: 'gold' },
+  { id: 'gouun', name: 'K', look: 'gold' },
   // ★5（グミガチャ 0.3%、2026-11-30）：四字熟語。暗い地に色の光が流れ、前に ✦
   { id: 'ur-keisetsu', name: '蛍雪之功', look: 'ur-firefly' },
   { id: 'ur-ihen', name: '韋編三絶', look: 'ur-scroll' },

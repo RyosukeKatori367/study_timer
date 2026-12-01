@@ -180,7 +180,7 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="g1">ガチャ 1回（SSR）</button>
       <button type="button" class="btn dark" data-show="g10">ガチャ 10回</button>
       <button type="button" class="btn dark" data-show="ur">ガチャ 1回（★5）</button>
-      <button type="button" class="btn dark" data-show="legend">ガチャ 1回（豪運）</button>
+      <button type="button" class="btn dark" data-show="legend">ガチャ 1回（★6 K）</button>
     </div>
     <h2 class="lab-h">出た後の演出（新しい案）</h2>
     <p class="lab-note">シルエットが大きいところから出る → 後光・粒・光の筋 → 色が付いて、名前と星。下の「調節」で時間や後光を変えられます。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5・★6 はタグしかありません</p>
