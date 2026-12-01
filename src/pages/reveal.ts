@@ -84,8 +84,8 @@ export const DEFAULT_TUNE: Tune = {
   shardSize: 100,
 };
 
-/** 星ごとの動画の場所（まだないものは飛ばす） */
-export const introVideoUrl = (r: Rarity): string => `${import.meta.env.BASE_URL}gacha/star${STARS[r]}.mp4`;
+/** 星ごとの動画の場所（まだないものは飛ばす）。★1・★2 も ★3 の動画（2026-12-01、ユーザーの指示） */
+export const introVideoUrl = (r: Rarity): string => `${import.meta.env.BASE_URL}gacha/star${Math.max(3, STARS[r])}.mp4`;
 
 export interface RevealOptions {
   /** 前に動画を流す（既定 true。ないときは自動で飛ばす） */
@@ -150,8 +150,8 @@ export async function playReveal(results: DrawResult[], opts: RevealOptions = {}
     };
   }
 
-  // 動画は ★3〜★6 だけ（star3.mp4〜star6.mp4）
-  if (opts.video !== false && !reduced() && STARS[best] >= 3) await playIntro(host, best);
+  // 動画は star3.mp4〜star6.mp4（★1・★2 は star3）
+  if (opts.video !== false && !reduced()) await playIntro(host, best);
   if (closed) return;
   fx.start();
 
