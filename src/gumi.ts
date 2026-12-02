@@ -8,7 +8,8 @@
 // キーの形
 //   b:open           開店記念
 //   l:<日付>          ログインボーナス           L:<日付>  7日連続のおまけ
-//   s                 勉強ボーナス（3時間ごとに30。累計の分をまとめて1件、増えるだけ）
+//   s                 勉強ボーナス（前の額。3時間ごとに30。2026-12-02 からは増えない）
+//   S                 勉強ボーナス（3時間ごとに100。s で払った時間のあとの分をまとめて1件、増えるだけ）
 //   d:<日付>:<id>     今日のクエスト             D:<日付>  今日のクエストを全部
 //   w:<週>:<id>       今週の目標
 //   e:<シーズン>:<時間> みんなのイベント（e:c1s1:100）
@@ -32,9 +33,11 @@ export const LOGIN_BONUS = 120;
 export const STREAK_BONUS = 120;
 export const STREAK_DAYS = 7;
 export const OPEN_BONUS = 300;
-/** 勉強ボーナス：累計の勉強時間 STUDY_BLOCK ごとに STUDY_BONUS */
+/** 勉強ボーナス：累計の勉強時間 STUDY_BLOCK ごとに STUDY_BONUS（2026-12-02 にユーザーの指示で 30 → 100） */
 export const STUDY_BLOCK = 3 * HOUR;
-export const STUDY_BONUS = 30;
+export const STUDY_BONUS = 100;
+/** 前の額（台帳 s は前の額で払った分の合計。そこまでの時間は前の額のまま、そのあとの時間を新しい額で S に払う） */
+const OLD_STUDY_BONUS = 30;
 
 // 台帳には、グミのほかに次のものも入れる（グミの残高には数えない。端末どうしの合わせ方が同じなので）
 //   c:<ガチャの id> かけら（かぶり1回で20）／ C:<アイテムの id> かけらで交換（-2000）／ h:<ガチャの id>:<何回目> ★5以上が出た（0。天井を数えるため）
@@ -173,10 +176,13 @@ export const nextStudyBonusIn = (): number => STUDY_BLOCK - (totalStudyMs() % ST
  * 記録を消しても、もらった分は減らさない（また同じ時間をこえるまで増えない）
  */
 export function syncStudyBonus(): number {
-  const want = Math.floor(totalStudyMs() / STUDY_BLOCK) * STUDY_BONUS;
-  const have = settings.gumi.s ?? 0;
+  const blocks = Math.floor(totalStudyMs() / STUDY_BLOCK);
+  // 前の額で払った分（s）はそのまま。新しい時間ぶんだけ新しい額（S）
+  const paidOld = Math.floor((settings.gumi.s ?? 0) / OLD_STUDY_BONUS);
+  const want = Math.max(0, blocks - paidOld) * STUDY_BONUS;
+  const have = settings.gumi.S ?? 0;
   if (want <= have) return 0;
-  addEntries({ s: want });
+  addEntries({ S: want });
   return want - have;
 }
 
@@ -209,7 +215,9 @@ export function entryLabel(key: string, names: (key: string) => string | undefin
     case 'L':
       return item('7日連続ボーナス', md(a));
     case 's':
-      return item(`勉強ボーナス（累計 ${(amount / STUDY_BONUS) * 3}時間ぶん）`);
+      return item(`勉強ボーナス（累計 ${(amount / OLD_STUDY_BONUS) * 3}時間ぶん・1回30）`);
+    case 'S':
+      return item(`勉強ボーナス（${(amount / STUDY_BONUS) * 3}時間ぶん・1回${STUDY_BONUS}）`);
     case 'd':
       return item(named ? `今日のクエスト「${named}」` : '今日のクエスト', md(a));
     case 'D':
