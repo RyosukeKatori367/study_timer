@@ -16,6 +16,7 @@ import { tagById } from './tags';
 import { initEventPage } from './pages/event';
 import { applyFesChrome } from './pages/fes';
 import { installSfx } from './sfx';
+import { installMusic } from './music';
 import { maybeFesIntro } from './pages/fes-intro';
 import { fesClaimable } from './fes';
 import { initMyPage, myHome } from './pages/my';
@@ -48,6 +49,8 @@ const litOf = (name: ViewName): ViewName | '' =>
 
 // 効果音（最初のタップで準備する・ボタンの音）
 installSfx();
+// ロビーの音楽（計測中の画面以外）
+installMusic();
 
 // オフラインでも動くようにする。新しい版を公開したら自動で入れ替わる
 registerSW({ immediate: true });

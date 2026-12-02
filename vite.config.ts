@@ -33,6 +33,22 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: { cacheName: 'help-images', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } },
           },
+          // ロビーの音楽の一覧（オフラインでは前に読んだもの）
+          {
+            urlPattern: /\/music\/music\.json/,
+            handler: 'NetworkFirst',
+            options: { cacheName: 'lobby-music-list', networkTimeoutSeconds: 4 },
+          },
+          // ロビーの音楽（2026-12-02）。一度流れた曲だけ保存
+          {
+            urlPattern: /\/music\/.*\.(mp3|m4a|aac|ogg|wav)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lobby-music',
+              expiration: { maxEntries: 30 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           // ガチャの動画（2026-12-01、ユーザーが「一度流れたものだけ保存」を選んだ）。丸ごと読んだもの（200）だけ保存
           {
             urlPattern: /\/gacha\/star\d\.mp4/,

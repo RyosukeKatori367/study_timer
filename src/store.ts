@@ -60,6 +60,9 @@ export interface Settings {
   lapSound: boolean;
   /** 効果音（ボタン・ガチャ・演出。src/sfx.ts） */
   sfx: boolean;
+  /** ロビーの音楽（src/music.ts。'auto' はいちばん上の曲、'none' は流さない）と音量 0〜1 */
+  bgm: string;
+  bgmVol: number;
   /** 計測中にアプリから離れた回数と時間を記録する */
   leaveTrack: boolean;
 
@@ -151,6 +154,8 @@ const DEFAULTS: Settings = {
   finishHold: true,
   lapSound: false,
   sfx: true,
+  bgm: 'auto',
+  bgmVol: 0.5,
   leaveTrack: false,
   dayBoundaryMin: 0,
   weekStartsOn: 1,

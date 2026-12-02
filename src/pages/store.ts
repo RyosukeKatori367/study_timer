@@ -1,6 +1,8 @@
 // ストアのタブ。左右にスワイプして「ストア（ガチャ・交換所）」と「ロッカー（着替え）」を行き来する。
 // ロッカーのジャンルのボタンは、今使っているもの（テーマ・模様・タグ・計測画面）の見た目にする。
 
+import { cachedTracks, currentTrack, loadTracks } from '../music';
+import { eqHtml, jacketHtml, openMusic } from './music';
 import { NAME_PERK, myNameStyle } from '../namestyle';
 import { openNameStyle } from './namestyle';
 import { api } from '../cloud/api';
@@ -126,6 +128,8 @@ function paintShop(el: HTMLElement): void {
 // ---- ロッカー（着替え） ----
 
 function paintLocker(el: HTMLElement): void {
+  // 曲の一覧をまだ読んでいなければ、読んでから描き直す
+  if (!cachedTracks().length) void loadTracks().then((t) => t.length && el.isConnected && paintLocker(el));
   const theme = currentTheme();
   const pattern = currentPattern();
   const face = faceById(settings.face);
@@ -159,6 +163,10 @@ function paintLocker(el: HTMLElement): void {
         <span class="lk-nsbox"><span class="sns-row-title">${esc(api.cachedProfile()?.name ?? 'Aa')}</span></span>
         <span class="lk-label"><b>名前の色・字体</b><small>${nsOwned ? '★6 の特典' : `${LOCK} ★6 の特典（かけら◆${fmtGumi(KAKERA_UR_PRICE)}でも）`}</small></span>
       </button>
+      <button type="button" class="lk-tile lk-bgm" data-genre="music" aria-label="ロビーの音楽">
+        <span class="lk-bgmbox">${jacketHtml(currentTrack(), cachedTracks().indexOf(currentTrack()!), 64)}${currentTrack() ? eqHtml() : ''}</span>
+        <span class="lk-label"><b>BGM</b><small>${esc(currentTrack()?.name ?? 'なし')}</small></span>
+      </button>
     </div>
     <p class="settings-foot">押すと、そのジャンルの一覧を開きます。ボタンは、今使っているものの見た目です</p>`;
   paintBanners(el);
@@ -169,6 +177,7 @@ function paintLocker(el: HTMLElement): void {
       const g = b.dataset.genre!;
       if (g === 'run') openRunCfg('store');
       else if (g === 'namestyle') openNameStyle();
+      else if (g === 'music') openMusic();
       else openGenre(g as 'theme' | 'pattern' | 'tag');
     };
   });

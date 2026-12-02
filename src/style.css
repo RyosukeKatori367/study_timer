@@ -11688,3 +11688,164 @@ button.ev-season {
 .fes-roster-more {
   width: 100%;
 }
+
+/* ===== ロビーの音楽（2026-12-02） ===== */
+.bgm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bgm-list {
+  padding: 4px 0;
+}
+.bgm-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  background: none;
+  color: #fff;
+  text-align: left;
+}
+.bgm-row + .bgm-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.bgm-row[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.05);
+}
+.bgm-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bgm-main b {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bgm-main small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.bgm-check {
+  color: var(--light);
+  font-weight: 800;
+}
+.bgm-empty {
+  margin: 8px 14px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bgm-vol {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.bgm-vol input {
+  flex: 1;
+}
+.bgm-vol b {
+  width: 30px;
+  text-align: right;
+  font-size: 13px;
+}
+/* ジャケット：色の四角の後ろからレコードがのぞく */
+.bgm-jacket {
+  position: relative;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  margin-right: calc(var(--s) * 0.25);
+}
+.bgm-jacket::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 45%, #000));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.bgm-jacket.none::before {
+  background: #2a2a2a;
+}
+.bgm-disc {
+  position: absolute;
+  top: 6%;
+  left: 30%;
+  width: 88%;
+  height: 88%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0 14%, #111 15% 22%, #1c1c1c 23% 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.bgm-jacket.none .bgm-disc {
+  display: none;
+}
+.bgm-note {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--s) * 0.42);
+  color: rgba(255, 255, 255, 0.9);
+}
+.bgm-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.bgm-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--light);
+  transform-origin: bottom;
+  animation: bgm-eq 0.9s ease-in-out infinite;
+}
+.bgm-eq i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.bgm-eq i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.bgm-eq i:nth-child(4) {
+  animation-delay: -0.15s;
+}
+@keyframes bgm-eq {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bgm-eq i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+}
+/* ロッカーのタイル */
+.lk-bgmbox {
+  position: absolute;
+  inset: 0 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.lk-bgmbox .bgm-eq {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+}
