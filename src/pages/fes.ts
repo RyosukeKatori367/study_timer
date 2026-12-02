@@ -58,8 +58,6 @@ let flushTimer = 0;
 let used = 0;
 let usedLoaded = false;
 let host: HTMLElement | null = null;
-/** 参加者を全員出す */
-let rosterOpen = false;
 let openLoginFn: () => void = () => undefined;
 
 const today = (): string => dateKey(Date.now(), settings.dayBoundaryMin);
@@ -361,12 +359,12 @@ function rosterHtml(f: Fes): string {
   if (!members?.length) return '';
   const list = withMe(f, members);
   return `
-    <h2 class="group-head">参加者（${list.length}人）</h2>
+    <h2 class="group-head">陣営のトップ3（参加 ${list.length}人）</h2>
     <div class="fes-roster">
       ${f.teams
         .map((t) => {
           const all = list.filter((m) => m.team === t.id).sort((x, y) => y.ms - x.ms);
-          const top = rosterOpen ? all : all.slice(0, 5);
+          const top = all.slice(0, 3);
           return `<section class="sns-card" style="--c:${t.color}">
             <div class="fes-roster-head">${esc(t.name)}<span>${all.length}人</span></div>
             ${
@@ -386,8 +384,7 @@ function rosterHtml(f: Fes): string {
           </section>`;
         })
         .join('')}
-    </div>
-    ${list.some((m, _i, a) => a.filter((x) => x.team === m.team).length > 5) ? `<button type="button" class="btn ghost fes-roster-more" data-fes-roster>${rosterOpen ? '上位5人だけにする' : '全員を見る'}</button>` : ''}`;
+    </div>`;
 }
 
 function rewardsHtml(f: Fes, s: FesScore | null): string {
@@ -494,10 +491,6 @@ function bind(f: Fes): void {
       }
       render(f);
     };
-  });
-  root.querySelector<HTMLElement>('[data-fes-roster]')?.addEventListener('click', () => {
-    rosterOpen = !rosterOpen;
-    render(f);
   });
   root.querySelector<HTMLElement>('[data-fes-claim]')?.addEventListener('click', () => {
     const s = score(f);

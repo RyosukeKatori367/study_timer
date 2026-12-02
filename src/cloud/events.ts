@@ -5,7 +5,7 @@
 import { dateKey } from './model';
 import { cloudUser } from './account';
 import { fb } from './firebase';
-import { TOP_RANK, addDayKey, inSeason, prevSeason, seasonAt, seasonsUntil, type Season } from '../seasons';
+import { TOP_RANK, addDayKey, inBoard, inSeason, monthBoardId, prevSeason, seasonAt, seasonsUntil, weekBoardId, type Season } from '../seasons';
 import { addEntries, hasEntry } from '../gumi';
 import { getSessions, settings } from '../store';
 import { cachedProfile, getProfile } from './profile';
@@ -51,17 +51,32 @@ function live(): Season[] {
   return [cur, prev].filter((s): s is Season => s !== null);
 }
 
-/** 今のシーズンとひとつ前の自分の合計を送る（前に送った値と同じなら送らない）。送ったら true */
+/** 週間・月間（今と、ひとつ前）の自分の合計 */
+function boardTotals(): [string, number][] {
+  const day = today();
+  const ids = [weekBoardId(day), weekBoardId(addDayKey(day, -7)), monthBoardId(day), monthBoardId(addDayKey(`${day.slice(0, 8)}01`, -1))];
+  const sums = new Map(ids.map((id) => [id, 0]));
+  for (const x of getSessions()) {
+    const d = dateKey(x.start, settings.dayBoundaryMin);
+    for (const id of ids) if (inBoard(id, d)) sums.set(id, sums.get(id)! + x.studyMs);
+  }
+  return [...sums];
+}
+
+/** 今のシーズンとひとつ前、週間・月間の自分の合計を送る（前に送った値と同じなら送らない）。送ったら true */
 export async function publishEvent(): Promise<boolean> {
   const u = cloudUser();
   if (!u) return false;
-  const seasons = live();
+  const seasons = live().map((s) => ({ id: s.id }));
+  const boards = boardTotals();
+  seasons.push(...boards.map(([id]) => ({ id })));
   const prev = readPub();
   const sent = prev?.uid === u.uid ? prev.m : {};
   const who = await shownAs();
   // 名前を変えた・出さないにしたときも送り直す
   const sig = (ms: number) => `${ms}|${who ? `${who.name}|${who.icon.c}|${who.icon.h}|${who.icon.img ? 1 : 0}|${who.tag ?? ''}` : '-'}`;
-  const todo = seasons.map((s) => [s.id, seasonTotal(s)] as const).filter(([id, ms]) => ms > 0 && sig(ms) !== sent[id]);
+  const totals = new Map<string, number>([...live().map((s) => [s.id, seasonTotal(s)] as [string, number]), ...boards]);
+  const todo = [...totals].filter(([id, ms]) => ms > 0 && sig(ms) !== sent[id]);
   if (todo.length === 0) return false;
   const { db, F } = await fb();
   for (const [id, ms] of todo) {
@@ -69,6 +84,8 @@ export async function publishEvent(): Promise<boolean> {
     try {
       await F.setDoc(ref, { ms, ...(who ?? {}), updatedAt: F.serverTimestamp() });
     } catch (e) {
+      // 週間・月間はルールが古いと書けない（貼り直すまで送らない）
+      if (/^[wm]/.test(id)) continue;
       // ルールが古いと名前を入れられないので、合計だけ送る
       if ((e as { code?: string }).code !== 'permission-denied' || !who) throw e;
       await F.setDoc(ref, { ms, updatedAt: F.serverTimestamp() });

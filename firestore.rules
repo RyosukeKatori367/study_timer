@@ -381,7 +381,8 @@ service cloud.firestore {
     match /events/{season}/users/{uid} {
       allow read: if signedIn();
       allow create, update: if isMe(uid)
-        && season.matches('^c[0-9]+s[0-9]+$')
+        // シーズン（c1s1）と、週間（w20261130、月曜の日付）・月間（m202612）のランキング（2026-12-02）
+        && season.matches('^(c[0-9]+s[0-9]+|w[0-9]{8}|m[0-9]{6})$')
         && request.resource.data.keys().hasOnly(['ms', 'updatedAt', 'name', 'icon', 'tag'])
         // 貢献度ランキングに出す名前とアイコン（出さない人は入れない）
         && (!('name' in request.resource.data) || validName(request.resource.data.name))

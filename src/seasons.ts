@@ -73,6 +73,36 @@ const DEFAULT_DAYS = 40;
 const DEFAULT_GOAL_H = 2000;
 
 /** '2026-11-28' の n 日後 */
+// ---- 週間・月間のランキング（2026-12-02、ユーザーの希望。events/{id}/users に入れる） ----
+
+/** その日の週（月曜はじまり。全員そろえるので、週の始まりの設定は使わない）の id：'w20261130' */
+export function weekBoardId(day: string): string {
+  const d = new Date(`${day}T12:00:00`);
+  const back = (d.getDay() + 6) % 7;
+  return `w${addDayKey(day, -back).replace(/-/g, '')}`;
+}
+
+/** その日の月の id：'m202612' */
+export const monthBoardId = (day: string): string => `m${day.slice(0, 4)}${day.slice(5, 7)}`;
+
+/** 週・月の id に入る日か */
+export function inBoard(id: string, day: string): boolean {
+  if (id.startsWith('w')) return weekBoardId(day) === id;
+  if (id.startsWith('m')) return monthBoardId(day) === id;
+  return false;
+}
+
+/** 週・月の id の期間（表示用：'12/1〜12/7'） */
+export function boardRange(id: string): string {
+  if (id.startsWith('w')) {
+    const start = `${id.slice(1, 5)}-${id.slice(5, 7)}-${id.slice(7, 9)}`;
+    const end = addDayKey(start, 6);
+    const f = (k: string) => `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))}`;
+    return `${f(start)}〜${f(end)}`;
+  }
+  return `${id.slice(1, 5)}年${Number(id.slice(5, 7))}月`;
+}
+
 export function addDayKey(key: string, n: number): string {
   const d = new Date(`${key}T12:00:00`);
   d.setDate(d.getDate() + n);

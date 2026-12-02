@@ -40,6 +40,9 @@ function fill(btn: HTMLElement): void {
 
 const views: HTMLElement[] = [];
 
+const TROPHY =
+  '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg>';
+
 function ensure(view: HTMLElement): void {
   let btn = view.querySelector<HTMLButtonElement>(':scope > .me-btn');
   if (!btn) {
@@ -49,6 +52,15 @@ function ensure(view: HTMLElement): void {
     view.prepend(btn);
   }
   fill(btn);
+  // 右どなりにランキング（2026-12-02、ユーザーの希望）
+  if (!view.querySelector(':scope > .rank-btn')) {
+    const r = document.createElement('button');
+    r.type = 'button';
+    r.className = 'rank-btn';
+    r.setAttribute('aria-label', 'ランキング');
+    r.innerHTML = TROPHY;
+    btn.after(r);
+  }
 }
 
 /** 自分のアイコンを出すタブ（view）と、押したときに開くもの */
@@ -59,11 +71,13 @@ export function initMeButtons(list: HTMLElement[], open: () => void): void {
     ensure(v);
     // 中身を描き直してボタンが消えたら、付け直す
     new MutationObserver(() => {
-      if (!v.querySelector(':scope > .me-btn')) ensure(v);
+      if (!v.querySelector(':scope > .me-btn') || !v.querySelector(':scope > .rank-btn')) ensure(v);
     }).observe(v, { childList: true });
   }
   document.addEventListener('click', (e) => {
-    if ((e.target as Element | null)?.closest?.('.me-btn')) open();
+    const t = e.target as Element | null;
+    if (t?.closest?.('.me-btn')) open();
+    else if (t?.closest?.('.rank-btn')) void import('./ranking').then((m) => m.openRanking());
   });
 }
 

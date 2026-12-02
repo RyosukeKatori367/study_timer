@@ -9265,7 +9265,8 @@ button.ev-season {
 .store-top {
   flex: none;
   height: 40px;
-  padding: 0 64px;
+  /* 左は自分のアイコンとランキングのボタンのぶん */
+  padding: 0 14px 0 102px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -11891,4 +11892,73 @@ button.ev-season {
   justify-content: center;
   border: 2px dashed rgba(255, 255, 255, 0.25);
   font-size: 22px;
+}
+
+/* ===== ランキング（2026-12-02） ===== */
+.rank-btn {
+  position: absolute;
+  top: calc(var(--pad-top) + 2px);
+  left: 56px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid #5a5a5a;
+  color: #f2c94c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rank-btn:active {
+  background: #262626;
+}
+.rkp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rkp-seg {
+  width: 100%;
+}
+.rkp-period {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.rkp-period b {
+  flex: 1;
+  text-align: center;
+}
+.rkp-period > span,
+.rkp-nav {
+  width: 36px;
+  height: 36px;
+}
+.rkp-nav {
+  border-radius: 50%;
+  background: #1e1e1e;
+  color: #fff;
+  font-size: 20px;
+}
+.rkp-nav:disabled {
+  opacity: 0.25;
+}
+.rkp-list {
+  padding: 6px 16px;
+}
+.rkp-opt {
+  padding: 4px 16px;
+}
+.rkp-opt .rk-opt {
+  margin: 0;
+  padding: 8px 0;
+  border-top: none;
+}
+/* 左上のボタンが2つになったので（2026-12-02）、長い「ストップウォッチ」は左右のボタンのあいだに収める */
+.page[data-mode='stopwatch'] > h1 {
+  font-size: min(34px, calc((100cqw - 196px) / 8));
+  white-space: nowrap;
 }
