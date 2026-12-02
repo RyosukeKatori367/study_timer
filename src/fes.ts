@@ -3,7 +3,7 @@
 //   2. 陣取り：勉強した時間ぶん盤面を塗れる。最後に多く塗っていた陣営の勝ち（人数の少ない陣営ほど1時間で多く塗れる）
 //   3. 2時間達成率：フェスの日ごとに「その日2時間以上勉強した人の割合」の平均
 // 陣営は参加するときに自分で選ぶ（あとから変えられない）。参加は joinUntil まで。勉強時間はフェスの初日から数えるので、遅れて参加しても損はしない。
-// 手入力の記録は数えない（あとから入れられるので）。
+// 手入力の記録も数える（2026-12-02、ユーザーの指示。最初は数えなかった）。
 // データは fes/{id}/users/{uid}（陣営・合計・日ごと・塗った数）と fes/{id}/board/map（盤面）。src/cloud/fes.ts
 
 import { dateKey } from './cloud/model';
@@ -117,12 +117,12 @@ export function fesDays(f: Fes): string[] {
 /** 今日までのフェスの日（始まる前は空、終わったら全部） */
 export const daysSoFar = (f: Fes, today: string): string[] => fesDays(f).filter((d) => d <= today);
 
-/** この端末の記録の、フェス中の合計と日ごと（手入力は数えない） */
+/** この端末の記録の、フェス中の合計と日ごと（手入力も入れる） */
 export function myFesStats(f: Fes): { ms: number; days: Record<string, number> } {
   const days: Record<string, number> = {};
   let ms = 0;
   for (const x of getSessions()) {
-    if (x.mode === 'manual' || x.studyMs <= 0) continue;
+    if (x.studyMs <= 0) continue;
     const d = dateKey(x.start, settings.dayBoundaryMin);
     if (d < f.firstDay || d > f.lastDay) continue;
     days[d] = (days[d] ?? 0) + x.studyMs;

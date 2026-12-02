@@ -58,6 +58,8 @@ let flushTimer = 0;
 let used = 0;
 let usedLoaded = false;
 let host: HTMLElement | null = null;
+/** 参加者を全員出す */
+let rosterOpen = false;
 let openLoginFn: () => void = () => undefined;
 
 const today = (): string => dateKey(Date.now(), settings.dayBoundaryMin);
@@ -224,6 +226,7 @@ function heroHtml(f: Fes, s: FesScore | null): string {
       ${sc}
       ${win ? `<div class="fes-winner" style="--w:${win.color}">🏆 ${esc(win.name)}の優勝！</div>` : ph === 'result' && s ? '<div class="fes-winner">引き分け</div>' : ''}
       <div class="fes-status">${status}</div>
+      ${members ? `<div class="fes-people">参加 <b>${withMe(f, members).length}人</b>（${f.teams.map((t) => `<span style="color:${t.color}">${esc(t.name)} ${withMe(f, members!).filter((m) => m.team === t.id).length}人</span>`).join('・')}）</div>` : ''}
       <div class="fes-period">${md(f.start)}〜${md(f.end - 1)}・参加は${md(f.joinUntil - 1)}まで</div>
     </section>`;
 }
@@ -358,16 +361,14 @@ function rosterHtml(f: Fes): string {
   if (!members?.length) return '';
   const list = withMe(f, members);
   return `
-    <h2 class="group-head">陣営のエース</h2>
+    <h2 class="group-head">参加者（${list.length}人）</h2>
     <div class="fes-roster">
       ${f.teams
         .map((t) => {
-          const top = list
-            .filter((m) => m.team === t.id)
-            .sort((x, y) => y.ms - x.ms)
-            .slice(0, 5);
+          const all = list.filter((m) => m.team === t.id).sort((x, y) => y.ms - x.ms);
+          const top = rosterOpen ? all : all.slice(0, 5);
           return `<section class="sns-card" style="--c:${t.color}">
-            <div class="fes-roster-head">${esc(t.name)}</div>
+            <div class="fes-roster-head">${esc(t.name)}<span>${all.length}人</span></div>
             ${
               top.length
                 ? top
@@ -385,7 +386,8 @@ function rosterHtml(f: Fes): string {
           </section>`;
         })
         .join('')}
-    </div>`;
+    </div>
+    ${list.some((m, _i, a) => a.filter((x) => x.team === m.team).length > 5) ? `<button type="button" class="btn ghost fes-roster-more" data-fes-roster>${rosterOpen ? '上位5人だけにする' : '全員を見る'}</button>` : ''}`;
 }
 
 function rewardsHtml(f: Fes, s: FesScore | null): string {
@@ -404,7 +406,7 @@ function rulesHtml(f: Fes): string {
       <ul>
         <li>${esc(f.teams[0].name)}と${esc(f.teams[1].name)}に分かれて、3つの部門で競います。勝った部門が多い陣営が優勝（同じなら1人あたりの勉強時間）</li>
         <li>陣営は参加するときに自分で選びます（${md(f.joinUntil - 1)}まで、あとから変えられません）。参加すると陣営のタグがもらえます</li>
-        <li>勉強時間は ${md(f.start)} から数えます。遅れて参加しても、それまでの勉強も入ります。手入力の記録は数えません</li>
+        <li>勉強時間は ${md(f.start)} から数えます。遅れて参加しても、それまでの勉強も入ります。手入力の記録も入ります</li>
         <li>陣取り：1時間勉強するごとにマスを塗れます。人数の少ない陣営ほど1時間で多く塗れます。ほかの陣営のマスも塗り返せます</li>
         <li>報酬：フェス中に1時間以上勉強した人に ${fmtGumi(FES_JOIN_REWARD)}グミ。優勝した陣営の人に +${fmtGumi(FES_WIN_REWARD)}グミと「期末フェス優勝」タグ</li>
       </ul>
@@ -492,6 +494,10 @@ function bind(f: Fes): void {
       }
       render(f);
     };
+  });
+  root.querySelector<HTMLElement>('[data-fes-roster]')?.addEventListener('click', () => {
+    rosterOpen = !rosterOpen;
+    render(f);
   });
   root.querySelector<HTMLElement>('[data-fes-claim]')?.addEventListener('click', () => {
     const s = score(f);
