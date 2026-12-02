@@ -11849,3 +11849,46 @@ button.ev-season {
   right: 12px;
   top: 10px;
 }
+.bgm-row-wrap {
+  display: flex;
+  align-items: center;
+}
+.bgm-row-wrap + .bgm-row-wrap,
+.bgm-list > .bgm-add {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.bgm-row-wrap .bgm-row {
+  flex: 1;
+  min-width: 0;
+}
+.bgm-more {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+}
+.bgm-add {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  color: var(--light);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bgm-add-plus {
+  width: 52px;
+  height: 52px;
+  margin-right: 13px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgba(255, 255, 255, 0.25);
+  font-size: 22px;
+}

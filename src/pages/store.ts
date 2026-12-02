@@ -1,7 +1,7 @@
 // ストアのタブ。左右にスワイプして「ストア（ガチャ・交換所）」と「ロッカー（着替え）」を行き来する。
 // ロッカーのジャンルのボタンは、今使っているもの（テーマ・模様・タグ・計測画面）の見た目にする。
 
-import { cachedTracks, currentTrack, loadTracks } from '../music';
+import { cachedMine, cachedTracks, currentTrack, loadTracks } from '../music';
 import { eqHtml, jacketHtml, openMusic } from './music';
 import { NAME_PERK, myNameStyle } from '../namestyle';
 import { openNameStyle } from './namestyle';
@@ -129,7 +129,7 @@ function paintShop(el: HTMLElement): void {
 
 function paintLocker(el: HTMLElement): void {
   // 曲の一覧をまだ読んでいなければ、読んでから描き直す
-  if (!cachedTracks().length) void loadTracks().then((t) => t.length && el.isConnected && paintLocker(el));
+  if (!cachedTracks().length && !cachedMine().length) void loadTracks().then((t) => (t.length || cachedMine().length) && el.isConnected && paintLocker(el));
   const theme = currentTheme();
   const pattern = currentPattern();
   const face = faceById(settings.face);

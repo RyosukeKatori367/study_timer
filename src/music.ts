@@ -7,6 +7,7 @@
 // - 曲は丸ごと読んでから流す（Service Worker が端末に保存して、オフラインでも流れる）
 
 import { audioCtx } from './audio';
+import { listMine, mineBlob } from './mymusic';
 import { settings } from './store';
 
 export interface Track {
@@ -18,6 +19,8 @@ export interface Track {
   artist?: string;
   /** ジャケットの色（任意） */
   color?: string;
+  /** 自分の曲（この端末の中だけ。src/mymusic.ts） */
+  mine?: boolean;
 }
 
 /** settings.bgm の値：'auto' は一覧のいちばん上の曲、'none' は流さない */
@@ -28,9 +31,23 @@ const base = (): string => `${import.meta.env.BASE_URL}music/`;
 
 let tracks: Track[] | null = null;
 let loading: Promise<Track[]> | null = null;
+let mine: Track[] | null = null;
 
-/** 曲の一覧（public/music/music.json） */
-export function loadTracks(): Promise<Track[]> {
+/** 自分の曲を読み直す（足した・消した・名前を変えたあと） */
+export async function reloadMine(): Promise<Track[]> {
+  mine = (await listMine()).map((m) => ({ id: m.id, name: m.name, file: '', mine: true }));
+  return mine;
+}
+
+export const cachedMine = (): Track[] => mine ?? [];
+
+/** 曲の一覧（public/music/music.json と自分の曲） */
+export async function loadTracks(): Promise<Track[]> {
+  if (!mine) await reloadMine();
+  return loadShared();
+}
+
+function loadShared(): Promise<Track[]> {
   if (tracks) return Promise.resolve(tracks);
   loading ??= fetch(`${base()}music.json`, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : []))
@@ -47,11 +64,12 @@ export function loadTracks(): Promise<Track[]> {
   return loading;
 }
 
+/** みんなの曲（public/music） */
 export const cachedTracks = (): Track[] => tracks ?? [];
 
 /** 今選んでいる曲（なし・まだ一覧を読んでいないときは undefined） */
 export function currentTrack(): Track | undefined {
-  const list = cachedTracks();
+  const list = [...cachedTracks(), ...cachedMine()];
   const id = settings.bgm || BGM_AUTO;
   if (id === BGM_NONE) return undefined;
   if (id === BGM_AUTO) return list[0];
@@ -114,9 +132,15 @@ async function load(t: Track): Promise<string | null> {
   if (fetching === t.id) return null;
   fetching = t.id;
   try {
-    const res = await fetch(`${base()}${encodeURIComponent(t.file)}`);
-    if (!res.ok) throw new Error(String(res.status));
-    const url = URL.createObjectURL(await res.blob());
+    let blob: Blob | null;
+    if (t.mine) blob = await mineBlob(t.id);
+    else {
+      const res = await fetch(`${base()}${encodeURIComponent(t.file)}`);
+      if (!res.ok) throw new Error(String(res.status));
+      blob = await res.blob();
+    }
+    if (!blob) throw new Error('なし');
+    const url = URL.createObjectURL(blob);
     blobs.set(t.id, url);
     return url;
   } catch (e) {
@@ -136,7 +160,7 @@ export function syncMusic(): Promise<void> {
 }
 
 async function doSync(): Promise<void> {
-  if (!tracks) await loadTracks();
+  if (!tracks || !mine) await loadTracks();
   const want = shouldPlay() ? currentTrack() : undefined;
   if (!want) {
     if (audio && !audio.paused) {
@@ -167,6 +191,17 @@ async function doSync(): Promise<void> {
     }
   }
   fadeTo(targetVolume());
+}
+
+/** 消した曲の読んだものを捨てる */
+export function forgetTrack(id: string): void {
+  const u = blobs.get(id);
+  if (u) URL.revokeObjectURL(u);
+  blobs.delete(id);
+  if (playingId === id) {
+    audio?.pause();
+    playingId = null;
+  }
 }
 
 /** 起動したときに1回呼ぶ */
