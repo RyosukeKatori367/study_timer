@@ -98,7 +98,9 @@ export function postHtml(p: Post, ctx: PostCtx, opt: { detail?: boolean } = {}):
   return `
     <article class="post${p.pending ? ' pending' : ''}" data-pid="${esc(p.id)}">
       <div class="post-head">
-        <button type="button" class="post-avatar" data-who aria-label="${esc(author.name)}の統計">${avatar(author.icon, 36)}</button>
+        <button type="button" class="post-avatar" data-who aria-label="${esc(author.name)}の統計">${
+          ctx.members.get(p.uid) ? avatarWithPresence(author.icon, ctx.members.get(p.uid)!, 36) : avatar(author.icon, 36)
+        }</button>
         <div class="post-who" data-who>
           <div class="sns-row-title">${nameHtml(p.uid, author.name, { tag: ctx.members.get(p.uid)?.tag })}</div>
           <div class="post-time">${p.pending ? '送信待ち' : esc(postTime(p.at))}</div>
