@@ -196,8 +196,8 @@ export const shownTag = (uid: string, tag: string | undefined): TagDef | null =>
 
 const escTag = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const tagHtml = (t: TagDef): string => `<span class="tag tag-${t.look}">${escTag(t.name)}</span>`;
-/** 名前の横に並べるタグ */
+/** 名前の横に並べるタグ（入りきらないときは src/ui/tagslide.ts が左右にゆっくり動かす） */
 export const tagsHtml = (uid: string, tag: string | undefined): string => {
   const list = shownTags(uid, tag);
-  return list.length ? `<span class="tags">${list.map(tagHtml).join('')}</span>` : '';
+  return list.length ? `<span class="tags"><span class="tags-in">${list.map(tagHtml).join('')}</span></span>` : '';
 };

@@ -16,6 +16,7 @@ import { tagById } from './tags';
 import { initEventPage } from './pages/event';
 import { applyFesChrome } from './pages/fes';
 import { installSfx } from './sfx';
+import { installTagSlide } from './ui/tagslide';
 import { installMusic } from './music';
 import { maybeFesIntro } from './pages/fes-intro';
 import { fesClaimable } from './fes';
@@ -49,6 +50,8 @@ const litOf = (name: ViewName): ViewName | '' =>
 
 // 効果音（最初のタップで準備する・ボタンの音）
 installSfx();
+// 入りきらないタグを左右に動かす
+installTagSlide();
 // ロビーの音楽（計測中の画面以外）
 installMusic();
 

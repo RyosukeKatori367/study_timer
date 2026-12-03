@@ -11975,3 +11975,35 @@ button.ev-season {
   font-size: 10px;
   color: var(--muted);
 }
+
+/* タグが入りきらないとき、左右にゆっくり動かす（src/ui/tagslide.ts、2026-12-03） */
+.tags-in {
+  display: inline-flex;
+  align-items: center;
+}
+.tags.slide .tags-in {
+  animation: tags-slide var(--dur, 6s) ease-in-out infinite;
+}
+.tags.slide {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent);
+}
+@keyframes tags-slide {
+  0%,
+  14% {
+    transform: translateX(0);
+  }
+  46%,
+  60% {
+    transform: translateX(var(--shift, 0));
+  }
+  92%,
+  100% {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tags.slide .tags-in {
+    animation: none;
+  }
+}
