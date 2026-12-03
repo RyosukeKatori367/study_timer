@@ -11962,3 +11962,16 @@ button.ev-season {
   font-size: min(34px, calc((100cqw - 196px) / 8));
   white-space: nowrap;
 }
+.fes-roster-rest {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.fes-roster-row.me .fes-roster-name {
+  font-weight: 700;
+}
+.fes-roster-name small {
+  margin-left: 4px;
+  font-size: 10px;
+  color: var(--muted);
+}
