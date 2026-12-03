@@ -168,6 +168,9 @@ export async function memberScreen(nav: Nav, gid: string, uid: string): Promise<
         }
         <p class="sns-note">グループで見られるのは、直近2週間の日ごとの時間と記録、今月・累計です。色はこの人の教材の色です</p>
 `;
+    // 描き直しても見ている位置はそのまま（いいねなど）
+    const scv = el.closest<HTMLElement>('.view');
+    const keepY = scv?.scrollTop ?? 0;
     body.innerHTML = `
       <div class="sns">
         <div class="sns-card sns-hero has-tb" style="padding:20px 16px">
@@ -184,6 +187,7 @@ export async function memberScreen(nav: Nav, gid: string, uid: string): Promise<
         </div>
         ${mtab === 'stats' ? statsHtml : memberPostsHtml()}
       </div>`;
+    if (scv) scv.scrollTop = keepY;
     paintBanners(body);
     body.querySelectorAll<HTMLElement>('[data-mtab]').forEach((b) => {
       b.onclick = () => {

@@ -14,6 +14,7 @@ import { fmtHM, fmtLap } from '../../time';
 import { memberScreen } from './member';
 import { $, esc, html } from '../../ui/dom';
 import { pickList } from '../../ui/sheet';
+import { onSwipe, slideIn } from '../../ui/swipetabs';
 import { toast } from '../../ui/toast';
 import { MODE_LABEL, likeNames, postTime, presenceOf, timeRange } from './fmt';
 import { chatSeenKey, createChat } from './chat';
@@ -202,14 +203,31 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
     else renderRanking();
   };
 
+  /** 今出している投稿（いいねなどで1件だけ変わったときは、その1件だけ描き直す。全部描き直すと iPhone で上に戻ってしまう） */
+  let shown: { id: string; html: string }[] = [];
   const renderTimeline = () => {
     if (!posts.length) {
+      shown = [];
       body.innerHTML = `<div class="sns-card sns-hero"><div class="sns-hero-title">まだ投稿がありません</div>
         <p class="sns-lead">計測を finish すると、投稿の画面が出ます</p></div>`;
       return;
     }
-    body.innerHTML = `<div class="sns-card">${posts.map((p) => postHtml(p, ctx)).join('')}</div>
+    const next = posts.map((p) => ({ id: p.id, html: postHtml(p, ctx) }));
+    const box = body.querySelector<HTMLElement>('[data-posts]');
+    if (box && shown.length === next.length && shown.every((x, i) => x.id === next[i].id)) {
+      next.forEach((x, i) => {
+        if (x.html === shown[i].html) return;
+        const a = box.querySelector(`[data-pid="${CSS.escape(x.id)}"]`);
+        if (a) a.outerHTML = x.html;
+      });
+    } else {
+      const sc = el.closest<HTMLElement>('.view');
+      const y = sc?.scrollTop ?? 0;
+      body.innerHTML = `<div class="sns-card" data-posts>${next.map((x) => x.html).join('')}</div>
       ${posts.length >= 30 ? '<p class="sns-lead">新しい30件を出しています</p>' : ''}`;
+      if (sc) sc.scrollTop = y;
+    }
+    shown = next;
   };
 
   const renderRanking = () => {
@@ -279,6 +297,15 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
       tab = b.dataset.tab as typeof tab;
       render();
     };
+  });
+  // 横にスワイプで タイムライン｜ランキング｜チャット を切り替える（2026-12-03、ユーザーの希望）
+  const TABS = ['timeline', 'ranking', 'chat'] as const;
+  onSwipe(el, (dir) => {
+    const i = TABS.indexOf(tab) + dir;
+    if (i < 0 || i >= TABS.length) return;
+    tab = TABS[i];
+    render();
+    slideIn(body, dir);
   });
   $('[data-settings]', el).onclick = () => nav.push((n) => groupSettingsScreen(n, gid));
   title.onclick = async () => {

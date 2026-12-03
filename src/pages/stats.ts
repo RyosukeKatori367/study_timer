@@ -1,6 +1,7 @@
 // 統計画面。週の棒グラフ（日ごとの時間・ラップの区切り・目標線）と、
 // タップした日の詳細（ラップごとの棒グラフ・記録の一覧）。
 
+import { onSwipe, slideIn } from '../ui/swipetabs';
 import { materialColor } from '../colors';
 import { commonUnit, count, nth, one, range, unitFor } from '../units';
 import { countsAsRecord, leaveTotal, type Mode, type Session } from '../engine';
@@ -426,6 +427,21 @@ function showStatsDay(view: HTMLElement, key: string): void {
   view.scrollTo(0, 0);
 }
 
+/** 横にスワイプで「統計｜カレンダー」を切り替える（統計タブの画面に1回だけ付ける） */
+const swiped = new WeakSet<HTMLElement>();
+function bindSwipe(view: HTMLElement): void {
+  if (swiped.has(view)) return;
+  swiped.add(view);
+  onSwipe(view, (dir) => {
+    const next = dir > 0 ? 'cal' : 'stats';
+    if (next === statsTab) return;
+    statsTab = next;
+    renderStats(view);
+    view.scrollTop = 0;
+    slideIn(view, dir);
+  });
+}
+
 /** reset = true のときは今週に戻す（下のメニューから開いたとき） */
 export function renderStats(view: HTMLElement, reset = false): void {
   if (reset) {
@@ -434,6 +450,7 @@ export function renderStats(view: HTMLElement, reset = false): void {
     yearOffset = 0;
     selected = null;
   }
+  bindSwipe(view);
   // 日を選んだりして描き直しても、見ている位置はそのまま
   const keepY = view.scrollTop;
   const bindTabs = () =>
