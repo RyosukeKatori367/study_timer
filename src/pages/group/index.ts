@@ -6,6 +6,7 @@ import { normalizeCode } from '../../cloud/model';
 import { initCompose } from './compose';
 import { joinScreen, listScreen } from './groups';
 import { welcomeScreen } from './account';
+import { inboxScreen, installInbox } from './inbox';
 import { initAccountSection } from './settings-account';
 import { createNav, type Nav, type ScreenFn } from './ui';
 import { GROUP_TOP, setGroupTab } from './timeline';
@@ -28,6 +29,12 @@ function openGroup(fn?: ScreenFn): void {
 export function initGroupPage(view: HTMLElement, settingsView: HTMLElement): void {
   nav = createNav(view, root);
   initCompose();
+  // 返信の受信箱（右上のボタンと、下のメニューの点）
+  installInbox();
+  document.addEventListener('inbox:open', () => {
+    ensureStarted();
+    openGroup(inboxScreen);
+  });
   initAccountSection(settingsView, (fn) => {
     ensureStarted();
     openGroup(fn);

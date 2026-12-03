@@ -53,12 +53,14 @@ export async function createPost(
   // 写真：小さい版は投稿に、大きい版は投稿の下の photo/full に入れる（ルールが古いときは写真なし）
   const withPhoto = photo && !lite;
   const batch = F.writeBatch(db);
-  for (const gid of groups) {
-    if (!p.groupIds.includes(gid)) continue;
-    const ref = F.doc(F.collection(db, 'groups', gid, 'posts'));
+  // 2つ以上のグループに出すときは、おたがいの場所（copies）を入れておく。いいねをどのグループでも同じにするため（2026-12-03）
+  const refs = groups.filter((gid) => p.groupIds.includes(gid)).map((gid) => ({ gid, ref: F.doc(F.collection(db, 'groups', gid, 'posts')) }));
+  const copies = refs.length > 1 && !lite ? Object.fromEntries(refs.slice(0, 6).map((r) => [r.gid, r.ref.id])) : null;
+  for (const { ref } of refs) {
     batch.set(ref, {
       ...body,
       ...(withPhoto ? { photo: { t: photo.thumb, w: photo.w, h: photo.h } } : {}),
+      ...(copies ? { copies } : {}),
       uid,
       name: p.name,
       icon: p.icon,
@@ -68,7 +70,7 @@ export async function createPost(
   }
   // 送信はつながったときに済む。ここでは待たない。ルールが古くて断られたら、画像・数え方・写真なしで送り直す
   void batch.commit().catch((e) => {
-    if ((e as { code?: string }).code === 'permission-denied' && !lite && (body.material?.img || body.laps?.u || withPhoto)) {
+    if ((e as { code?: string }).code === 'permission-denied' && !lite && (body.material?.img || body.laps?.u || withPhoto || copies)) {
       if (withPhoto) {
         document.dispatchEvent(new CustomEvent('post:failed', { detail: '写真を投稿するにはルールの更新が必要です（写真なしで投稿しました）' }));
       }
@@ -116,13 +118,38 @@ export async function getPostPhoto(gid: string, pid: string): Promise<string | n
   return snap.exists() ? ((snap.data() as { d?: string }).d ?? null) : null;
 }
 
-/** いいねする・取り消す */
-export async function setLike(gid: string, pid: string, liked: boolean): Promise<void> {
+/** いいねする・取り消す。ほかのグループに出した同じ投稿（copies）にも同じようにする */
+export async function setLike(gid: string, pid: string, liked: boolean, copies?: Record<string, string>): Promise<void> {
   const { db, F } = await fb();
   const uid = me();
-  await F.updateDoc(F.doc(db, 'groups', gid, 'posts', pid), {
-    likes: liked ? F.arrayUnion(uid) : F.arrayRemove(uid),
-  });
+  const change = { likes: liked ? F.arrayUnion(uid) : F.arrayRemove(uid) };
+  await F.updateDoc(F.doc(db, 'groups', gid, 'posts', pid), change);
+  // ほかのグループの分（消されていたり、ルールが古かったりしたら飛ばす）
+  await Promise.all(
+    Object.entries(copies ?? {})
+      .filter(([g, p]) => !(g === gid && p === pid))
+      .map(([g, p]) => F.updateDoc(F.doc(db, 'groups', g, 'posts', p), change).catch(() => undefined)),
+  );
+}
+
+/** その人のグループでの投稿（新しい順に n 件）を見張る（人の統計の「投稿」） */
+export async function watchMemberPosts(gid: string, uid: string, cb: (posts: Post[]) => void, n = 100): Promise<Unsubscribe> {
+  const { db, F } = await fb();
+  // 並べかえの索引を作らなくていいように、uid だけで読んで端末で並べる
+  const q = F.query(F.collection(db, 'groups', gid, 'posts'), F.where('uid', '==', uid), F.limit(n));
+  return F.onSnapshot(
+    q,
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => {
+            const data = d.data({ serverTimestamps: 'estimate' }) as PostDoc & { createdAt?: { toMillis(): number } };
+            return { ...data, id: d.id, pending: d.metadata.hasPendingWrites, at: data.createdAt?.toMillis?.() ?? Date.now() };
+          })
+          .sort((a, b) => b.at - a.at),
+      ),
+    () => cb([]),
+  );
 }
 
 /** 投稿を消す（自分の投稿、または作成者ならグループの投稿）。返信と写真も一緒に消す */
@@ -141,8 +168,9 @@ export async function deletePost(gid: string, pid: string, hasPhoto = false): Pr
 
 export type Reply = ReplyDoc & { id: string; pending: boolean; at: number };
 
-/** 投稿に返信する（オフラインでも返信でき、つながったときに送られる） */
-export async function addReply(gid: string, pid: string, text: string): Promise<void> {
+/** 投稿に返信する（オフラインでも返信でき、つながったときに送られる）。
+ *  to：投稿した人。自分以外なら、その人の受信箱（inbox）にも1件入れる */
+export async function addReply(gid: string, pid: string, text: string, to?: { uid: string; gname: string }): Promise<void> {
   const err = replyError(text);
   if (err) throw new Error(err);
   const p = cachedProfile() ?? (await getProfile());
@@ -153,7 +181,25 @@ export async function addReply(gid: string, pid: string, text: string): Promise<
   const batch = F.writeBatch(db);
   batch.set(ref, { uid: me(), name: p.name, icon: p.icon, text: text.trim(), createdAt: F.serverTimestamp() });
   batch.update(post, { replyCount: F.increment(1), lastReply: ref.id });
-  void batch.commit().catch((e) => console.warn('返信できませんでした', e));
+  const inbox = to && to.uid !== me();
+  if (inbox) {
+    batch.set(F.doc(db, 'inbox', to.uid, 'items', ref.id), {
+      from: me(),
+      name: p.name,
+      icon: p.icon,
+      text: text.trim().slice(0, 280),
+      gid,
+      pid,
+      rid: ref.id,
+      gname: to.gname.slice(0, 40),
+      createdAt: F.serverTimestamp(),
+    });
+  }
+  void batch.commit().catch((e) => {
+    // ルールが古くて受信箱に入れられないときは、返信だけ送り直す
+    if (inbox && (e as { code?: string }).code === 'permission-denied') return void addReply(gid, pid, text);
+    console.warn('返信できませんでした', e);
+  });
 }
 
 /** 投稿への返信を見張る（古い順） */

@@ -11,6 +11,7 @@ import { chatSeenKey } from './chat';
 import { rememberGroups } from './compose';
 import { badgeText, presenceOf } from './fmt';
 import { timelineScreen } from './timeline';
+import { inboxBtnHtml } from './inbox';
 import { busy, field, groupIcon, header, hueSlider, type Nav, type Screen } from './ui';
 
 // ---- 新着（最後に見た時刻をグループごとに覚える） ----
@@ -50,7 +51,7 @@ export async function listScreen(nav: Nav): Promise<Screen> {
 
   const el = html(`
     <div class="sns">
-      <h1>グループ</h1>
+      <div class="grp-top"><h1>グループ</h1>${inboxBtnHtml()}</div>
       <div data-list><div class="sns-loading">読み込んでいます…</div></div>
       <button type="button" class="btn dark" data-create>＋ グループを作る</button>
       <button type="button" class="btn dark" data-join>招待コードで参加</button>

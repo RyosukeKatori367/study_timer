@@ -397,6 +397,29 @@ async function run(): Promise<void> {
       await del.commit();
     });
 
+    // ---- 返信の受信箱（2026-12-03） ----
+    const inboxItem = (rid: string) => ({ from: a.uid, name: 'テスト', icon, text: 'ナイス', gid, pid, rid, gname: 'テスト', createdAt: F.serverTimestamp() });
+    let ridI = '';
+    await allow('返信と一緒に、投稿した人の受信箱に入れられる', async () => {
+      const r = F.doc(F.collection(postRef(a), 'replies'));
+      const batch = F.writeBatch(a.db);
+      batch.set(r, reply(a));
+      batch.update(postRef(a), { replyCount: F.increment(1), lastReply: r.id });
+      batch.set(F.doc(a.db, 'inbox', b.uid, 'items', r.id), inboxItem(r.id));
+      await batch.commit();
+      ridI = r.id;
+    });
+    await deny('返信なしには受信箱に入れられない', () => F.setDoc(F.doc(a.db, 'inbox', b.uid, 'items', 'x1'), inboxItem('x1')));
+    await allow('自分の受信箱を読める', () => F.getDocs(F.collection(b.db, 'inbox', b.uid, 'items')));
+    await deny('人の受信箱は読めない', () => F.getDocs(F.collection(a.db, 'inbox', b.uid, 'items')));
+    await allow('受信箱を片付けられる', async () => {
+      await F.deleteDoc(F.doc(b.db, 'inbox', b.uid, 'items', ridI));
+      const batch = F.writeBatch(a.db);
+      batch.delete(F.doc(postRef(a), 'replies', ridI));
+      batch.update(postRef(a), { replyCount: F.increment(-1), lastReply: ridI });
+      await batch.commit();
+    });
+
     // ---- チャット ----
     const msgs = (w: Who) => F.collection(w.db, 'groups', gid, 'messages');
     const message = (w: Who, text = 'おつかれ') => ({ uid: w.uid, name: 'テスト', icon, text, createdAt: F.serverTimestamp() });

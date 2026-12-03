@@ -12,6 +12,8 @@ import { fmtHM } from '../../time';
 import { columnsHtml, donutHtml } from '../../ui/charts';
 import { $, esc, html } from '../../ui/dom';
 import { bindMemberDay, memberDayHtml, type MemberDayTab } from './member-day';
+import type { Post } from '../../cloud/posts';
+import { bindPosts, postHtml, type PostCtx } from './timeline';
 import { avatarWithPresence, header, nameHtml, onlyPresenceChanged, patchPresence, presenceLabel, tickPresence, type Nav, type Screen } from './ui';
 
 /** その人の直近2週間の教材（名前と色。教材なしは除く） */
@@ -35,7 +37,7 @@ function dayLabel(key: string): { label: string; sub: string } {
   return { label: `${m}/${d}`, sub: WEEKDAYS[new Date(y, m - 1, d).getDay()] };
 }
 
-export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise<Screen> {
+export async function memberScreen(nav: Nav, gid: string, uid: string): Promise<Screen> {
   let member: Member | null = null;
   let ownerId = '';
   /** 0 = 今週、1 = 先週（メンバー文書には2週間分しかない） */
@@ -43,12 +45,25 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
   /** 詳細を出している日（'2026-11-30'）。null なら今日（先週なら記録のあるいちばん新しい日） */
   let selKey: string | null = null;
   let dayTab: MemberDayTab = 'hour';
+  /** 統計／この人の投稿（2026-12-03、ユーザーの希望「その人だけの過去のタイムライン」） */
+  let mtab: 'stats' | 'posts' = 'stats';
+  let posts: Post[] | null = null;
+  let stopPosts: (() => void) | null = null;
+  const ctx: PostCtx = { gid, group: null, members: new Map() };
+  const memberPostsHtml = () =>
+    !posts
+      ? '<div class="sns-loading">読み込んでいます…</div>'
+      : posts.length
+        ? `<div class="sns-card" data-mposts>${posts.map((p) => postHtml(p, ctx)).join('')}</div>${posts.length >= 100 ? '<p class="sns-lead">新しい100件を出しています</p>' : ''}`
+        : '<div class="sns-card sns-hero"><div class="sns-hero-title">まだ投稿がありません</div></div>';
   const el = html(`
     <div class="sns">
       ${header('統計', { back: true })}
       <div data-body><div class="sns-loading">読み込んでいます…</div></div>
     </div>`);
   const body = $('[data-body]', el);
+  // 投稿のタブ：いいね・返信・写真（タイムラインと同じ動き）
+  bindPosts(body, nav, ctx, (pid) => posts?.find((p) => p.id === pid));
 
   const render = () => {
     const m = member;
@@ -87,16 +102,7 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
     const first = dayLabel(keys[0]).label;
     const last = dayLabel(keys[6]).label;
 
-    body.innerHTML = `
-      <div class="sns">
-        <div class="sns-card sns-hero has-tb" style="padding:20px 16px">
-          ${bannerHtml(m.style, true)}
-          ${avatarWithPresence(m.icon, m, 64)}
-          <div class="sns-row-title" style="font-size:18px;justify-content:center">${nameHtml(m.uid, m.name, { owner: m.uid === ownerId, tag: m.tag })}</div>
-          ${presenceLabel(m, 'mem-pres')}
-          ${m.goal ? `<div class="mem-goal">🎯 ${esc(m.goal)}</div>` : ''}
-          ${m.bio ? `<div class="mem-bio">${esc(m.bio)}</div>` : ''}
-        </div>
+    const statsHtml = `
         <div class="stat-grid">
           <div><span class="label">今日</span><span class="value">${esc(fmtHM(sumDays(m.days, today)))}</span></div>
           <div><span class="label">今週</span><span class="value">${esc(fmtHM(sumDays(m.days, weekKeys(now, opt))))}</span></div>
@@ -161,8 +167,40 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
               })()
         }
         <p class="sns-note">グループで見られるのは、直近2週間の日ごとの時間と記録、今月・累計です。色はこの人の教材の色です</p>
+`;
+    body.innerHTML = `
+      <div class="sns">
+        <div class="sns-card sns-hero has-tb" style="padding:20px 16px">
+          ${bannerHtml(m.style, true)}
+          ${avatarWithPresence(m.icon, m, 64)}
+          <div class="sns-row-title" style="font-size:18px;justify-content:center">${nameHtml(m.uid, m.name, { owner: m.uid === ownerId, tag: m.tag })}</div>
+          ${presenceLabel(m, 'mem-pres')}
+          ${m.goal ? `<div class="mem-goal">🎯 ${esc(m.goal)}</div>` : ''}
+          ${m.bio ? `<div class="mem-bio">${esc(m.bio)}</div>` : ''}
+        </div>
+        <div class="sns-seg mem-tabs" role="group" aria-label="表示">
+          <button type="button" data-mtab="stats" aria-pressed="${mtab === 'stats'}">統計</button>
+          <button type="button" data-mtab="posts" aria-pressed="${mtab === 'posts'}">投稿${posts ? ` ${posts.length >= 100 ? '100+' : posts.length}` : ''}</button>
+        </div>
+        ${mtab === 'stats' ? statsHtml : memberPostsHtml()}
       </div>`;
     paintBanners(body);
+    body.querySelectorAll<HTMLElement>('[data-mtab]').forEach((b) => {
+      b.onclick = () => {
+        mtab = b.dataset.mtab as typeof mtab;
+        if (mtab === 'posts' && !stopPosts) {
+          stopPosts = () => undefined;
+          void api
+            .watchMemberPosts(gid, uid, (list) => {
+              posts = list;
+              if (mtab === 'posts') render();
+            })
+            .then((s) => (stopPosts = s));
+        }
+        render();
+      };
+    });
+    if (mtab === 'posts') return;
     body.querySelectorAll<HTMLElement>('[data-add-mat]').forEach((b) => {
       b.onclick = () => {
         const x = theirMaterials(m).find((y) => y.key === b.dataset.addMat);
@@ -201,9 +239,11 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
   const stops = await Promise.all([
     api.watchGroup(gid, (g) => {
       ownerId = g?.ownerId ?? '';
+      ctx.group = g;
       render();
     }),
     api.watchMembers(gid, (list) => {
+      ctx.members = new Map(list.map((x) => [x.uid, x]));
       const next = list.find((x) => x.uid === uid) ?? null;
       const same = !!member && !!next && onlyPresenceChanged([member], [next]);
       member = next;
@@ -217,6 +257,7 @@ export async function memberScreen(_nav: Nav, gid: string, uid: string): Promise
     el,
     dispose: () => {
       stops.forEach((s) => s());
+      stopPosts?.();
       stopTick();
     },
   };

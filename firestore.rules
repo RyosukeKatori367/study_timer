@@ -29,6 +29,13 @@ service cloud.firestore {
 
     function isMember(gid) { return signedIn() && exists(memberPath(gid, me())); }
 
+    /** 同じ投稿をほかのグループにも出したとき（copies：{ グループ: 投稿 }）、そのどれかのメンバーか（2026-12-03、いいねを共通にするため） */
+    function memberOfCopies(d) {
+      let gs = d.get('copies', {}).keys();
+      return (gs.size() > 0 && isMember(gs[0])) || (gs.size() > 1 && isMember(gs[1])) || (gs.size() > 2 && isMember(gs[2]))
+        || (gs.size() > 3 && isMember(gs[3])) || (gs.size() > 4 && isMember(gs[4])) || (gs.size() > 5 && isMember(gs[5]));
+    }
+
     /** 書き換えたフィールド */
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
@@ -229,7 +236,9 @@ service cloud.firestore {
 
         allow create: if isMember(gid)
           && request.resource.data.keys().hasAll(['uid', 'name', 'icon', 'createdAt', 'sessionId', 'mode', 'start', 'end', 'studyMs', 'comment', 'likes'])
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'icon', 'createdAt', 'sessionId', 'mode', 'start', 'end', 'studyMs', 'material', 'laps', 'lapMs', 'away', 'photo', 'comment', 'likes'])
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'icon', 'createdAt', 'sessionId', 'mode', 'start', 'end', 'studyMs', 'material', 'laps', 'lapMs', 'away', 'photo', 'comment', 'likes', 'copies'])
+          // ほかのグループにも出した同じ投稿（{ グループ: 投稿 }、6つまで）
+          && (!('copies' in request.resource.data) || (request.resource.data.copies is map && request.resource.data.copies.size() <= 6))
           && request.resource.data.uid == me()
           && validName(request.resource.data.name)
           && validIcon(request.resource.data.icon)
@@ -278,8 +287,8 @@ service cloud.firestore {
                   && request.resource.data.photo.h is int && request.resource.data.photo.h > 0 && request.resource.data.photo.h <= 4000));
 
         allow update: if signedIn() && (
-          // いいね：自分の uid を足すか消すだけ
-          (isMember(gid)
+          // いいね：自分の uid を足すか消すだけ。ほかのグループに出した同じ投稿のメンバーも（いいねを共通にする）
+          ((isMember(gid) || memberOfCopies(resource.data))
             && changed().hasOnly(['likes'])
             && request.resource.data.likes is list
             && request.resource.data.likes.size() <= 60
@@ -393,6 +402,25 @@ service cloud.firestore {
         && request.resource.data.ms <= 8640000000
         && request.resource.data.updatedAt == request.time;
       allow delete: if isMe(uid);
+    }
+
+    // ---- 返信の受信箱（2026-12-03）：自分の投稿に返信がついたら、返信した人がここに1件入れる ----
+    // inbox/{uid}/items/{rid}：{ from, name, icon, text, gid, pid, rid, gname, createdAt }
+    match /inbox/{uid}/items/{rid} {
+      allow read, delete: if isMe(uid);
+      allow create: if signedIn() && uid != me()
+        && request.resource.data.keys().hasOnly(['from', 'name', 'icon', 'text', 'gid', 'pid', 'rid', 'gname', 'createdAt'])
+        && request.resource.data.from == me()
+        && validName(request.resource.data.name)
+        && validIcon(request.resource.data.icon)
+        && request.resource.data.text is string && request.resource.data.text.size() <= 280
+        && request.resource.data.gname is string && request.resource.data.gname.size() <= 40
+        && request.resource.data.gid is string && request.resource.data.pid is string
+        && request.resource.data.rid == rid
+        && request.resource.data.createdAt == request.time
+        // 同時に作った返信と、その投稿がこの人のものであること
+        && existsAfter(replyPath(request.resource.data.gid, request.resource.data.pid, rid))
+        && getAfter(postPath(request.resource.data.gid, request.resource.data.pid)).data.uid == uid;
     }
 
     // ---- フェス（2つの陣営で3部門を競う。src/fes.ts・src/cloud/fes.ts、2026-12-01） ----

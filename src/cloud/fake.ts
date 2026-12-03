@@ -419,6 +419,22 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
     },
     watchTimeline: async (gid, cb) => watch(() => cb([...(groups.get(gid)?.posts ?? [])])),
     watchPost: async (gid, pid, cb) => watch(() => cb(groups.get(gid)?.posts.find((p) => p.id === pid) ?? null)),
+    watchMemberPosts: async (gid, uid, cb) => watch(() => cb((groups.get(gid)?.posts ?? []).filter((p) => p.uid === uid))),
+    // 受信箱：偽の返信2件
+    watchInbox: async (cb) => {
+      const g = [...groups.keys()][0] ?? '';
+      const p = groups.get(g)?.posts.find((x) => x.uid === 'me') ?? groups.get(g)?.posts[0];
+      cb(
+        p
+          ? [
+              { id: 'i1', from: 'haru', ...people.haru, text: 'おつかれ！その問題集どう？', gid: g, pid: p.id, gname: groups.get(g)!.g.name, at: Date.now() - 5 * 60000 },
+              { id: 'i2', from: 'yuu', ...people.yuu, text: 'すご', gid: g, pid: p.id, gname: groups.get(g)!.g.name, at: Date.now() - 3 * 3600000 },
+            ]
+          : [],
+      );
+      return () => undefined;
+    },
+    clearInbox: async () => undefined,
     setLike: async (gid, pid, liked) => {
       const p = fg(gid).posts.find((x) => x.id === pid)!;
       p.likes = liked ? [...new Set([...p.likes, 'me'])] : p.likes.filter((u) => u !== 'me');

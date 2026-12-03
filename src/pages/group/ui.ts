@@ -148,11 +148,11 @@ export interface Nav {
 }
 
 /** 見出し（戻るボタン・題・右のボタン） */
-export function header(title: string, opt: { back?: boolean; right?: string; titleButton?: boolean } = {}): string {
+export function header(title: string, opt: { back?: boolean; right?: string; titleButton?: boolean; wide?: boolean } = {}): string {
   const t = opt.titleButton
     ? `<button type="button" class="sns-head-title switch-title"><span class="t">${esc(title)}</span><span class="caret" aria-hidden="true">▾</span></button>`
     : `<div class="sns-head-title">${esc(title)}</div>`;
-  return `<div class="sns-head">
+  return `<div class="sns-head${opt.wide ? ' wide' : ''}">
     ${opt.back ? '<button type="button" class="sns-back" aria-label="戻る">‹</button>' : '<span class="sns-head-side"></span>'}
     ${t}
     ${opt.right ?? '<span class="sns-head-side"></span>'}

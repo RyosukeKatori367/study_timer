@@ -17,6 +17,7 @@ import { pickList } from '../../ui/sheet';
 import { toast } from '../../ui/toast';
 import { MODE_LABEL, likeNames, postTime, presenceOf, timeRange } from './fmt';
 import { chatSeenKey, createChat } from './chat';
+import { inboxBtnHtml } from './inbox';
 import { codeScreen, editScreen, markSeen, seenAt } from './groups';
 import { avatar, avatarWithPresence, busy, groupIcon, header, nameHtml, onlyPresenceChanged, patchPresence, presenceLabel, tickPresence, type Nav, type Screen } from './ui';
 
@@ -31,7 +32,7 @@ export function setGroupTab(next: typeof tab): void {
 export const GROUP_TOP = 'group:top';
 let range: 'today' | 'week' = 'today';
 
-interface Ctx {
+export interface PostCtx {
   gid: string;
   group: Group | null;
   members: Map<string, Member>;
@@ -40,12 +41,20 @@ interface Ctx {
 const me = (): string => api.user()?.uid ?? '';
 
 /** 今の表示名とアイコン（抜けた人は投稿したときのもの） */
-function who(ctx: Ctx, uid: string, fallback: { name: string; icon: Icon }): { name: string; icon: Icon } {
+function who(ctx: PostCtx, uid: string, fallback: { name: string; icon: Icon }): { name: string; icon: Icon } {
   const m = ctx.members.get(uid);
   return m ? { name: m.name, icon: m.icon } : fallback;
 }
 
 // ---- 投稿1件 ----
+
+// 返信・いいねのアイコン（単色。2026-12-03、ユーザーの希望「返信の絵文字をシンプルな単色のアイコンに」）
+const REPLY_SVG =
+  '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z"/></svg>';
+const HEART_OFF =
+  '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/></svg>';
+const HEART_ON =
+  '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/></svg>';
 
 function lapChart(lapMs: number[], unit: Unit): string {
   const max = Math.max(...lapMs);
@@ -55,7 +64,7 @@ function lapChart(lapMs: number[], unit: Unit): string {
     <div class="post-laps-cap">${count(lapMs.length, unit)}・${one(unit)}の平均 ${fmtLap(avg)}・最長 ${fmtLap(max)}</div>`;
 }
 
-function postHtml(p: Post, ctx: Ctx, opt: { detail?: boolean } = {}): string {
+export function postHtml(p: Post, ctx: PostCtx, opt: { detail?: boolean } = {}): string {
   const author = who(ctx, p.uid, p);
   const liked = p.likes.includes(me());
   const likers = p.likes.map((u) => ctx.members.get(u)?.name ?? '抜けた人');
@@ -74,6 +83,17 @@ function postHtml(p: Post, ctx: Ctx, opt: { detail?: boolean } = {}): string {
   if (p.away) pills.push(`<span class="pill">離脱 ${p.away.n}回・${fmtHM(p.away.ms)}</span>`);
   const canMenu = p.uid === me() || ctx.group?.ownerId === me();
   const replies = p.replyCount ?? 0;
+  // 返信・いいね：ひとことの右（ひとことがなければ時間の行の右）に置いて、1件を短くする（2026-12-03、ユーザーの希望）
+  const actions = `<div class="post-actions">
+          ${
+            opt.detail
+              ? ''
+              : `<button type="button" class="reply-btn" data-reply aria-label="返信${replies ? ` ${replies}件` : ''}">${REPLY_SVG}${replies ? `<span>${replies}</span>` : ''}</button>`
+          }
+          <button type="button" data-like class="like-btn${liked ? ' liked' : ''}" aria-pressed="${liked}" aria-label="いいね${p.likes.length ? ` ${p.likes.length}` : ''}">
+            ${liked ? HEART_ON : HEART_OFF}${p.likes.length ? `<span>${p.likes.length}</span>` : ''}
+          </button>
+        </div>`;
   return `
     <article class="post${p.pending ? ' pending' : ''}" data-pid="${esc(p.id)}">
       <div class="post-head">
@@ -87,32 +107,23 @@ function postHtml(p: Post, ctx: Ctx, opt: { detail?: boolean } = {}): string {
       <div class="post-main">
         <span class="post-ms">${esc(fmtHM(p.studyMs))}</span>
         <span class="post-mode">${esc(MODE_LABEL[p.mode] ?? '')}・${esc(timeRange(p.start, p.end))}</span>
+        ${p.comment ? '' : actions}
       </div>
       ${pills.length ? `<div class="pills">${pills.join('')}</div>` : ''}
       ${p.lapMs?.length ? lapChart(p.lapMs, unitById(p.laps?.u)) : ''}
-      ${p.comment ? `<div class="post-comment">${esc(p.comment)}</div>` : ''}
       ${
         p.photo
           ? `<button type="button" class="post-photo" data-photo aria-label="写真を大きく見る" style="aspect-ratio:${p.photo.w} / ${p.photo.h}">
               <img src="${esc(p.photo.t)}" alt="" loading="lazy" decoding="async"></button>`
           : ''
       }
-      <div class="post-actions">
-        <button type="button" data-like class="${liked ? 'liked' : ''}" aria-pressed="${liked}" aria-label="いいね">
-          ${liked ? '♥' : '♡'} ${p.likes.length || (liked ? '' : 'いいね')}
-        </button>
-        ${likers.length ? `<span class="like-names">${esc(likeNames(likers))}</span>` : ''}
-        ${
-          opt.detail
-            ? ''
-            : `<button type="button" class="reply-btn" data-reply>💬 ${replies ? `返信 ${replies}` : '返信'}</button>`
-        }
-      </div>
+      ${p.comment ? `<div class="post-foot"><div class="post-comment">${esc(p.comment)}</div>${actions}</div>` : ''}
+      ${opt.detail && likers.length ? `<div class="like-names">♥ ${esc(likeNames(likers))}</div>` : ''}
     </article>`;
 }
 
 /** 投稿のボタン（いいね・返信・メニュー）。どの画面でも同じ動き */
-function bindPosts(root: HTMLElement, nav: Nav, ctx: Ctx, find: (pid: string) => Post | undefined): void {
+export function bindPosts(root: HTMLElement, nav: Nav, ctx: PostCtx, find: (pid: string) => Post | undefined): void {
   root.addEventListener('click', async (e) => {
     const t = e.target as HTMLElement;
     const art = t.closest<HTMLElement>('[data-pid]');
@@ -121,7 +132,7 @@ function bindPosts(root: HTMLElement, nav: Nav, ctx: Ctx, find: (pid: string) =>
     if (t.closest('[data-who]')) {
       nav.push((n) => memberScreen(n, ctx.gid, p.uid));
     } else if (t.closest('[data-like]')) {
-      void api.setLike(ctx.gid, p.id, !p.likes.includes(me())).catch(() => toast('いいねできませんでした'));
+      void api.setLike(ctx.gid, p.id, !p.likes.includes(me()), p.copies).catch(() => toast('いいねできませんでした'));
     } else if (t.closest('[data-photo]') && p.photo) {
       showPhoto(p.photo.t, () => api.getPostPhoto(ctx.gid, p.id));
     } else if (t.closest('[data-reply]')) {
@@ -142,11 +153,11 @@ function bindPosts(root: HTMLElement, nav: Nav, ctx: Ctx, find: (pid: string) =>
 // ---- タイムライン・ランキング ----
 
 export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
-  const ctx: Ctx = { gid, group: null, members: new Map() };
+  const ctx: PostCtx = { gid, group: null, members: new Map() };
   let posts: Post[] = [];
   const el = html(`
     <div class="sns">
-      ${header('', { back: true, titleButton: true, right: '<button type="button" class="sns-more" data-settings aria-label="グループの設定">⋯</button>' })}
+      ${header('', { back: true, titleButton: true, wide: true, right: `<span class="sns-head-right">${inboxBtnHtml()}<button type="button" class="sns-more" data-settings aria-label="グループの設定">⋯</button></span>` })}
       <div class="sns-seg" role="group">
         <button type="button" data-tab="timeline">タイムライン</button>
         <button type="button" data-tab="ranking">ランキング</button>
@@ -334,7 +345,7 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
 // ---- 投稿と返信 ----
 
 export async function postScreen(nav: Nav, gid: string, pid: string): Promise<Screen> {
-  const ctx: Ctx = { gid, group: null, members: new Map() };
+  const ctx: PostCtx = { gid, group: null, members: new Map() };
   let post: Post | null = null;
   let replies: Reply[] = [];
   const el = html(`
@@ -390,7 +401,7 @@ export async function postScreen(nav: Nav, gid: string, pid: string): Promise<Sc
   });
   form.onsubmit = async (e) => {
     e.preventDefault();
-    if (await busy($('[type="submit"]', form), () => api.addReply(gid, pid, text.value))) {
+    if (await busy($('[type="submit"]', form), () => api.addReply(gid, pid, text.value, post ? { uid: post.uid, gname: ctx.group?.name ?? '' } : undefined))) {
       text.value = '';
       text.blur();
     }

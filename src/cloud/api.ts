@@ -5,6 +5,7 @@ import * as account from './account';
 import * as chat from './chat';
 import * as events from './events';
 import * as fes from './fes';
+import * as inbox from './inbox';
 import * as groups from './groups';
 import * as polls from './polls';
 import { deleteAccount } from './index';
@@ -43,6 +44,7 @@ const real = {
   createPost: posts.createPost,
   watchTimeline: posts.watchTimeline,
   watchPost: posts.watchPost,
+  watchMemberPosts: posts.watchMemberPosts,
   setLike: posts.setLike,
   deletePost: posts.deletePost,
   getPostPhoto: posts.getPostPhoto,
@@ -58,6 +60,9 @@ const real = {
   eventTotal: events.eventTotal,
   publishEvent: events.publishEvent,
   eventRanking: events.eventRanking,
+
+  watchInbox: inbox.watchInbox,
+  clearInbox: inbox.clearInbox,
 
   joinFes: fes.joinFes,
   myFesEntry: fes.myFesEntry,

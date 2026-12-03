@@ -453,6 +453,8 @@ export interface PostDoc {
   replyCount?: number;
   /** 最後に足した・消した返信の id（ルールで確かめるため） */
   lastReply?: string;
+  /** ほかのグループにも出した同じ投稿（{ グループ: 投稿 }）。いいねをどこでも同じにする */
+  copies?: Record<string, string>;
 }
 
 /** groups/{gid}/posts/{pid}/replies/{rid} */
