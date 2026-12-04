@@ -547,8 +547,61 @@ export const BG_BASES: BgBase[] = [
   { id: 'theme', name: 'テーマの色', color: 'theme' },
 ];
 
+// ---- ライトモード（2026-12-04。CSS の白・灰色の入れ替えは lightmode.ts） ----
+
+let darkQuery: MediaQueryList | null = null;
+
+/** 今ライトモードか */
+export function isLight(): boolean {
+  const a = settings.appearance ?? 'dark';
+  if (a === 'light') return true;
+  if (a !== 'auto') return false;
+  darkQuery ??= window.matchMedia?.('(prefers-color-scheme: light)') ?? null;
+  return !!darkQuery?.matches;
+}
+
+function hsl(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+function fromHsl(h: number, s: number, l: number): string {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return `#${[0, 8, 4].map((n) => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** ライトモードで文字に使えるように、テーマの明るい色を濃くする */
+export function forLight(hex: string): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const [h, s, l] = hsl(hex);
+  return fromHsl(h, Math.min(1, s * 1.05), Math.min(l, s < 0.1 ? 0.3 : 0.42));
+}
+
+/** ライトモードの背景のベースカラー（暗い色の色合いだけ残して、とても明るく） */
+function lightBase(hex: string): string {
+  const [h, s] = hsl(hex);
+  return s < 0.08 ? '#f2f2f4' : fromHsl(h, Math.min(s, 0.45), 0.94);
+}
+
 /** 今のベースカラー（'#rrggbb'） */
 export function bgBaseColor(th: ThemeItem = currentTheme()): string {
+  const c = darkBaseColor(th);
+  return isLight() ? lightBase(c) : c;
+}
+
+function darkBaseColor(th: ThemeItem): string {
   const b = BG_BASES.find((x) => x.id === settings.bgBase) ?? BG_BASES[0];
   if (b.color !== 'theme') return b.color;
   // テーマの明るい色を 9% の明るさに
@@ -612,12 +665,21 @@ let applied = '';
 export async function applyStyle(): Promise<void> {
   const t = currentTheme();
   const p = currentPattern();
-  const key = `${t.id}|${p.id}|${settings.bgBase}|${settings.bgTint}`;
+  const light = isLight();
+  const key = `${t.id}|${p.id}|${settings.bgBase}|${settings.bgTint}|${light}|${settings.lightRun}`;
   if (key === applied) return;
   applied = key;
   const root = document.documentElement;
+  // ライトモード：html に .lm（計測中の画面もライトなら .lm-run）。CSS の色は lightmode.ts が入れ替える
+  root.classList.toggle('lm', light);
+  root.classList.toggle('lm-run', light && !!settings.lightRun);
   root.style.setProperty('--bg', bgBaseColor(t));
-  for (const [k, v] of Object.entries(themeVars(t))) root.style.setProperty(k, v);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? bgBaseColor(t) : '#000000');
+  const vars = themeVars(t);
+  // ライトモードでは、文字にも使うテーマの明るい色を濃くする（黒のままのところは元の色：--light-dark）
+  vars['--light-dark'] = t.light;
+  if (light) vars['--light'] = forLight(t.light);
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   if (t.anim) root.dataset.anim = t.anim;
   else delete root.dataset.anim;
   // 背景のアニメーション（src/bgfx-app.ts）に知らせる

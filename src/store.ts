@@ -66,6 +66,9 @@ export interface Settings {
   /** 背景のベースカラー（src/styles.ts の BG_BASES）と、テーマの色の混ぜ具合（0〜2、1 がふつう）。2026-12-04 */
   bgBase: string;
   bgTint: number;
+  /** 外観（2026-12-04）：'dark'・'light'・'auto'（端末に合わせる）と、計測中の画面もライトにするか */
+  appearance: 'dark' | 'light' | 'auto';
+  lightRun: boolean;
   /** 計測中にアプリから離れた回数と時間を記録する */
   leaveTrack: boolean;
 
@@ -161,6 +164,8 @@ const DEFAULTS: Settings = {
   bgmVol: 0.5,
   bgBase: 'black',
   bgTint: 1,
+  appearance: 'dark',
+  lightRun: false,
   leaveTrack: false,
   dayBoundaryMin: 0,
   weekStartsOn: 1,

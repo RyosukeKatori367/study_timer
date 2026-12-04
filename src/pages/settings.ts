@@ -20,7 +20,7 @@ import { pickDrums, pickOption } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { disableTilt, enableTilt } from '../tilt';
 
-type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence';
+type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence' | 'lightRun';
 
 interface ToggleRow {
   kind: 'toggle';
@@ -81,6 +81,11 @@ const ESTIMATE = [
 const STYLES = [
   { label: '1時間38分', value: 'hm' as DurationStyle },
   { label: '98分', value: 'm' as DurationStyle },
+];
+const LOOKS = [
+  { label: 'ダーク', value: 'dark' as const },
+  { label: 'ライト', value: 'light' as const },
+  { label: '端末に合わせる', value: 'auto' as const },
 ];
 const WEEK = [
   { label: '月曜', value: 1 as const },
@@ -174,6 +179,15 @@ const GROUPS: Group[] = [
     title: '表示',
     icon: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
     rows: [
+      {
+        kind: 'choice',
+        id: 'look',
+        label: '外観',
+        note: 'ライトにすると白っぽい画面になります。「端末に合わせる」は iPhone のダークモードの設定に合わせます',
+        value: () => LOOKS.find((o) => o.value === (settings.appearance ?? 'dark'))!.label,
+        pick: () => choose('外観', 'appearance', LOOKS),
+      },
+      { kind: 'toggle', key: 'lightRun', label: 'ライトのとき、計測中の画面もライトにする' },
       {
         kind: 'choice',
         id: 'style',

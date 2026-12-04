@@ -25,7 +25,6 @@ import { STORE_SHOW, initStorePage, openShop } from './pages/store';
 import { initRunCfgPage, openRunCfg, runCfgFrom } from './pages/runcfg';
 import { initMeButtons, refreshMeButtons, resetMeProfile } from './pages/mebtn';
 import { USER_CHANGE } from './cloud/account';
-import { openHelp } from './pages/help';
 import { SESSIONS_CHANGE } from './pages/manual';
 import { claimableAchievements } from './achievements';
 import { claimableTiers } from './events';
@@ -36,7 +35,7 @@ import { initBgFx } from './bgfx-app';
 import { openGifts } from './gifts';
 import { claimableQuests } from './quests';
 import { applyStyle } from './styles';
-import { requestPersistence } from './store';
+import { onStoreChange, requestPersistence } from './store';
 import { armTilt } from './tilt';
 import { $, html } from './ui/dom';
 import { toast } from './ui/toast';
@@ -88,7 +87,6 @@ function refreshAll(): void {
   updateBadges();
 }
 
-$('.help-btn').onclick = () => openHelp();
 $('.runcfg-btn').onclick = () => openRunCfg('main');
 // 時間を入力して記録した・記録を消した
 document.addEventListener(SESSIONS_CHANGE, refreshAll);
@@ -125,6 +123,9 @@ syncStudyBonus();
 // 背景のアニメーションは、テーマを反映する前につなぐ（反映したら動き出す）
 initBgFx();
 void applyStyle();
+// 外観（ライト・ダーク）を変えたとき、端末の外観が変わったとき
+onStoreChange((c) => c.kind === 'state' && void applyStyle());
+window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', () => void applyStyle());
 document.addEventListener('material:change', refreshAll);
 // 予定が変わったら、統計（カレンダー）を開いていれば描き直す
 document.addEventListener(PLANS_CHANGE, () => {

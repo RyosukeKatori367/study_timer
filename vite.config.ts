@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { lightMode } from './lightmode';
 
 // GitHub Pages では https://<ユーザー名>.github.io/study_timer/ で公開されるので、
 // リポジトリ名を base に指定する。
@@ -21,18 +22,15 @@ export default defineConfig({
     },
   },
   plugins: [
+    // ライトモード（src/style.css の白・灰色を変数にする。lightmode.ts）
+    lightMode(),
     VitePWA({
       registerType: 'autoUpdate',
       // 模様の画像もオフラインで使えるように、最初にまとめて保存しておく
       includeAssets: ['apple-touch-icon.png', 'favicon.png', 'patterns/*.svg'],
-      // 説明書の画像は大きいので、最初には保存しない。一度見たものだけ保存して、オフラインでも出す
+      // 大きいもの（動画・曲）は最初には保存しない。一度見たものだけ保存して、オフラインでも出す
       workbox: {
         runtimeCaching: [
-          {
-            urlPattern: /\/help\/.*\.webp$/,
-            handler: 'CacheFirst',
-            options: { cacheName: 'help-images', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } },
-          },
           // ロビーの音楽の一覧（オフラインでは前に読んだもの）
           {
             urlPattern: /\/music\/music\.json/,
