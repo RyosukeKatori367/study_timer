@@ -12121,3 +12121,60 @@ button.ev-season {
   margin: 0 -8px 0 auto;
   align-self: center;
 }
+
+/* 計測中の画面は、背景のベースカラーにかかわらず真っ黒（常時表示で光らないように。2026-12-04） */
+#run {
+  background: #000;
+}
+
+/* ===== 背景のベースカラー（2026-12-04） ===== */
+.bgb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bgb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.bgb-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  color: #fff;
+}
+.bgb-sw {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  background-size: 100% 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bgb-item[aria-pressed='true'] .bgb-sw {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 0 0 2px var(--light);
+}
+.bgb-sw i {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--light);
+  font-size: 20px;
+}
+.bgb-item small {
+  font-size: 12px;
+}
+.lk-bgbbox {
+  position: absolute;
+  inset: 12px 12px 48px;
+  border-radius: 10px;
+  background-size: 100% 100%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}

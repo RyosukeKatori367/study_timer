@@ -527,13 +527,44 @@ function rgba(hex: string, a: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
 
-/** 計測中以外の背景（黒に、テーマの色をうっすら混ぜたグラデーション） */
-export function themeBackground(th: ThemeItem): string {
+/** 背景のベースカラー（2026-12-04、ユーザーの希望「テーマとは別に背景のベースカラーを変えたい」）。
+ *  文字やカードが白・灰色の前提なので、暗い色だけ。計測中の画面はいつも黒（常時表示のため） */
+export interface BgBase {
+  id: string;
+  name: string;
+  /** 色（'theme' はテーマの色をとても暗くしたもの） */
+  color: string;
+}
+export const BG_BASES: BgBase[] = [
+  { id: 'black', name: '黒', color: '#000000' },
+  { id: 'sumi', name: '墨', color: '#141416' },
+  { id: 'night', name: '夜空', color: '#0a0f1f' },
+  { id: 'deep', name: '深海', color: '#04171b' },
+  { id: 'forest', name: '森', color: '#08150d' },
+  { id: 'wine', name: 'ワイン', color: '#1b0a12' },
+  { id: 'choco', name: 'ショコラ', color: '#1a120c' },
+  { id: 'violet', name: 'すみれ', color: '#140d21' },
+  { id: 'theme', name: 'テーマの色', color: 'theme' },
+];
+
+/** 今のベースカラー（'#rrggbb'） */
+export function bgBaseColor(th: ThemeItem = currentTheme()): string {
+  const b = BG_BASES.find((x) => x.id === settings.bgBase) ?? BG_BASES[0];
+  if (b.color !== 'theme') return b.color;
+  // テーマの明るい色を 9% の明るさに
+  const n = parseInt(th.light.slice(1), 16);
+  const f = (v: number) => Math.round(v * 0.09).toString(16).padStart(2, '0');
+  return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`;
+}
+
+/** 計測中以外の背景（ベースカラーに、テーマの色をうっすら混ぜたグラデーション。混ぜ具合は settings.bgTint） */
+export function themeBackground(th: ThemeItem, tint = settings.bgTint ?? 1): string {
   const second = th.nav?.match(/#[0-9a-f]{6}/gi)?.at(-1) ?? th.light;
+  const k = Math.max(0, Math.min(2, tint));
   return [
-    `radial-gradient(120% 55% at 50% 0%, ${rgba(th.light, 0.2)}, transparent 70%)`,
-    `radial-gradient(90% 45% at 100% 100%, ${rgba(second, 0.12)}, transparent 70%)`,
-    `linear-gradient(180deg, ${rgba(th.light, 0.05)}, rgba(0, 0, 0, 0) 60%)`,
+    `radial-gradient(120% 55% at 50% 0%, ${rgba(th.light, 0.2 * k)}, transparent 70%)`,
+    `radial-gradient(90% 45% at 100% 100%, ${rgba(second, 0.12 * k)}, transparent 70%)`,
+    `linear-gradient(180deg, ${rgba(th.light, 0.05 * k)}, rgba(0, 0, 0, 0) 60%)`,
   ].join(', ');
 }
 
@@ -581,10 +612,11 @@ let applied = '';
 export async function applyStyle(): Promise<void> {
   const t = currentTheme();
   const p = currentPattern();
-  const key = `${t.id}|${p.id}`;
+  const key = `${t.id}|${p.id}|${settings.bgBase}|${settings.bgTint}`;
   if (key === applied) return;
   applied = key;
   const root = document.documentElement;
+  root.style.setProperty('--bg', bgBaseColor(t));
   for (const [k, v] of Object.entries(themeVars(t))) root.style.setProperty(k, v);
   if (t.anim) root.dataset.anim = t.anim;
   else delete root.dataset.anim;

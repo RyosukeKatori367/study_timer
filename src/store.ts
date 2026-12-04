@@ -63,6 +63,9 @@ export interface Settings {
   /** ロビーの音楽（src/music.ts。'auto' はいちばん上の曲、'none' は流さない）と音量 0〜1 */
   bgm: string;
   bgmVol: number;
+  /** 背景のベースカラー（src/styles.ts の BG_BASES）と、テーマの色の混ぜ具合（0〜2、1 がふつう）。2026-12-04 */
+  bgBase: string;
+  bgTint: number;
   /** 計測中にアプリから離れた回数と時間を記録する */
   leaveTrack: boolean;
 
@@ -156,6 +159,8 @@ const DEFAULTS: Settings = {
   sfx: true,
   bgm: 'auto',
   bgmVol: 0.5,
+  bgBase: 'black',
+  bgTint: 1,
   leaveTrack: false,
   dayBoundaryMin: 0,
   weekStartsOn: 1,

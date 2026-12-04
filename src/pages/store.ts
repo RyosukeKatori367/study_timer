@@ -1,6 +1,7 @@
 // ストアのタブ。左右にスワイプして「ストア（ガチャ・交換所）」と「ロッカー（着替え）」を行き来する。
 // ロッカーのジャンルのボタンは、今使っているもの（テーマ・模様・タグ・計測画面）の見た目にする。
 
+import { bgSwatch, openBgBase } from './bgbase';
 import { cachedMine, cachedTracks, currentTrack, loadTracks } from '../music';
 import { eqHtml, jacketHtml, openMusic } from './music';
 import { NAME_PERK, myNameStyle } from '../namestyle';
@@ -21,6 +22,8 @@ import {
   isOwned,
   itemById,
   type Rarity,
+  BG_BASES,
+  bgBaseColor,
 } from '../styles';
 import { GRANTS_CHANGE } from '../grants';
 import { shownTags, tagHtml } from '../tags';
@@ -163,6 +166,10 @@ function paintLocker(el: HTMLElement): void {
         <span class="lk-nsbox"><span class="sns-row-title">${esc(api.cachedProfile()?.name ?? 'Aa')}</span></span>
         <span class="lk-label"><b>名前の色・字体</b><small>${nsOwned ? '★6 の特典' : `${LOCK} ★6 の特典（かけら◆${fmtGumi(KAKERA_UR_PRICE)}でも）`}</small></span>
       </button>
+      <button type="button" class="lk-tile lk-bgb" data-genre="bgbase" aria-label="背景のベースカラー">
+        <span class="lk-bgbbox" style="${bgSwatch(bgBaseColor())}"></span>
+        <span class="lk-label"><b>背景</b><small>${esc(BG_BASES.find((b) => b.id === settings.bgBase)?.name ?? '黒')}</small></span>
+      </button>
       <button type="button" class="lk-tile lk-bgm" data-genre="music" aria-label="ロビーの音楽">
         <span class="lk-bgmbox">${jacketHtml(currentTrack(), cachedTracks().indexOf(currentTrack()!), 64)}${currentTrack() ? eqHtml() : ''}</span>
         <span class="lk-label"><b>BGM</b><small>${esc(currentTrack()?.name ?? 'なし')}</small></span>
@@ -178,6 +185,7 @@ function paintLocker(el: HTMLElement): void {
       if (g === 'run') openRunCfg('store');
       else if (g === 'namestyle') openNameStyle();
       else if (g === 'music') openMusic();
+      else if (g === 'bgbase') openBgBase();
       else openGenre(g as 'theme' | 'pattern' | 'tag');
     };
   });
