@@ -1,6 +1,7 @@
 // タイマーとストップウォッチの下段（前回の範囲と平均・次の番号＋start ボタン）。
 
-import { currentMaterialId, lastLapSession, nextLapNumber, setNextLap, settings } from '../store';
+import { currentMaterialId, lastLapSession, nextLapNumber, saveSettings, setNextLap, settings } from '../store';
+import { toast } from '../ui/toast';
 import { range, unitFor } from '../units';
 import { MIN, SEC, fmtHM, fmtLap } from '../time';
 import { $, esc, html, setText } from '../ui/dom';
@@ -25,6 +26,11 @@ const fmtAverage = (ms: number): string =>
 export function createStartRow(onStart: () => void): StartRow {
   const el = html(`
     <div class="start-row">
+      <div class="lap-side">
+      <button type="button" class="lap-toggle" aria-label="ラップ（next）を使う" role="switch">
+        <b>LAP</b><small></small>
+      </button>
+      <p class="lap-off-note">ラップなし</p>
       <div class="lap-info">
         <div class="prev">
           <div class="prev-label">前回:</div>
@@ -36,12 +42,17 @@ export function createStartRow(onStart: () => void): StartRow {
           <span class="lap-pill-value"></span>
         </button>
       </div>
+      </div>
       <button type="button" class="btn-start">start</button>
     </div>`);
 
   const refresh = () => {
     // next（ラップ）を使わない設定なら、前回の範囲と次の番号は出さない
     $('.lap-info', el).hidden = !settings.lapOn;
+    $('.lap-off-note', el).hidden = settings.lapOn;
+    const tg = $('.lap-toggle', el);
+    tg.setAttribute('aria-checked', String(settings.lapOn));
+    setText($('small', tg), settings.lapOn ? 'ON' : 'OFF');
     const last = lastLapSession();
     const unit = unitFor(currentMaterialId());
     if (last) {
@@ -62,6 +73,12 @@ export function createStartRow(onStart: () => void): StartRow {
       // タイマーとストップウォッチの両方の表示を更新する
       document.dispatchEvent(new CustomEvent('lapinfo:change'));
     }
+  };
+  // ラップを使う・使わないをワンタップで（2026-12-04、ユーザーの希望。計測画面の設定の「ラップを使う」と同じ）
+  $('.lap-toggle', el).onclick = () => {
+    saveSettings({ lapOn: !settings.lapOn });
+    document.dispatchEvent(new CustomEvent('runcfg:change'));
+    toast(settings.lapOn ? 'ラップ（next）を使います' : 'ラップ（next）を使いません');
   };
   $('.btn-start', el).onclick = onStart;
   document.addEventListener('lapinfo:change', refresh);
