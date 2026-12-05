@@ -121,6 +121,22 @@ function tierRows(list: TierState[], mine: number): string {
     .join('');
 }
 
+/** 「12/5 18:09」 */
+const updatedText = (at: number): string => {
+  const d = new Date(at);
+  return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** 自分の合計を送れなかったとき（2026-12-05、シーズンの合計が増えないという指摘で、理由を見えるように） */
+const sendErr = (): string => {
+  try {
+    const e = JSON.parse(localStorage.getItem('studytimer:evErr') ?? 'null') as { at: number; code: string } | null;
+    return e ? `<br>⚠ あなたの分を送れていません（${esc(e.code)}）` : '';
+  } catch {
+    return '';
+  }
+};
+
 export function initEventPage(view: HTMLElement, openLogin: () => void): void {
   const loading = new Set<string>();
   /** 合計を読めなかった月 */
@@ -132,7 +148,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     const c = cachedTotal(id);
     if (!force && c && Date.now() - c.at < 60_000) return;
     loading.add(id);
-    void loadTotal(id)
+    // 返事が来ないまま止まらないように、15秒で諦める（次に開いたときに読み直す）
+    void Promise.race([loadTotal(id), new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 15_000))])
       .then(() => {
         failed.delete(id);
         if (view.classList.contains('active')) render();
@@ -284,7 +301,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
                  <div class="ev-nums"><span><b>${total === null ? (failed.has(cur.id) ? '—' : '…') : hours(total)}</b> / ${goal}時間</span><span>あと${daysLeftIn(cur, today)}日</span></div>
                  <div class="ev-sub">${
                    failed.has(cur.id) && !c ? '合計を読み込めませんでした（オフラインかも）・' : c ? `参加 ${c.people}人・` : ''
-                 }あなたのシーズン ${fmtHM(mine)}</div>`
+                 }あなたのシーズン ${fmtHM(mine)}</div>
+                 ${c ? `<button type="button" class="ev-updated" data-total-reload>${failed.has(cur.id) ? '⚠ 読み込めませんでした・' : ''}${updatedText(c.at)}に更新・押して読み直す${sendErr()}</button>` : ''}`
               : `<p class="ev-sub">ログインしている人みんなの、シーズン中の勉強時間を合わせます。ログインすると参加できます</p>
                  <button type="button" class="btn primary small" data-login>ログイン・登録</button>`
           }
@@ -540,7 +558,10 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     pager?.scrollTo({ left: pager.clientWidth * i, behavior: smooth ? 'smooth' : 'instant' });
     view.querySelectorAll<HTMLElement>('[data-hp]').forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
     const { cur } = liveSeasons();
-    if (isSeasonPage(i) && cur) loadRanking(cur.id);
+    if (isSeasonPage(i) && cur) {
+      loadRanking(cur.id);
+      refreshTotal(cur.id);
+    }
     if (homePages()[i] === 'フェス') refreshFes();
   };
 
@@ -616,7 +637,10 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         homePage = i;
         view.querySelectorAll<HTMLElement>('[data-hp]').forEach((x, j) => x.setAttribute('aria-pressed', String(j === i)));
         const { cur } = liveSeasons();
-        if (isSeasonPage(i) && cur) loadRanking(cur.id);
+        if (isSeasonPage(i) && cur) {
+          loadRanking(cur.id);
+          refreshTotal(cur.id);
+        }
         if (pages[i] === 'フェス') refreshFes();
       },
       { passive: true },
@@ -625,6 +649,19 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       editing = true;
       render();
     };
+    // シーズンの合計を読み直す（自分の分を送ってから）
+    view.querySelectorAll<HTMLElement>('[data-total-reload]').forEach((b) =>
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const { cur } = liveSeasons();
+        if (!cur) return;
+        b.textContent = '読み込んでいます…';
+        void api
+          .publishEvent()
+          .catch(() => false)
+          .then(() => refreshTotal(cur.id, true));
+      }),
+    );
     view.querySelector<HTMLElement>('[data-login]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       openLogin();
@@ -720,7 +757,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     // フェスのお知らせから来たときは、シーズンの演出を重ねない（次に開いたときに出す）
     if (cur && introUnseen(cur) && !fromFes) playSeasonIntro(cur);
     fromFes = false;
-    if (api.user() && !settings.homeHidden.includes('season')) {
+    // ホームでシーズンを隠していても、自分の分は送って合計は読む（シーズンのページや帯で使う。2026-12-05）
+    if (api.user()) {
       // 先に自分の分を送ってから、全員の合計を読む（送ったときは読み直す）
       const { cur, prev } = liveSeasons();
       void api

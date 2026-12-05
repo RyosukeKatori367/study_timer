@@ -12029,3 +12029,13 @@ html.lm .lk-tile::after {
     transform: translate(-50%, -6px);
   }
 }
+.ev-updated {
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: left;
+  line-height: 1.5;
+}

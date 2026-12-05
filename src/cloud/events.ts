@@ -27,6 +27,18 @@ export async function shownAs(): Promise<{ name: string; icon: Icon; tag?: strin
   return { name: p.name, icon: p.icon, ...(p.tag && p.tag !== 'none' ? { tag: p.tag } : {}) };
 }
 
+/** シーズンの合計を送れなかったとき、その理由を覚えておく（画面に出す。送れたら消す） */
+export const SEND_ERR = 'studytimer:evErr';
+function noteSend(id: string, err: unknown | null): void {
+  if (/^[wm]/.test(id)) return;
+  try {
+    if (err === null) localStorage.removeItem(SEND_ERR);
+    else localStorage.setItem(SEND_ERR, JSON.stringify({ at: Date.now(), code: String((err as { code?: string }).code ?? err).slice(0, 60) }));
+  } catch {
+    /* 覚えられなくてもよい */
+  }
+}
+
 function readPub(): Published | null {
   try {
     return JSON.parse(localStorage.getItem(PUB) ?? 'null') as Published | null;
@@ -79,18 +91,23 @@ export async function publishEvent(): Promise<boolean> {
   const todo = [...totals].filter(([id, ms]) => ms > 0 && sig(ms) !== sent[id]);
   if (todo.length === 0) return false;
   const { db, F } = await fb();
+  // 1つ失敗しても、ほかは送る（2026-12-05：シーズンの合計が増えないという指摘で、失敗が止まらないように）
   for (const [id, ms] of todo) {
     const ref = F.doc(db, 'events', id, 'users', u.uid);
     try {
-      await F.setDoc(ref, { ms, ...(who ?? {}), updatedAt: F.serverTimestamp() });
+      try {
+        await F.setDoc(ref, { ms, ...(who ?? {}), updatedAt: F.serverTimestamp() });
+      } catch (e) {
+        // ルールが古いと名前を入れられないので、合計だけ送る
+        if ((e as { code?: string }).code !== 'permission-denied' || !who) throw e;
+        await F.setDoc(ref, { ms, updatedAt: F.serverTimestamp() });
+      }
+      sent[id] = sig(ms);
+      noteSend(id, null);
     } catch (e) {
-      // 週間・月間はルールが古いと書けない（貼り直すまで送らない）
-      if (/^[wm]/.test(id)) continue;
-      // ルールが古いと名前を入れられないので、合計だけ送る
-      if ((e as { code?: string }).code !== 'permission-denied' || !who) throw e;
-      await F.setDoc(ref, { ms, updatedAt: F.serverTimestamp() });
+      console.warn(`イベントの合計を送れませんでした（${id}）`, e);
+      noteSend(id, e);
     }
-    sent[id] = sig(ms);
   }
   const keep = Object.fromEntries(seasons.map((s) => [s.id, sent[s.id]]).filter(([, v]) => v !== undefined));
   try {
