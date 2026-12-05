@@ -34,7 +34,7 @@ import { bigHtml, createFace, faceById, type FaceId } from './ui/faces';
 import { toast } from './ui/toast';
 import { count, nth, unitFor } from './units';
 import { materialThumb, pickMaterial } from './pages/material';
-import { setAwake } from './wakelock';
+import { onAwakeBlocked, retryAwake, setAwake } from './wakelock';
 
 const HOLD_MS = 600; // finish を押し続ける時間（押し間違い防止）
 const TICK_MS = 200;
@@ -154,7 +154,15 @@ export function initRun(exit: () => void): void {
         </button>
         <div class="pm-next"></div>
       </div>`),
+    // 常時点灯が外れているとき（アプリに戻った・開き直したとき。iOS は画面を触るまでかけ直せない）
+    html(`<button type="button" class="awake-hint" hidden>画面が消えます・タップでつけたままに</button>`),
   );
+  const awakeHint = root.querySelector<HTMLButtonElement>('.awake-hint')!;
+  awakeHint.addEventListener('click', () => retryAwake());
+  onAwakeBlocked((b) => {
+    awakeHint.hidden = !b;
+    root.classList.toggle('awake-off', b);
+  });
 
   applyFace();
 
