@@ -15,6 +15,7 @@ import { tagById, tagHtml } from '../tags';
 import { esc, html } from '../ui/dom';
 import { KIND_NAME, themePreview } from './styleparts';
 import * as sfx from '../sfx';
+import { settings } from '../store';
 
 /** レア度ごとの見た目（動画の色に合わせて、ここだけ直せばよい） */
 interface Look {
@@ -109,7 +110,19 @@ export interface RevealOptions {
 const ORDER: Rarity[] = ['BASE', 'N', 'R', 'SR', 'SSR', 'UR', 'LEGEND'];
 /** 今鳴っている演出の音（閉じたら止める） */
 let liveSound: sfx.Scene | null = null;
-const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 端末の「視差効果を減らす」ではなく、アプリの設定で決める（2026-12-06：iPhone でそれがオンの人に演出が出ないという報告）
+const reduced = (): boolean => !settings.gachaFx;
+
+/** 動画を前もって読んでおく（Service Worker が端末に保存する。はじめて引いたときに読み込みが遅くて飛ばされないように） */
+let prefetched = false;
+export function prefetchIntroVideos(): void {
+  if (prefetched || !settings.gachaFx) return;
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  prefetched = true;
+  const urls = [...new Set((['N', 'SSR', 'UR', 'LEGEND'] as Rarity[]).map(introVideoUrl))];
+  // 1本ずつ、ゆっくり
+  void urls.reduce<Promise<unknown>>((p, u) => p.then(() => fetch(u).then((r) => r.blob()).catch(() => undefined)), Promise.resolve());
+}
 
 /** 結果を1つずつ見せる（複数なら、タップで次へ） */
 export async function playReveal(results: DrawResult[], opts: RevealOptions = {}): Promise<void> {
@@ -219,6 +232,9 @@ function playIntro(host: HTMLElement, r: Rarity): Promise<void> {
       },
       { once: true },
     );
+    const hint = document.createElement('div');
+    hint.className = 'rv-tap-play';
+    hint.textContent = 'タップして再生';
     const cleanup = () => {
       v.remove();
       if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -227,6 +243,7 @@ function playIntro(host: HTMLElement, r: Rarity): Promise<void> {
       if (over) return;
       over = true;
       clearTimeout(guard);
+      hint.remove();
       // 動画は少しずつ消して、次につなげる
       if (v.isConnected) {
         v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out', fill: 'forwards' });
@@ -240,16 +257,32 @@ function playIntro(host: HTMLElement, r: Rarity): Promise<void> {
     }, 4000);
     v.addEventListener('error', finish);
     v.addEventListener('ended', finish);
-    v.addEventListener('canplay', () => void v.play().catch(finish), { once: true });
-    // タップで飛ばしたときは、音もすぐ消す
-    host.addEventListener(
-      'pointerdown',
-      () => {
-        sound?.stop(0.15);
-        finish();
-      },
+    // 自動で流せないとき（iPhone の低電力モードなど）は、タップで流す（2026-12-06）
+    let blocked = false;
+    v.addEventListener(
+      'canplay',
+      () =>
+        void v.play().catch((e: unknown) => {
+          if ((e as { name?: string }).name !== 'NotAllowedError') return finish();
+          blocked = true;
+          clearTimeout(guard);
+          host.append(hint);
+        }),
       { once: true },
     );
+    // タップで飛ばしたときは、音もすぐ消す（流れていないときは、そのタップで流す）
+    const onTap = () => {
+      if (blocked) {
+        blocked = false;
+        hint.remove();
+        void v.play().catch(finish);
+        host.addEventListener('pointerdown', onTap, { once: true });
+        return;
+      }
+      sound?.stop(0.15);
+      finish();
+    };
+    host.addEventListener('pointerdown', onTap, { once: true });
     host.append(v);
     // 動画は丸ごと読んでから流す（Service Worker が端末に保存できるように。iPhone で保存した動画を部分読みすると流れないことがあるのも避けられる）
     fetch(introVideoUrl(r))

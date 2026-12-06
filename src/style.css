@@ -12039,3 +12039,20 @@ html.lm .lk-tile::after {
   text-align: left;
   line-height: 1.5;
 }
+.rv-tap-play {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 90px);
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  z-index: 6;
+  animation: rvTapPulse 1.6s ease-in-out infinite;
+}
+@keyframes rvTapPulse {
+  50% { opacity: 0.55; }
+}

@@ -116,6 +116,8 @@ export interface Settings {
   homeHidden: string[];
   /** 背景のアニメーション（SR 以上のテーマなど。src/ui/bgfx.ts） */
   bgAnim: boolean;
+  /** ガチャの動画と演出（2026-12-06。前は端末の「視差効果を減らす」で勝手に消えていた） */
+  gachaFx: boolean;
   /** グループの人に、オンライン・勉強中を見せる（src/cloud/presence.ts） */
   presence: boolean;
   /** 計測中のボタンの並び */
@@ -186,6 +188,7 @@ const DEFAULTS: Settings = {
   homeOrder: [],
   homeHidden: [],
   bgAnim: true,
+  gachaFx: true,
   presence: true,
   runLayout: 'thumb',
   lapOn: true,

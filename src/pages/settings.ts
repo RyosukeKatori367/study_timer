@@ -20,7 +20,7 @@ import { pickDrums, pickOption } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { disableTilt, enableTilt } from '../tilt';
 
-type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence' | 'lightRun';
+type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence' | 'lightRun' | 'gachaFx';
 
 interface ToggleRow {
   kind: 'toggle';
@@ -199,6 +199,7 @@ const GROUPS: Group[] = [
       { kind: 'toggle', key: 'keepAwake', label: '計測中は画面をつけたままにする' },
       { kind: 'toggle', key: 'tilt', label: '計測中、傾けたら横向きにする' },
       { kind: 'toggle', key: 'bgAnim', label: '背景のアニメーション（SR以上のテーマなど）' },
+      { kind: 'toggle', key: 'gachaFx', label: 'ガチャの動画と演出（オフにするとすぐ結果）' },
     ],
   },
   {
