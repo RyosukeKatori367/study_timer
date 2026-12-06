@@ -12104,3 +12104,15 @@ html.lm .lk-tile::after {
 .rc-start .sns-seg {
   width: 100%;
 }
+
+/* ラボ：長押しの見本 */
+.lab-hold {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lab-hold-row {
+  justify-content: space-between;
+  border-top: 0;
+  padding: 4px 0;
+}

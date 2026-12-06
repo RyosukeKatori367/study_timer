@@ -13,6 +13,7 @@ import { esc } from './ui/dom';
 import { FESTS } from './fes';
 import { playFesIntro } from './pages/fes-intro';
 import * as sfx from './sfx';
+import { HOLD_MS, LAB_HOLD, holdMs, installHold } from './ui/hold';
 
 const app = document.getElementById('app')!;
 const fxThemes = THEMES.filter((t) => fxOf(t.id));
@@ -23,6 +24,8 @@ let cards = true;
 let player: FxPlayer | null = null;
 /** 出た後の演出で見る種類 */
 let rvKind: 'any' | 'theme' | 'pattern' | 'tag' = 'any';
+/** 長押しで受け取った回数（ラボの見本） */
+let holdCount = 0;
 
 // 出た後の演出の調節（この端末のラボだけで覚える）
 const TUNE_KEY = 'gumiben-lab:reveal-tune';
@@ -209,6 +212,34 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-sfx="none" data-snd="join">フェスに参加</button>
       ${['N', 'SR', 'SSR', 'UR', 'LEGEND'].map((r) => `<button type="button" class="btn dark" data-sfx="none" data-comet="${r}">彗星の動画の音（${r}）</button>`).join('')}
     </div>
+    <h2 class="lab-h">録った音</h2>
+    <p class="lab-note">public/sfx/ の mp3（src/samples.ts）。時間切れの音は、アプリでは「終了・切り替えで音を鳴らす」に従います</p>
+    <div class="lab-buttons">
+      ${(
+        [
+          ['start1', 'start の音 1'],
+          ['start2', 'start の音 2'],
+          ['start3', 'start の音 3'],
+          ['collect', 'グミ回収'],
+          ['timeup', 'タイマーの時間切れ'],
+        ] as const
+      )
+        .map(([k, n]) => `<button type="button" class="btn dark" data-sfx="none" data-sample="${k}">${n}</button>`)
+        .join('')}
+    </div>
+    <h2 class="lab-h">長押しで受け取る</h2>
+    <p class="lab-note">実績・ログボ・シーズン報酬のボタン（src/ui/hold.ts）。押し始めからグミ回収の音、ボタンの中が左から満ちて、離したり指が動いたりしたらやめる。短いタップは「長押しで受け取れます」</p>
+    <div class="sns-card lab-tune lab-hold">
+      <div class="q-row lab-hold-row"><span>実績・シーズン報酬の形</span><button type="button" class="q-claim" data-hold data-sfx="none" data-holdtest>+120 受け取る</button></div>
+      <button type="button" class="btn primary" data-hold data-sfx="none" data-holdtest>+420 受け取る</button>
+      <button type="button" class="btn primary" data-hold data-sfx="none" data-holdtest>まとめて受け取る（+1,200）</button>
+      <p class="lab-note">受け取った回数 <b data-holdcount>${holdCount}</b></p>
+      <label class="lab-slider">
+        <span>長押しの長さ<b data-holdmsv>${holdMs()}ms</b></span>
+        <input type="range" min="300" max="2000" step="50" value="${holdMs()}" data-holdms>
+      </label>
+      <p class="lab-note">いまアプリに入っているのは ${HOLD_MS}ms。ここで変えると、この端末のアプリでも同じ長さになります <button type="button" class="btn dark small" data-holdreset>${HOLD_MS}ms に戻す</button></p>
+    </div>
     <h2 class="lab-h">出た後の演出（新しい案）</h2>
     <p class="lab-note">シルエットが大きいところから出る → 後光・粒・光の筋 → 色が付いて、名前と星。下の「調節」で時間や後光を変えられます。途中でタップすると最後まで飛ばします。<br>前に流す動画は public/gacha/star3.mp4〜star6.mp4 に置くと自動で流れます（まだないので、すぐ演出から始まります）。★5 はタグ、★6 は特典（名前の色・字体）</p>
     <div class="seg lab-tabs" role="group">
@@ -340,6 +371,28 @@ function bindShow(): void {
   app.querySelectorAll<HTMLElement>('[data-ui]').forEach((b) => (b.onclick = () => sfx.ui(b.dataset.ui as sfx.UiSound)));
   app.querySelector<HTMLElement>('[data-snd="paint"]')!.onclick = () => [0, 1, 2, 3, 4].forEach((i) => setTimeout(() => sfx.paint(i), i * 90));
   app.querySelector<HTMLElement>('[data-snd="join"]')!.onclick = () => sfx.joinFanfare();
+  app.querySelectorAll<HTMLElement>('[data-sample]').forEach((b) => (b.onclick = () => sfx.sample(b.dataset.sample as 'collect')));
+  // 長押し
+  app.querySelectorAll<HTMLElement>('[data-holdtest]').forEach((b) =>
+    b.addEventListener('click', () => {
+      holdCount++;
+      app.querySelector<HTMLElement>('[data-holdcount]')!.textContent = String(holdCount);
+    }),
+  );
+  const ms = app.querySelector<HTMLInputElement>('[data-holdms]')!;
+  ms.oninput = () => {
+    app.querySelector<HTMLElement>('[data-holdmsv]')!.textContent = `${ms.value}ms`;
+    try {
+      if (Number(ms.value) === HOLD_MS) localStorage.removeItem(LAB_HOLD);
+      else localStorage.setItem(LAB_HOLD, ms.value);
+    } catch {
+      /* 覚えられなくても動く */
+    }
+  };
+  app.querySelector<HTMLElement>('[data-holdreset]')!.onclick = () => {
+    ms.value = String(HOLD_MS);
+    ms.dispatchEvent(new Event('input'));
+  };
   app.querySelectorAll<HTMLElement>('[data-comet]').forEach((b) => (b.onclick = () => sfx.comet(b.dataset.comet as 'N', 0)));
   app.querySelectorAll<HTMLElement>('[data-rvkind]').forEach((b) => {
     b.onclick = () => {
@@ -372,4 +425,5 @@ function bindShow(): void {
 }
 
 sfx.installSfx();
+installHold();
 render();

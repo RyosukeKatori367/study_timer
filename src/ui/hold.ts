@@ -8,6 +8,16 @@ import type { SampleVoice } from '../samples';
 import { toast } from './toast';
 
 export const HOLD_MS = 850;
+/** ラボで変えた長さ（この端末だけ。lab.ts） */
+export const LAB_HOLD = 'gumiben-lab:hold-ms';
+export function holdMs(): number {
+  try {
+    const v = Number(localStorage.getItem(LAB_HOLD));
+    return v >= 200 && v <= 3000 ? v : HOLD_MS;
+  } catch {
+    return HOLD_MS;
+  }
+}
 /** 動いたら長押しをやめる（スクロールしようとしたとき） */
 const MOVE_PX = 12;
 
@@ -31,7 +41,8 @@ export function installHold(): void {
       if (!el || (el as HTMLButtonElement).disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
       cancel();
       swallowNext = false;
-      el.style.setProperty('--hold-ms', `${HOLD_MS}ms`);
+      const ms = holdMs();
+      el.style.setProperty('--hold-ms', `${ms}ms`);
       // 今の幅から満たしはじめる（クラスを付け直してアニメーションをやり直す）
       void el.offsetWidth;
       el.classList.add('holding');
@@ -47,7 +58,7 @@ export function installHold(): void {
         swallowNext = true;
         // 指を離したときの click は下で捨てる。ここで受け取る
         if (el.isConnected) el.click();
-      }, HOLD_MS);
+      }, ms);
       cur = { el, id: e.pointerId, x: e.clientX, y: e.clientY, timer, voice };
     },
     { passive: true },
