@@ -13,6 +13,9 @@ export const SAMPLE_FILES = {
 } as const;
 export type SampleName = keyof typeof SAMPLE_FILES;
 
+/** 時間切れの音の大きさ（2026-12-07、ユーザーの指示で 0.9 の 70%） */
+export const TIMEUP_GAIN = 0.63;
+
 const raw = new Map<SampleName, Promise<ArrayBuffer>>();
 const decoding = new Map<SampleName, Promise<AudioBuffer>>();
 const bufs = new Map<SampleName, AudioBuffer>();

@@ -1,4 +1,4 @@
-// 長押しで押せるボタン（2026-12-07、ユーザーの指示：実績・ログボ・シーズン報酬のグミ回収）。
+// 長押しで押せるボタン（2026-12-07、ユーザーの指示：実績・ログボ・シーズン報酬のグミ回収。長さは 1100ms、ラボで決めた）。
 // ボタンに data-hold を付けると、HOLD_MS 押し続けたときだけ click が届く。
 // 押している間はボタンの中が左から満ちていき（CSS .holding）、押し始めからグミ回収の音が鳴る。
 // 普通のタップの click は止めて「長押しで受け取れます」と出す。キーボード・読み上げの click（detail 0）はそのまま通す。
@@ -7,7 +7,7 @@ import * as sfx from '../sfx';
 import type { SampleVoice } from '../samples';
 import { toast } from './toast';
 
-export const HOLD_MS = 850;
+export const HOLD_MS = 1100;
 /** ラボで変えた長さ（この端末だけ。lab.ts） */
 export const LAB_HOLD = 'gumiben-lab:hold-ms';
 export function holdMs(): number {

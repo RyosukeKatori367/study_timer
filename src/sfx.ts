@@ -8,7 +8,7 @@
 import { audioCtx, unlockAudio } from './audio';
 import type { Rarity } from './styles';
 import { settings, type StartSound as StartSoundChoice } from './store';
-import { decodeSamples, playSample, preloadSamples, type SampleName, type SampleVoice } from './samples';
+import { TIMEUP_GAIN, decodeSamples, playSample, preloadSamples, type SampleName, type SampleVoice } from './samples';
 
 // ---- 土台 ----
 
@@ -315,7 +315,7 @@ export const justCollected = (): boolean => performance.now() - collectedAt < 30
 /** 録った音をそのまま鳴らす（ラボ用） */
 export function sample(name: SampleName): SampleVoice | null {
   const sc = scene();
-  return sc ? playSample(name, sc.out, name === 'timeup' ? 0.9 : name === 'collect' ? 1.2 : 1.4) : null;
+  return sc ? playSample(name, sc.out, name === 'timeup' ? TIMEUP_GAIN : name === 'collect' ? 1.2 : 1.4) : null;
 }
 
 /** グミ回収（長押しし始めから鳴らす。src/ui/hold.ts）。止めるときは stop */

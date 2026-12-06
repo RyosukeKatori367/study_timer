@@ -2,7 +2,7 @@
 // start を押したときに unlockAudio() を呼んでおく。
 
 import { settings } from './store';
-import { playSample, sampleReady } from './samples';
+import { TIMEUP_GAIN, playSample, sampleReady } from './samples';
 
 type AudioCtor = typeof AudioContext;
 let ctx: AudioContext | null = null;
@@ -75,7 +75,7 @@ function schedule(sound: Sound): void {
       tone(523, 0, 0.35);
       break;
     case 'timeUp': // タイマーの時間切れ（2026-12-07、ユーザーが録った音。まだ読めていなければ前の音）
-      if (ctx && sampleReady('timeup')) playSample('timeup', ctx.destination, 0.9);
+      if (ctx && sampleReady('timeup')) playSample('timeup', ctx.destination, TIMEUP_GAIN);
       else {
         for (let j = 0; j < 3; j++) tone(1047, j * 0.16, 0.1);
       }

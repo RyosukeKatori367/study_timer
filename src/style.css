@@ -12085,7 +12085,7 @@ html.lm .lk-tile::after {
 
 [data-hold].holding::after {
   transform: scaleX(1);
-  transition: transform var(--hold-ms, 850ms) linear;
+  transition: transform var(--hold-ms, 1100ms) linear;
 }
 
 [data-hold].held::after {
