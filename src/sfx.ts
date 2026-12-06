@@ -281,9 +281,9 @@ function brass(sc: Scene, m: number, at: number, dur: number, vol: number, pan =
 
 export type UiSound = 'tap' | 'tab' | 'toggle' | 'open' | 'coin' | 'toast' | 'error' | 'draw' | 'start' | 'none';
 
-// ---- start の音（2026-12-07、ユーザーが録った街の環境音。2つからランダム） ----
+// ---- start の音（2026-12-07、ユーザーが録った街の環境音。3つからランダム（3つ目は 2026-12-07 に追加）） ----
 
-const START_FILES = ['sfx/start1.mp3', 'sfx/start2.mp3'];
+const START_FILES = ['sfx/start1.mp3', 'sfx/start2.mp3', 'sfx/start3.mp3'];
 let startRaw: Promise<ArrayBuffer[]> | null = null;
 let startBufs: AudioBuffer[] | null = null;
 let startDecoding: Promise<AudioBuffer[]> | null = null;
