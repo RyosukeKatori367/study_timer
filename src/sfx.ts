@@ -7,7 +7,7 @@
 
 import { audioCtx, unlockAudio } from './audio';
 import type { Rarity } from './styles';
-import { settings } from './store';
+import { settings, type StartSound as StartSoundChoice } from './store';
 import { decodeSamples, playSample, preloadSamples, type SampleVoice } from './samples';
 
 // ---- 土台 ----
@@ -284,9 +284,25 @@ export type UiSound = 'tap' | 'tab' | 'toggle' | 'open' | 'coin' | 'toast' | 'er
 
 // ---- start の音（2026-12-07、ユーザーが録った街の環境音。3つからランダム。src/samples.ts） ----
 
-function playStart(sc: Scene): void {
-  const names = ['start1', 'start2', 'start3'] as const;
-  playSample(names[Math.floor(Math.random() * names.length)], sc.out, 1.4);
+const START_NAMES = ['start1', 'start2', 'start3'] as const;
+
+/** 計測画面の設定「start の音」に従う（2026-12-07） */
+function playStart(sc: Scene, which = settings.startSound): void {
+  if (which === 'none') return;
+  const name = which === 'random' ? START_NAMES[Math.floor(Math.random() * START_NAMES.length)] : which;
+  playSample(name, sc.out, 1.4);
+}
+
+let preview: SampleVoice | null = null;
+/** 設定で選んだときに試しに鳴らす（前の試し聞きは止める） */
+export function previewStart(which: StartSoundChoice): void {
+  preview?.stop(0.1);
+  preview = null;
+  if (which === 'none') return;
+  const sc = scene();
+  if (!sc) return;
+  const name = which === 'random' ? START_NAMES[Math.floor(Math.random() * START_NAMES.length)] : which;
+  preview = playSample(name, sc.out, 1.4);
 }
 
 let collectedAt = -1e9;

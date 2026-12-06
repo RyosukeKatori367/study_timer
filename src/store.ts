@@ -15,6 +15,7 @@ export type EndKind = 'none' | 'clock' | 'total' | 'count';
 /** タイマー・ストップウォッチの終了条件。ポモドーロの条件に「ラップ番号」が加わる */
 export type LapEndKind = EndKind | 'lapNo';
 /** 計測中のボタンの並び（thumb＝親指・pad＝下半分が next・clock＝iPhone の時計風・row＝横並び（前の形）） */
+export type StartSound = 'random' | 'start1' | 'start2' | 'start3' | 'none';
 export type RunLayout = 'thumb' | 'pad' | 'clock' | 'row';
 
 export interface Settings {
@@ -128,6 +129,8 @@ export interface Settings {
   faceScale: number;
   /** 計測中に出すラップの一覧の行数（0 で出さない） */
   lapRows: number;
+  /** start を押したときの音（2026-12-07。random は3つからランダム、none は鳴らさない） */
+  startSound: StartSound;
 }
 
 export interface PlanBlock {
@@ -194,6 +197,7 @@ const DEFAULTS: Settings = {
   lapOn: true,
   faceScale: 1,
   lapRows: 2,
+  startSound: 'random',
 };
 
 function read<T>(key: string): T | null {

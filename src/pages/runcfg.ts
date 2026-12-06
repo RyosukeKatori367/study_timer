@@ -1,7 +1,8 @@
 // 計測画面の設定（ロッカーの「計測画面」と、時計タブの右上から開く）。
 // 文字盤・大きさ・ボタンの並び・ラップ（next）を使うか・ラップの一覧の行数と、計測中に効くほかの設定をまとめる。
 
-import { saveSettings, settings, type RunLayout } from '../store';
+import { saveSettings, settings, type RunLayout, type StartSound } from '../store';
+import { previewStart, sfxReady } from '../sfx';
 import { disableTilt, enableTilt } from '../tilt';
 import { FACES, faceById, facePreview, type FaceId } from '../ui/faces';
 import { $, esc } from '../ui/dom';
@@ -17,6 +18,15 @@ export const LAYOUTS: { id: RunLayout; name: string; note: string }[] = [
 ];
 
 const ROWS = [0, 2, 4];
+
+/** start の音（2026-12-07、ユーザーの指示。録った街の音3つ） */
+const START_SOUNDS: { id: StartSound; name: string }[] = [
+  { id: 'random', name: 'ランダム' },
+  { id: 'start1', name: '1' },
+  { id: 'start2', name: '2' },
+  { id: 'start3', name: '3' },
+  { id: 'none', name: 'なし' },
+];
 
 let from: 'store' | 'main' = 'store';
 /** どこから開いたか（戻る先と、下のメニューのどれを光らせるか） */
@@ -128,6 +138,16 @@ export function initRunCfgPage(view: HTMLElement, back: () => void): void {
         </div>
       </div>
 
+      <h2 class="group-head">start の音</h2>
+      <div class="group-card">
+        <div class="row rc-start">
+          <span class="sns-seg small" role="group" aria-label="start の音">${START_SOUNDS.map(
+            (o) => `<button type="button" data-startsnd="${o.id}" data-sfx="none" aria-pressed="${o.id === settings.startSound}">${esc(o.name)}</button>`,
+          ).join('')}</span>
+        </div>
+        <div class="row-note">選ぶと試しに鳴ります。「ランダム」は3つから毎回選びます${settings.sfx === false ? '。いまは設定の「効果音」がオフなので鳴りません' : ''}</div>
+      </div>
+
       <h2 class="group-head">そのほか</h2>
       <div class="group-card">
         <button type="button" class="row" role="switch" data-toggle="finishHold" aria-checked="${settings.finishHold}">
@@ -176,6 +196,14 @@ export function initRunCfgPage(view: HTMLElement, back: () => void): void {
       b.onclick = () => {
         saveSettings({ lapRows: Number(b.dataset.rows) });
         render();
+      };
+    });
+    view.querySelectorAll<HTMLElement>('[data-startsnd]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.startsnd as StartSound;
+        saveSettings({ startSound: id });
+        if (sfxReady()) previewStart(id);
+        view.querySelectorAll<HTMLElement>('[data-startsnd]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       };
     });
     view.querySelectorAll<HTMLElement>('[data-toggle]').forEach((b) => {

@@ -12099,3 +12099,8 @@ html.lm .lk-tile::after {
   transform: scale(0.97);
   transition: transform 0.15s;
 }
+
+/* 計測画面の設定：start の音（2026-12-07） */
+.rc-start .sns-seg {
+  width: 100%;
+}
