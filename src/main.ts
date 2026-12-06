@@ -1,3 +1,4 @@
+import { installHold } from './ui/hold';
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { initPomodoroPage } from './pages/pomodoro';
@@ -49,6 +50,7 @@ const litOf = (name: ViewName): ViewName | '' =>
 
 // 効果音（最初のタップで準備する・ボタンの音）
 installSfx();
+installHold();
 // 入りきらないタグを左右に動かす
 installTagSlide();
 // ロビーの音楽（計測中の画面以外）

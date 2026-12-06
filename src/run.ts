@@ -557,7 +557,7 @@ function renderTimer(r: Run, now: number): void {
       pause(r, r.resumedAt + (r.durationMs - r.acc));
     }
     persist(r);
-    play('done');
+    play('timeUp');
   }
 
   const rest = timerRemaining(r, now);
@@ -587,7 +587,7 @@ function renderTimerUp(r: Run, now: number): void {
   if (!r.rang && over) {
     r.rang = true;
     persist(r);
-    play('over');
+    play('timeUp');
   }
   setText(el.kicker, kicker(r, 'タイマー・カウントアップ'));
   setText(el.titleA, '設定');

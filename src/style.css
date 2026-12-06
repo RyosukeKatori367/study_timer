@@ -12056,3 +12056,46 @@ html.lm .lk-tile::after {
 @keyframes rvTapPulse {
   50% { opacity: 0.55; }
 }
+
+/* ---------- 長押しで受け取るボタン（src/ui/hold.ts。2026-12-07） ---------- */
+
+[data-hold] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 左から満ちていく（背景の上・文字の下） */
+[data-hold]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* 文字の色で満たす（どのボタンの色でも見える） */
+  background: currentColor;
+  opacity: 0.22;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.22s ease-out, opacity 0.22s;
+  pointer-events: none;
+}
+
+[data-hold].holding::after {
+  transform: scaleX(1);
+  transition: transform var(--hold-ms, 850ms) linear;
+}
+
+[data-hold].held::after {
+  transform: scaleX(1);
+  opacity: 0;
+  transition: opacity 0.4s ease-out;
+}
+
+[data-hold].holding {
+  animation: none;
+  transform: scale(0.97);
+  transition: transform 0.15s;
+}

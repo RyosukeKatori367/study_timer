@@ -2,6 +2,7 @@
 // start を押したときに unlockAudio() を呼んでおく。
 
 import { settings } from './store';
+import { playSample, sampleReady } from './samples';
 
 type AudioCtor = typeof AudioContext;
 let ctx: AudioContext | null = null;
@@ -39,7 +40,7 @@ function tone(freq: number, delay: number, duration: number, volume = 0.25): voi
   osc.stop(t + duration + 0.02);
 }
 
-export type Sound = 'done' | 'toBreak' | 'toWork' | 'over' | 'lap';
+export type Sound = 'done' | 'toBreak' | 'toWork' | 'over' | 'timeUp' | 'lap';
 
 export function play(sound: Sound): void {
   // lap の音は別の設定。それ以外は「終了時に音を鳴らす」に従う
@@ -72,6 +73,12 @@ function schedule(sound: Sound): void {
       break;
     case 'over': // 低い1音
       tone(523, 0, 0.35);
+      break;
+    case 'timeUp': // タイマーの時間切れ（2026-12-07、ユーザーが録った音。まだ読めていなければ前の音）
+      if (ctx && sampleReady('timeup')) playSample('timeup', ctx.destination, 0.9);
+      else {
+        for (let j = 0; j < 3; j++) tone(1047, j * 0.16, 0.1);
+      }
       break;
   }
 }

@@ -8,6 +8,7 @@
 import { audioCtx, unlockAudio } from './audio';
 import type { Rarity } from './styles';
 import { settings } from './store';
+import { decodeSamples, playSample, preloadSamples, type SampleVoice } from './samples';
 
 // ---- 土台 ----
 
@@ -281,48 +282,24 @@ function brass(sc: Scene, m: number, at: number, dur: number, vol: number, pan =
 
 export type UiSound = 'tap' | 'tab' | 'toggle' | 'open' | 'coin' | 'toast' | 'error' | 'draw' | 'start' | 'none';
 
-// ---- start の音（2026-12-07、ユーザーが録った街の環境音。3つからランダム（3つ目は 2026-12-07 に追加）） ----
-
-const START_FILES = ['sfx/start1.mp3', 'sfx/start2.mp3', 'sfx/start3.mp3'];
-let startRaw: Promise<ArrayBuffer[]> | null = null;
-let startBufs: AudioBuffer[] | null = null;
-let startDecoding: Promise<AudioBuffer[]> | null = null;
-
-/** ファイルを先に読んでおく（音の準備ができる前でも読める） */
-function loadStartRaw(): Promise<ArrayBuffer[]> {
-  startRaw ??= Promise.all(
-    START_FILES.map((f) => fetch(import.meta.env.BASE_URL + f).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))),
-  ).catch((e: unknown) => {
-    startRaw = null;
-    throw e;
-  });
-  return startRaw;
-}
-
-function decodeStart(ctx: AudioContext): Promise<AudioBuffer[]> {
-  startDecoding ??= loadStartRaw()
-    .then((raws) => Promise.all(raws.map((b) => ctx.decodeAudioData(b.slice(0)))))
-    .then((bufs) => (startBufs = bufs))
-    .catch((e: unknown) => {
-      startDecoding = null;
-      throw e;
-    });
-  return startDecoding;
-}
+// ---- start の音（2026-12-07、ユーザーが録った街の環境音。3つからランダム。src/samples.ts） ----
 
 function playStart(sc: Scene): void {
-  const ctx = audioCtx();
-  if (!ctx) return;
-  const go = (bufs: AudioBuffer[]) => {
-    const src = ctx.createBufferSource();
-    src.buffer = bufs[Math.floor(Math.random() * bufs.length)];
-    const g = ctx.createGain();
-    g.gain.value = 1.4;
-    src.connect(g).connect(sc.out);
-    src.start();
-  };
-  if (startBufs) go(startBufs);
-  else void decodeStart(ctx).then(go).catch(() => undefined);
+  const names = ['start1', 'start2', 'start3'] as const;
+  playSample(names[Math.floor(Math.random() * names.length)], sc.out, 1.4);
+}
+
+let collectedAt = -1e9;
+/** 長押しで受け取ったとき（このあとのトーストの「チャリーン」は鳴らさない。回収の音と重なるので） */
+export function collectDone(): void {
+  collectedAt = performance.now();
+}
+export const justCollected = (): boolean => performance.now() - collectedAt < 3000;
+
+/** グミ回収（長押しし始めから鳴らす。src/ui/hold.ts）。止めるときは stop */
+export function collect(): SampleVoice | null {
+  const sc = scene();
+  return sc ? playSample('collect', sc.out, 1.2) : null;
 }
 
 const lastUi: Partial<Record<UiSound, number>> = {};
@@ -649,11 +626,10 @@ export function installSfx(): void {
   // 最初に触ったときに音を準備する（iPhone は pointerup / touchend / click のときだけ）
   const unlock = () => {
     if (audioCtx()?.state !== 'running') unlockAudio();
-    // start の音を準備しておく（押した瞬間に鳴るように）
-    const c = audioCtx();
-    if (c && !startBufs && settings.sfx !== false) void decodeStart(c).catch(() => undefined);
+    // 録った音を準備しておく（押した瞬間に鳴るように）
+    if (audioCtx()) decodeSamples();
   };
-  if (settings.sfx !== false) void loadStartRaw().catch(() => undefined);
+  preloadSamples();
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlock, { capture: true, passive: true });
   // ボタンの音（計測中の画面・ガチャ・全画面の演出の中は鳴らさない。data-sfx で変えられる）
   document.addEventListener(

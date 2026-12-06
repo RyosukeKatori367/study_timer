@@ -144,7 +144,7 @@ function achRow(a: Ach): string {
   const right = a.claimed
     ? '<span class="q-got">受け取り済み</span>'
     : a.done
-      ? `<button type="button" class="q-claim" data-ach="${esc(a.key)}">+${a.reward} 受け取る</button>`
+      ? `<button type="button" class="q-claim" data-ach="${esc(a.key)}" data-hold data-sfx="none">+${a.reward} 受け取る</button>`
       : `<span class="q-reward">+${a.reward}</span>`;
   return `
     <div class="q-row ach${a.claimed ? ' claimed' : a.done ? ' done' : ''}">
@@ -172,7 +172,7 @@ function achScreen(): Screen {
       <div class="ach-sum"><span>達成 <b>${list.filter((a) => a.done).length}</b> / ${list.length}</span><span>もらったグミ ${fmtGumi(got)}</span></div>
       ${
         ready.length
-          ? `<button type="button" class="btn primary" data-all>まとめて受け取る（+${fmtGumi(ready.reduce((t, a) => t + a.reward, 0))}）</button>`
+          ? `<button type="button" class="btn primary" data-all data-hold data-sfx="none">まとめて受け取る（+${fmtGumi(ready.reduce((t, a) => t + a.reward, 0))}）</button>`
           : ''
       }
       ${groups

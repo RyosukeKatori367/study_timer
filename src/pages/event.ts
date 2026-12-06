@@ -105,7 +105,7 @@ function tierRows(list: TierState[], mine: number): string {
       const right = t.claimed
         ? '<span class="q-got">受け取り済み</span>'
         : t.ready
-          ? `<button type="button" class="q-claim" data-tier="${esc(t.key)}">+${t.reward - t.paid} 受け取る${t.paid ? '<small>（増えた分）</small>' : ''}</button>`
+          ? `<button type="button" class="q-claim" data-tier="${esc(t.key)}" data-hold data-sfx="none">+${t.reward - t.paid} 受け取る${t.paid ? '<small>（増えた分）</small>' : ''}</button>`
           : t.reached && mine < JOIN_MS
             ? '<span class="q-note">1時間 勉強すると受け取れる</span>'
             : `<span class="q-reward">+${t.reward}</span>`;

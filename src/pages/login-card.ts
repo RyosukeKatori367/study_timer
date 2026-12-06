@@ -21,7 +21,7 @@ export function loginCardHtml(): string {
       ${
         st.claimed
           ? '<div class="login-note">今日の分は受け取りました。また明日</div>'
-          : `<button type="button" class="btn primary" data-bonus>+${fmtGumi(st.amount + (st.open ? OPEN_BONUS : 0))} 受け取る</button>
+          : `<button type="button" class="btn primary" data-bonus data-hold data-sfx="none">+${fmtGumi(st.amount + (st.open ? OPEN_BONUS : 0))} 受け取る</button>
              ${st.open ? `<div class="login-note">開店記念の ${OPEN_BONUS}グミも いっしょに</div>` : ''}`
       }
     </section>`;
