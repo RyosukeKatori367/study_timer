@@ -27,7 +27,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       // 模様の画像もオフラインで使えるように、最初にまとめて保存しておく
-      includeAssets: ['apple-touch-icon.png', 'favicon.png', 'patterns/*.svg'],
+      includeAssets: ['apple-touch-icon.png', 'favicon.png', 'patterns/*.svg', 'sfx/*.mp3'],
       // 大きいもの（動画・曲）は最初には保存しない。一度見たものだけ保存して、オフラインでも出す
       workbox: {
         runtimeCaching: [

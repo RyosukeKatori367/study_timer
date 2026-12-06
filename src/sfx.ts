@@ -279,7 +279,51 @@ function brass(sc: Scene, m: number, at: number, dur: number, vol: number, pan =
 
 // ---- UI ----
 
-export type UiSound = 'tap' | 'tab' | 'toggle' | 'open' | 'coin' | 'toast' | 'error' | 'draw' | 'none';
+export type UiSound = 'tap' | 'tab' | 'toggle' | 'open' | 'coin' | 'toast' | 'error' | 'draw' | 'start' | 'none';
+
+// ---- start の音（2026-12-07、ユーザーが録った街の環境音。2つからランダム） ----
+
+const START_FILES = ['sfx/start1.mp3', 'sfx/start2.mp3'];
+let startRaw: Promise<ArrayBuffer[]> | null = null;
+let startBufs: AudioBuffer[] | null = null;
+let startDecoding: Promise<AudioBuffer[]> | null = null;
+
+/** ファイルを先に読んでおく（音の準備ができる前でも読める） */
+function loadStartRaw(): Promise<ArrayBuffer[]> {
+  startRaw ??= Promise.all(
+    START_FILES.map((f) => fetch(import.meta.env.BASE_URL + f).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))),
+  ).catch((e: unknown) => {
+    startRaw = null;
+    throw e;
+  });
+  return startRaw;
+}
+
+function decodeStart(ctx: AudioContext): Promise<AudioBuffer[]> {
+  startDecoding ??= loadStartRaw()
+    .then((raws) => Promise.all(raws.map((b) => ctx.decodeAudioData(b.slice(0)))))
+    .then((bufs) => (startBufs = bufs))
+    .catch((e: unknown) => {
+      startDecoding = null;
+      throw e;
+    });
+  return startDecoding;
+}
+
+function playStart(sc: Scene): void {
+  const ctx = audioCtx();
+  if (!ctx) return;
+  const go = (bufs: AudioBuffer[]) => {
+    const src = ctx.createBufferSource();
+    src.buffer = bufs[Math.floor(Math.random() * bufs.length)];
+    const g = ctx.createGain();
+    g.gain.value = 1.4;
+    src.connect(g).connect(sc.out);
+    src.start();
+  };
+  if (startBufs) go(startBufs);
+  else void decodeStart(ctx).then(go).catch(() => undefined);
+}
 
 const lastUi: Partial<Record<UiSound, number>> = {};
 
@@ -318,6 +362,9 @@ export function ui(kind: UiSound): void {
     case 'error': // ブブッ
       tone(sc, 180, 0, 0.09, 0.08, { type: 'square' });
       tone(sc, 150, 0.12, 0.12, 0.08, { type: 'square' });
+      break;
+    case 'start':
+      playStart(sc);
       break;
     case 'draw': // グミを入れる：コロコロ → ふわっ
       for (let i = 0; i < 4; i++) tone(sc, rnd(1800, 2600), i * 0.05, 0.05, 0.07, { type: 'triangle' });
@@ -602,7 +649,11 @@ export function installSfx(): void {
   // 最初に触ったときに音を準備する（iPhone は pointerup / touchend / click のときだけ）
   const unlock = () => {
     if (audioCtx()?.state !== 'running') unlockAudio();
+    // start の音を準備しておく（押した瞬間に鳴るように）
+    const c = audioCtx();
+    if (c && !startBufs && settings.sfx !== false) void decodeStart(c).catch(() => undefined);
   };
+  if (settings.sfx !== false) void loadStartRaw().catch(() => undefined);
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlock, { capture: true, passive: true });
   // ボタンの音（計測中の画面・ガチャ・全画面の演出の中は鳴らさない。data-sfx で変えられる）
   document.addEventListener(

@@ -38,7 +38,7 @@ export function initPomodoroPage(page: HTMLElement): () => void {
         <button type="button" class="end-value"><span class="v"></span><span class="u"></span></button>
         <div class="end-none">止めるまで繰り返します</div>
       </div>`),
-    html(`<button type="button" class="btn-start wide">start</button>`),
+    html(`<button type="button" class="btn-start wide" data-sfx="start">start</button>`),
   );
   // 教材と「途中で変える」（セットごとの教材）を並べる
   const materialChip = createMaterialChip();

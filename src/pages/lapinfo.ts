@@ -43,7 +43,7 @@ export function createStartRow(onStart: () => void): StartRow {
         </button>
       </div>
       </div>
-      <button type="button" class="btn-start">start</button>
+      <button type="button" class="btn-start" data-sfx="start">start</button>
     </div>`);
 
   const refresh = () => {
