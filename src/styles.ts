@@ -157,6 +157,8 @@ const GACHA_TAGS: [string, Rarity][] = [
 ];
 /** 期間限定ガチャで出るタグ [タグ, レア度, シーズン] */
 const LIMITED_TAGS: [string, Rarity, string][] = [
+  // K（★5）：2026-12-07 にガチャから外した。持っている人だけ一覧に出て、そのまま使える（x- は終わったもの）
+  ['gouun', 'UR', 'x-retired'],
   ['kaijin', 'R', 'c1s1'],
   ['kokuu', 'SR', 'c1s1'],
   ['prana', 'SSR', 'c1s1'],

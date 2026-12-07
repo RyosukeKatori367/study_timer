@@ -1,4 +1,3 @@
-import { settleRetired } from './retire';
 import { refreshUnique } from './unique';
 import { openLoginSheet } from './pages/login-card';
 import { installHold } from './ui/hold';
@@ -81,8 +80,6 @@ const refreshStopwatch = initStopwatchPage($('.page[data-mode="stopwatch"]'));
 
 /** 記録が変わったとき（計測の終了・読み込み・全消去）に表示を更新する。 */
 function refreshAll(): void {
-  // やめたアイテム（K）を持っていたら、かけらを返す
-  settleRetired();
   // バックアップから設定を取り込んだときなどに、テーマと模様も合わせる
   void applyStyle();
   refreshPomodoro();
@@ -120,8 +117,6 @@ setInterval(() => {
 }, 60 * 1000);
 // 期間中にはじめて開いたときの全画面のお知らせ（画面が出てから）
 setTimeout(maybeFesIntro, 900);
-// やめたアイテム（K）を持っていたら、かけらを返す（一度だけ）
-settleRetired();
 initMyPage($('.view[data-view="my"]'), {
   openLogin,
   openView: (name) => {

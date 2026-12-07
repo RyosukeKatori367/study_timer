@@ -24,7 +24,8 @@ export interface TagDef {
 
 export const TAGS: TagDef[] = [
   { id: 'dev', name: '開発者', look: 'dev' },
-  // K（gouun）は 2026-12-07 に廃止（ユーザーの指示）。持っていた人には、かけら ◆2000 を返す（src/retire.ts）
+  // K（★5）は 2026-12-07 にガチャから外した（ユーザーの指示）。持っている人はそのまま使える
+  { id: 'gouun', name: 'K', look: 'gold' },
   // ★5（グミガチャ 0.3%、2026-11-30）：四字熟語。暗い地に色の光が流れ、前に ✦
   { id: 'ur-keisetsu', name: '蛍雪之功', look: 'ur-firefly' },
   { id: 'ur-ihen', name: '韋編三絶', look: 'ur-scroll' },

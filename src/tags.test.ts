@@ -13,8 +13,8 @@ describe('タグ', () => {
     expect(shownTag('someone', 'dev')).toBeNull();
     expect(shownTag('someone', undefined)).toBeNull();
     expect(shownTag('someone', 'kakusei')?.name).toBe('覚醒');
-    // 廃止したタグ（K）は出ない
-    expect(shownTag('someone', 'gouun')).toBeNull();
+    // ガチャから外した K も、持っている人は付けられる
+    expect(shownTag('someone', 'gouun')?.name).toBe('K');
     expect(shownTag('someone', 'unknown')).toBeNull();
   });
   it('古参は銀色のタグ', () => {
