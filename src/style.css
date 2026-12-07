@@ -12114,10 +12114,6 @@ html.lm .lk-tile::after {
   box-shadow: 0 0 0 2px var(--bg, #000);
 }
 
-.login-sheet {
-  gap: 12px;
-}
-
 /* ===== 左上のハンバーガーメニュー（src/pages/menu.ts。2026-12-07） ===== */
 
 .menu-btn {
@@ -12313,6 +12309,44 @@ html.lm .lk-tile::after {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* プレゼントの一覧（時計タブの右上の🎁。src/pages/presents.ts。2026-12-08） */
+.sheet-panel.presents {
+  max-height: 86vh;
+  gap: 12px;
+}
+
+.pr-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pr-title {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pr-list .q-row:first-child {
+  border-top: 0;
+}
+
+.pr-empty {
+  margin: 10px 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pr-empty small {
+  font-size: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {

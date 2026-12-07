@@ -27,7 +27,6 @@ import { avatar } from './group/ui';
 import { bindLoginCard, loginCardHtml } from './login-card';
 import { bindLimitedEntries, limitedEntry } from './limited';
 import { openShop } from './store';
-import { claimGifts, openGifts } from '../gifts';
 import { jarSvg } from './styleparts';
 import { HOUR, fmtHM, fmtTimeOfDay } from '../time';
 import { esc } from '../ui/dom';
@@ -361,7 +360,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         <div class="q-row bonus-row">
           <span class="q-check" aria-hidden="true"></span>
           <span class="q-main">
-            <span class="q-title">勉強ボーナス（累計3時間ごとに自動で ${STUDY_BONUS}）</span>
+            <span class="q-title">勉強ボーナス（累計3時間ごとに ${STUDY_BONUS}。時計タブの右上の🎁で受け取る）</span>
             <span class="q-bar"><i style="width:${pctOf(STUDY_BLOCK - left, STUDY_BLOCK)}%"></i></span>
             <span class="q-prog">次まで あと ${esc(fmtHM(left))}</span>
           </span>
@@ -409,18 +408,6 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
             : ''
         }
       </button>`;
-  };
-
-  /** 運営からのプレゼント（あるときだけ、いちばん上） */
-  const giftHtml = (): string => {
-    const gs = openGifts();
-    if (!gs.length) return '';
-    return `
-      <section class="sns-card ev-card home-gift">
-        <span class="home-gift-icon" aria-hidden="true">🎁</span>
-        <span class="home-gift-text"><small>運営からのプレゼント</small><b>${esc(gs.map((g) => g.title).join('・'))}</b></span>
-        <button type="button" class="btn primary small" data-gift>受け取る</button>
-      </section>`;
   };
 
   /** ガチャ（グミガチャと、今引ける期間限定・ピックアップ） */
@@ -613,7 +600,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         ${pages[0] === 'フェス' ? '<section class="store-page" aria-label="フェス" data-fes-page></section>' : ''}
         <section class="store-page" aria-label="ホーム">
           <div class="home-head"><h1>ホーム</h1><button type="button" class="home-edit" data-home-edit>編集</button></div>
-          <div class="event-body">${giftHtml()}${list.map(widgetHtml).join('')}${
+          <div class="event-body">${list.map(widgetHtml).join('')}${
             list.length === 0 ? '<p class="sns-lead">何も出していません。右上の「編集」で選べます</p>' : ''
           }</div>
         </section>
@@ -680,11 +667,6 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'stats' }));
     });
     view.querySelectorAll<HTMLElement>('[data-open-news]').forEach((b) => (b.onclick = openNews));
-    view.querySelector<HTMLElement>('[data-gift]')?.addEventListener('click', () => {
-      const got = claimGifts();
-      if (got) toast(`+${fmtGumi(got)}グミ（運営からのプレゼント）`);
-      render();
-    });
     view.querySelector<HTMLElement>('[data-open-shop]')?.addEventListener('click', () => {
       openShop();
       document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'store' }));

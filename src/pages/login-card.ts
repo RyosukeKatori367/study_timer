@@ -2,9 +2,8 @@
 
 import { LOGIN_BONUS, OPEN_BONUS, STREAK_BONUS, STREAK_DAYS, claimLogin, fmtGumi, loginStatus } from '../gumi';
 import { toast } from '../ui/toast';
-import { ui } from '../sfx';
 
-/** always：受け取った後も出す（時計タブから開くシート） */
+/** always：受け取った後も出す（時計タブの右上のプレゼントのシート。pages/presents.ts） */
 export function loginCardHtml({ always = false }: { always?: boolean } = {}): string {
   const st = loginStatus();
   if (st.claimed && !always) return '';
@@ -35,35 +34,4 @@ export function bindLoginCard(root: HTMLElement): void {
     const got = claimLogin();
     if (got) toast(`+${fmtGumi(got)}グミ（${st.streak > 1 ? `${st.streak}日連続` : 'ログインボーナス'}）`);
   });
-}
-
-/** 時計タブの右上から開くログボ（2026-12-07、ユーザーの指示。計測画面の設定のボタンの左） */
-export function openLoginSheet(): void {
-  const host = document.getElementById('sheet');
-  if (!host) return;
-  const panel = document.createElement('div');
-  panel.className = 'sheet-panel login-sheet';
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', 'ログインボーナス');
-  const close = () => {
-    host.hidden = true;
-    host.replaceChildren();
-    host.onclick = null;
-  };
-  const render = () => {
-    panel.innerHTML = `${loginCardHtml({ always: true })}
-      <div class="sheet-actions single"><button type="button" class="sheet-cancel">閉じる</button></div>`;
-    bindLoginCard(panel);
-    // 受け取ったら、受け取り済みの形に変える
-    panel.querySelector<HTMLElement>('[data-bonus]')?.addEventListener('click', () => setTimeout(render, 0));
-    panel.querySelector<HTMLElement>('.sheet-cancel')!.onclick = close;
-  };
-  render();
-  host.replaceChildren(panel);
-  host.hidden = false;
-  host.onclick = (e) => {
-    if (e.target === host) close();
-  };
-  ui('open');
 }

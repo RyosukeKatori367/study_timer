@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addSession, mergeLedger, settings } from './store';
-import { balance, claimLogin, earn, kakera, loginStatus, pityCount, spend, syncStudyBonus } from './gumi';
+import { balance, claimLogin, earn, kakera, loginStatus, pityCount, spend, claimStudyBonus, pendingStudyBonus } from './gumi';
 import { drawGacha, exchange, exchangeKakera } from './shop';
 import { GACHA_ITEMS, isOwned } from './styles';
 
@@ -43,16 +43,19 @@ describe('勉強ボーナス', () => {
   it('累計3時間ごとに100。増えた分だけ', () => {
     settings.gumi = {};
     addSession({ id: 's1', mode: 'stopwatch', start: day(2), end: day(2) + 4 * HOUR, studyMs: 4 * HOUR, laps: [4 * HOUR], firstLap: 1 });
-    expect(syncStudyBonus()).toBe(100);
-    expect(syncStudyBonus()).toBe(0);
+    expect(pendingStudyBonus()).toBe(100); // 自動では入らない
+    expect(balance()).toBe(0);
+    expect(claimStudyBonus()).toBe(100);
+    expect(pendingStudyBonus()).toBe(0);
+    expect(claimStudyBonus()).toBe(0);
     addSession({ id: 's2', mode: 'stopwatch', start: day(3), end: day(3) + 3 * HOUR, studyMs: 3 * HOUR, laps: [3 * HOUR], firstLap: 1 });
-    expect(syncStudyBonus()).toBe(100); // 7時間 → 2回分
+    expect(claimStudyBonus()).toBe(100); // 7時間 → 2回分
     expect(settings.gumi.S).toBe(200);
   });
 
   it('前の額（30）で払った時間はそのまま、そのあとから100', () => {
     settings.gumi = { s: 30 }; // 3時間ぶんは前にもらった
-    expect(syncStudyBonus()).toBe(100); // 7時間 → 2回分のうち、新しい1回分
+    expect(claimStudyBonus()).toBe(100); // 7時間 → 2回分のうち、新しい1回分
     expect(settings.gumi.s).toBe(30);
   });
 });

@@ -1,4 +1,4 @@
-// 運営からの配布（全員にグミを配る）。ホームの「プレゼント」で受け取る。
+// 運営からの配布（全員にグミを配る）。時計タブの右上の🎁（プレゼント）で受け取る（2026-12-08 まではホームのいちばん上）。
 // 台帳のキーは p:<id>。同じキーは1回だけなので、ログインしていれば端末を変えても2回はもらえない。
 // 配るときは GIFTS に足す（期限 until を過ぎたら出さない）。
 
@@ -28,6 +28,12 @@ const key = (g: Gift) => `p:${g.id}`;
 export function openGifts(now = Date.now()): Gift[] {
   const day = dateKey(now, settings.dayBoundaryMin);
   return GIFTS.filter((g) => day <= g.until && !hasEntry(key(g)));
+}
+
+/** 1つ受け取る。もらえたグミ */
+export function claimGift(id: string, now = Date.now()): number {
+  const g = openGifts(now).find((x) => x.id === id);
+  return g && earn(key(g), g.amount) ? g.amount : 0;
 }
 
 /** まとめて受け取る。もらえたグミ */

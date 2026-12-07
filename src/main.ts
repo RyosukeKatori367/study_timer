@@ -1,5 +1,4 @@
 import { refreshUnique } from './unique';
-import { openLoginSheet } from './pages/login-card';
 import { installHold } from './ui/hold';
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
@@ -33,11 +32,12 @@ import { USER_CHANGE } from './cloud/account';
 import { SESSIONS_CHANGE } from './pages/manual';
 import { claimableAchievements } from './achievements';
 import { claimableTiers } from './events';
-import { GUMI_CHANGE, fmtGumi, loginStatus, syncStudyBonus } from './gumi';
+import { GUMI_CHANGE, fmtGumi, loginStatus, pendingStudyBonus } from './gumi';
 import { unseenNews } from './news';
 import { PLANS_CHANGE } from './planbook';
 import { initBgFx } from './bgfx-app';
-import { openGifts } from './gifts';
+import { presents } from './presents';
+import { openPresents } from './pages/presents';
 import { claimableQuests } from './quests';
 import { applyStyle } from './styles';
 import { onStoreChange, requestPersistence } from './store';
@@ -79,6 +79,9 @@ const refreshPomodoro = initPomodoroPage($('.page[data-mode="pomodoro"]'));
 const refreshTimer = initTimerPage($('.page[data-mode="timer"]'));
 const refreshStopwatch = initStopwatchPage($('.page[data-mode="stopwatch"]'));
 
+/** 前に知らせた時点の、受け取れる勉強ボーナス（増えたときだけ知らせる） */
+let lastStudyPending = pendingStudyBonus();
+
 /** 記録が変わったとき（計測の終了・読み込み・全消去）に表示を更新する。 */
 function refreshAll(): void {
   // バックアップから設定を取り込んだときなどに、テーマと模様も合わせる
@@ -87,14 +90,16 @@ function refreshAll(): void {
   refreshTimer();
   refreshStopwatch();
   if (current === 'stats') renderStats(statsView);
-  // 累計3時間ごとの勉強ボーナス（記録が増えたとき）
-  const got = syncStudyBonus();
-  if (got) window.setTimeout(() => toast(`勉強ボーナス +${fmtGumi(got)}グミ（累計3時間ごと）`), 2600);
+  // 累計3時間ごとの勉強ボーナス：たまったら知らせる（受け取りは時計タブの右上の🎁から。2026-12-08）
+  const pending = pendingStudyBonus();
+  const added = pending - lastStudyPending;
+  if (added > 0) window.setTimeout(() => toast(`勉強ボーナス +${fmtGumi(added)}グミが届きました`, { label: '受け取る', run: openPresents }), 2600);
+  lastStudyPending = pending;
   updateBadges();
 }
 
 $('.runcfg-btn').onclick = () => openRunCfg('main');
-$('.login-btn').onclick = () => openLoginSheet();
+$('.login-btn').onclick = () => openPresents();
 // 時間を入力して記録した・記録を消した
 document.addEventListener(SESSIONS_CHANGE, refreshAll);
 document.addEventListener('post:failed', (e) => toast((e as CustomEvent<string>).detail));
@@ -154,7 +159,6 @@ document.addEventListener(USER_CHANGE, resetMeProfile);
 document.addEventListener(USER_CHANGE, () => setTimeout(() => void refreshUnique(), 3000));
 // 終わったフェスの確定した結果（結果発表の演出・あとから受け取る報酬）
 document.addEventListener(USER_CHANGE, () => setTimeout(() => void loadFesFinal().then(maybeFesIntro), 2000));
-syncStudyBonus();
 // 背景のアニメーションは、テーマを反映する前につなぐ（反映したら動き出す）
 initBgFx();
 void applyStyle();
@@ -246,8 +250,8 @@ function setBadge(view: ViewName, on: boolean): void {
 
 function updateBadges(): void {
   try {
-    $('.login-dot').hidden = loginStatus().claimed;
-    setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() + openGifts().length > 0 || fesClaimable());
+    $('.login-dot').hidden = loginStatus().claimed && presents().length === 0;
+    setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() > 0 || fesClaimable());
     refreshMeButtons(claimableAchievements().length > 0);
   } catch (e) {
     console.warn(e);

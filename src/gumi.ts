@@ -171,16 +171,26 @@ export const totalStudyMs = (): number => getSessions().reduce((t, s) => t + s.s
 /** 次の勉強ボーナスまでの時間 */
 export const nextStudyBonusIn = (): number => STUDY_BLOCK - (totalStudyMs() % STUDY_BLOCK);
 
-/**
- * 累計の勉強時間に合わせて、勉強ボーナスを増やす。増えた分を返す。
- * 記録を消しても、もらった分は減らさない（また同じ時間をこえるまで増えない）
- */
-export function syncStudyBonus(): number {
+/** 勉強ボーナスで、たまっていてまだ受け取っていない分（S をどこまで増やせるか） */
+function studyBonusWant(): { want: number; have: number } {
   const blocks = Math.floor(totalStudyMs() / STUDY_BLOCK);
   // 前の額で払った分（s）はそのまま。新しい時間ぶんだけ新しい額（S）
   const paidOld = Math.floor((settings.gumi.s ?? 0) / OLD_STUDY_BONUS);
-  const want = Math.max(0, blocks - paidOld) * STUDY_BONUS;
-  const have = settings.gumi.S ?? 0;
+  return { want: Math.max(0, blocks - paidOld) * STUDY_BONUS, have: settings.gumi.S ?? 0 };
+}
+
+/** 受け取れる勉強ボーナス（2026-12-08 から自動では入れず、メニューのプレゼントで受け取る） */
+export function pendingStudyBonus(): number {
+  const { want, have } = studyBonusWant();
+  return Math.max(0, want - have);
+}
+
+/**
+ * たまっている勉強ボーナスを受け取る。受け取った分を返す。
+ * 記録を消しても、もらった分は減らさない（また同じ時間をこえるまで増えない）
+ */
+export function claimStudyBonus(): number {
+  const { want, have } = studyBonusWant();
   if (want <= have) return 0;
   addEntries({ S: want });
   return want - have;

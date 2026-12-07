@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { addSession, settings } from './store';
+import { balance } from './gumi';
+import { claimAllPresents, claimPresent, presents } from './presents';
+
+const HOUR = 3600000;
+const now = new Date(2026, 11, 8, 12).getTime();
+
+describe('プレゼント（2026-12-08）', () => {
+  it('勉強ボーナスと運営からの配布が並び、1つずつでもまとめてでも受け取れる', () => {
+    settings.gumi = {};
+    addSession({ id: 'p1', mode: 'stopwatch', start: now - 7 * HOUR, end: now, studyMs: 7 * HOUR, laps: [7 * HOUR], firstLap: 1 });
+    const list = presents(now);
+    expect(list[0]).toMatchObject({ key: 'study', amount: 200 });
+    expect(list.some((p) => p.key === 'gift:20261208' && p.amount === 2000)).toBe(true);
+    expect(balance()).toBe(0); // 勉強ボーナスも自動では入らない
+
+    expect(claimPresent('study', now)).toBe(200);
+    expect(presents(now).some((p) => p.key === 'study')).toBe(false);
+    const rest = presents(now).reduce((t, p) => t + p.amount, 0);
+    expect(claimAllPresents(now)).toBe(rest);
+    expect(presents(now)).toHaveLength(0);
+    expect(claimPresent('gift:20261208', now)).toBe(0); // 2回はもらえない
+  });
+
+  it('期限を過ぎた配布は出ない', () => {
+    settings.gumi = {};
+    expect(presents(new Date(2027, 0, 2, 12).getTime()).filter((p) => p.key.startsWith('gift:'))).toHaveLength(0);
+  });
+});
