@@ -19,6 +19,7 @@ import {
   GACHA_ITEMS,
   KAKERA_UR_PRICE,
   PITY,
+  STARS,
   currentPattern,
   currentTheme,
   isOwned,
@@ -37,7 +38,7 @@ import { openGacha, openRates } from './gacha';
 import { bindLimitedEntries, limitedEntry } from './limited';
 import { LAYOUTS, openRunCfg } from './runcfg';
 import { offerExchange, openGenre, setTag } from './style';
-import { LOCK, coinHtml, jarSvg, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
+import { LOCK, coinHtml, jarSvg, paintPatterns, previewHtml, rarityTag } from './styleparts';
 
 export const STORE_SHOW = 'store:show';
 
@@ -57,6 +58,7 @@ function paintShop(el: HTMLElement): void {
   const urLeft = GACHA_ITEMS.some((x) => x.rarity === 'UR' && !isOwned(x.id));
   const pityLeft = Math.max(1, PITY - pityCount());
   // ★5・★6（かけらで交換）のときは、値段がかけら
+  // 交換所の切り替えは6つ並ぶので、★は「★5」のように数字で（★を並べると枠からはみ出す。2026-12-07）
   const priceOf = (r: Rarity) => (r === 'UR' || r === 'LEGEND' ? `<span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span>` : fmtGumi(EXCHANGE_PRICE[r]!));
   el.innerHTML = `
     <div class="shop-coin">${coinHtml(have)}<span class="kakera-chip" title="かけら">◆ ${fmtGumi(kk)}</span></div>
@@ -87,7 +89,7 @@ function paintShop(el: HTMLElement): void {
       ${shopRarity === 'UR' || shopRarity === 'LEGEND' ? `<p class="sns-lead kk-lead">★5・★6 は<b>かけら ◆${fmtGumi(KAKERA_UR_PRICE)}</b>で交換できます（今 ◆${fmtGumi(kk)}）。かけらは、ガチャでかぶるたびに ◆20 もらえます</p>` : ''}
       <div class="sns-seg small" role="group">
         ${SHOP_RARITIES.map(
-          (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}">${starsOf(r)}<small>${priceOf(r)}</small></button>`,
+          (r) => `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}" aria-label="星${STARS[r]}">★${STARS[r]}<small>${priceOf(r)}</small></button>`,
         ).join('')}
       </div>
       ${

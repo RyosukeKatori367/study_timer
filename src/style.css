@@ -4718,6 +4718,11 @@ nav button {
   font-variant-numeric: tabular-nums;
 }
 
+/* かけら（◆）の値段には、グミの印をつけない */
+.style-price:has(.kk)::before {
+  content: none;
+}
+
 .style-price::before {
   content: '';
   display: inline-block;
@@ -5298,6 +5303,12 @@ nav button {
   align-items: center;
   justify-content: center;
   line-height: 1.15;
+}
+
+.exch .sns-seg button {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .exch .sns-seg button small {
