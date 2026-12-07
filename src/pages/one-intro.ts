@@ -10,6 +10,8 @@ import { html } from '../ui/dom';
 
 const SEEN = 'studytimer:oneIntro';
 const UNTIL = new Date(2027, 0, 8).getTime();
+/** 演出が終わる（「タップで閉じる」が出る）まで。style.css の .oi-skip と同じ */
+const READY_MS = 5600;
 
 const seen = (): boolean => {
   try {
@@ -67,11 +69,14 @@ export function playOneIntro(openStore: () => void): void {
   document.body.append(host);
   let done = false;
   let waiting = gate;
+  /** 演出が終わるまで（ボタンと「タップで閉じる」が出るまで）は閉じない（2026-12-07、ユーザーの指示） */
+  let ready = !!reduce;
   let sound: sfx.Scene | null = null;
   const start = () => {
     waiting = false;
     host.classList.remove('wait');
     sound = sfx.oneIntro();
+    if (!ready) window.setTimeout(() => (ready = true), READY_MS);
   };
   if (!gate) start();
   const close = (open = false) => {
@@ -84,10 +89,13 @@ export function playOneIntro(openStore: () => void): void {
   };
   host.querySelector<HTMLElement>('.oi-go')!.addEventListener('click', (e) => {
     e.stopPropagation();
-    close(true);
+    if (ready) close(true);
   });
   host.addEventListener('click', () => {
-    if (!waiting) return close();
+    if (!waiting) {
+      if (ready) close();
+      return;
+    }
     waiting = false;
     unlockAudio();
     const t0 = performance.now();
