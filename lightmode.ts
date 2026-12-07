@@ -19,6 +19,7 @@ const KEEP_DARK = [
   '#reveal',
   '#gacha',
   '.fes-intro',
+  '.one-intro',
   '.season-intro',
   '#fes-ticker',
   '.fes-hero',

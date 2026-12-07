@@ -22,6 +22,7 @@ import { installSfx } from './sfx';
 import { installTagSlide } from './ui/tagslide';
 import { installMusic } from './music';
 import { maybeFesIntro } from './pages/fes-intro';
+import { watchOneIntro } from './pages/one-intro';
 import { fesClaimable } from './fes';
 import { initMyPage, myAch, myHome } from './pages/my';
 import { openMaterials } from './pages/material';
@@ -117,6 +118,8 @@ setInterval(() => {
 }, 60 * 1000);
 // 期間中にはじめて開いたときの全画面のお知らせ（画面が出てから）
 setTimeout(maybeFesIntro, 900);
+// ★6「世界で1人だけのタグ」のお知らせ（1人1回。フェスのお知らせが出ていたら、閉じたあとで）
+watchOneIntro(() => showView('store'));
 initMyPage($('.view[data-view="my"]'), {
   openLogin,
   openView: (name) => {

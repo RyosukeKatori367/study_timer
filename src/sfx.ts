@@ -617,6 +617,33 @@ export function fesIntro(): Scene | null {
   return sc;
 }
 
+/** ★6「世界で1人だけのタグ」のお知らせ（style.css の .one-intro の時間に合わせる。2026-12-07） */
+export function oneIntro(): Scene | null {
+  const sc = scene();
+  if (!sc) return null;
+  // 低いうなりと、光の線
+  pad(sc, [36, 43, 48], 0, 6.5, 0.06, 1.2);
+  noise(sc, 0.25, 0.9, 0.07, { type: 'bandpass', f: 700, to: 5000, q: 3, shape: 'swell', pan: -0.6, panTo: 0.6 });
+  // 「★6」がドンと押される
+  const hit = 1.15;
+  boom(sc, hit, 0.5, 1.4);
+  crash(sc, hit, 0.1, 2.0);
+  CHORD.LEGEND.forEach((m, i) => bell(sc, hz(m), hit + 0.02 + i * 0.015, 2.2, 0.07 - i * 0.008));
+  // 「世界で、1人だけ。」：すーっと
+  noise(sc, 2.0, 0.9, 0.04, { type: 'highpass', f: 4000, to: 9000, wet: true, pan: 0.4, panTo: -0.4 });
+  // タグが1つずつ光る（だんだん高く）
+  [72, 74, 76, 79, 81, 84].forEach((m, i) => {
+    const t = 3.0 + i * 0.22;
+    bell(sc, hz(m), t, 0.9, 0.05);
+    tone(sc, hz(m + 12), t, 0.08, 0.02, { type: 'triangle', wet: true, pan: (i % 2 ? 1 : -1) * 0.5 });
+  });
+  // 説明が出るところで和音
+  const fin = 4.6;
+  [60, 67, 72, 76, 79].forEach((m, i) => bell(sc, hz(m), fin + i * 0.03, 2.4, 0.045));
+  sparkle(sc, fin, 12, 1.8, 0.02, 2500, 7000);
+  return sc;
+}
+
 /** シーズンのはじまり（暗い中で光の線 → 文字が組み上がる → しばらく止まる。時刻は CUE_GROUPS.season） */
 export function seasonIntro(): Scene | null {
   const sc = scene();

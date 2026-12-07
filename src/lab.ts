@@ -12,6 +12,7 @@ import { seasonAt } from './seasons';
 import { esc } from './ui/dom';
 import { FESTS } from './fes';
 import { playFesIntro } from './pages/fes-intro';
+import { playOneIntro } from './pages/one-intro';
 import * as sfx from './sfx';
 import { HOLD_MS, LAB_HOLD, holdMs, installHold } from './ui/hold';
 
@@ -191,6 +192,7 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="ur">ガチャ 1回（★5）</button>
       <button type="button" class="btn dark" data-show="legend">ガチャ 1回（★6）</button>
       <button type="button" class="btn dark" data-fesintro>フェスのお知らせ</button>
+      <button type="button" class="btn dark" data-oneintro>★6 のお知らせ</button>
     </div>
     <h2 class="lab-h">効果音</h2>
     <p class="lab-note">音のファイルは使わず、その場で作っています（src/sfx.ts）。iPhone はマナーモードだと鳴りません</p>
@@ -368,6 +370,7 @@ function bindCues(): void {
 
 function bindShow(): void {
   app.querySelector<HTMLElement>('[data-fesintro]')!.onclick = () => playFesIntro(FESTS[0]);
+  app.querySelector<HTMLElement>('[data-oneintro]')!.onclick = () => playOneIntro(() => undefined);
   app.querySelectorAll<HTMLElement>('[data-ui]').forEach((b) => (b.onclick = () => sfx.ui(b.dataset.ui as sfx.UiSound)));
   app.querySelector<HTMLElement>('[data-snd="paint"]')!.onclick = () => [0, 1, 2, 3, 4].forEach((i) => setTimeout(() => sfx.paint(i), i * 90));
   app.querySelector<HTMLElement>('[data-snd="join"]')!.onclick = () => sfx.joinFanfare();
