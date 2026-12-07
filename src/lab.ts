@@ -13,6 +13,7 @@ import { esc } from './ui/dom';
 import { FESTS } from './fes';
 import { playFesIntro } from './pages/fes-intro';
 import { playOneIntro } from './pages/one-intro';
+import { playFesResult } from './pages/fes-result';
 import * as sfx from './sfx';
 import { HOLD_MS, LAB_HOLD, holdMs, installHold } from './ui/hold';
 
@@ -193,6 +194,7 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-show="legend">ガチャ 1回（★6）</button>
       <button type="button" class="btn dark" data-fesintro>フェスのお知らせ</button>
       <button type="button" class="btn dark" data-oneintro>★6 のお知らせ</button>
+      <button type="button" class="btn dark" data-fesresult>フェスの結果発表</button>
     </div>
     <h2 class="lab-h">効果音</h2>
     <p class="lab-note">音のファイルは使わず、その場で作っています（src/sfx.ts）。iPhone はマナーモードだと鳴りません</p>
@@ -371,6 +373,20 @@ function bindCues(): void {
 function bindShow(): void {
   app.querySelector<HTMLElement>('[data-fesintro]')!.onclick = () => playFesIntro(FESTS[0]);
   app.querySelector<HTMLElement>('[data-oneintro]')!.onclick = () => playOneIntro(() => undefined);
+  // 結果発表の見本（数字は作りもの）
+  app.querySelector<HTMLElement>('[data-fesresult]')!.onclick = () =>
+    playFesResult(
+      FESTS[0],
+      {
+        winner: 'kotsu',
+        wins: { time: 'kotsu', land: 'oikomi', rate: 'kotsu' },
+        teams: {
+          kotsu: { people: 23, total: 23 * 31.4 * 3600000, perHead: 31.4 * 3600000, tiles: 88, land: 1104, rate: 0.62 },
+          oikomi: { people: 18, total: 18 * 28.9 * 3600000, perHead: 28.9 * 3600000, tiles: 104, land: 1187, rate: 0.48 },
+        },
+      },
+      () => undefined,
+    );
   app.querySelectorAll<HTMLElement>('[data-ui]').forEach((b) => (b.onclick = () => sfx.ui(b.dataset.ui as sfx.UiSound)));
   app.querySelector<HTMLElement>('[data-snd="paint"]')!.onclick = () => [0, 1, 2, 3, 4].forEach((i) => setTimeout(() => sfx.paint(i), i * 90));
   app.querySelector<HTMLElement>('[data-snd="join"]')!.onclick = () => sfx.joinFanfare();

@@ -12737,3 +12737,292 @@ html.lm .lk-tile::after {
   animation-delay: 0s !important;
   animation-duration: 0.01s !important;
 }
+
+/* フェス：ラストスパートと陣取りの点（2026-12-07） */
+.fes-boost {
+  margin: 2px auto 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff7a3d, #ffcf3d, #ff7a3d);
+  background-size: 200% 100%;
+  color: #2a0d00;
+  font-size: 13px;
+  font-weight: 800;
+  animation: gold-shine 2s linear infinite;
+}
+
+.fes-land-pts {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.fes-land-pts b {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.fes-land-pts span {
+  margin-right: 4px;
+}
+
+.fes-late {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fes-late div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fes-late small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ===== フェスの結果発表（src/pages/fes-result.ts。2026-12-07） =====
+   0.3 見出し → 1.5・2.7・3.9 部門（棒が伸びる 0.5s → 勝ち 0.55s 後）→ 5.2 優勝の色が広がる → 6.3 ボタン */
+.fes-result {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: #050505;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fi-in 0.25s ease-out both;
+}
+.fes-result.out {
+  animation: fi-out 0.5s ease-in forwards;
+}
+.fes-result.wait > :not(.fr-gate),
+.fes-result.wait > :not(.fr-gate) * {
+  animation-play-state: paused !important;
+}
+
+.fr-flood {
+  position: absolute;
+  inset: -30%;
+  background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--w) 55%, transparent), transparent 55%);
+  opacity: 0;
+  transform: scale(0.3);
+  animation: fr-flood 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 5.2s both;
+}
+@keyframes fr-flood {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.fr-center {
+  position: relative;
+  width: min(92vw, 420px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.fr-kicker {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: rgb(255 255 255 / 0.7);
+  animation: fi-up 0.5s ease-out 0.2s both;
+}
+
+.fr-title {
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  animation: oi-stamp 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.3s both;
+}
+
+.fr-teams {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 15px;
+  animation: fi-up 0.5s ease-out 0.8s both;
+}
+.fr-teams span {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.fr-rows {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.fr-row {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.06);
+  text-align: left;
+  animation: fi-up 0.4s ease-out calc(1.5s + var(--i) * 1.2s) both;
+}
+
+.fr-cat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.fr-cat span {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.15);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+}
+
+.fr-bars {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fr-bar {
+  position: relative;
+  height: 22px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  overflow: hidden;
+}
+.fr-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--p);
+  background: var(--c);
+  opacity: 0.55;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: fr-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) calc(1.6s + var(--i) * 1.2s) both;
+}
+.fr-row .fr-a {
+  --c: var(--a);
+}
+.fr-row .fr-b {
+  --c: var(--b);
+}
+.fr-bar.win i {
+  animation:
+    fr-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) calc(1.6s + var(--i) * 1.2s) both,
+    fr-win 0.4s ease-out calc(2.05s + var(--i) * 1.2s) both;
+}
+.fr-bar b {
+  position: relative;
+  padding: 0 8px;
+  line-height: 22px;
+  font-size: 12px;
+  font-weight: 800;
+}
+@keyframes fr-grow {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes fr-win {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+    box-shadow: 0 0 14px var(--c);
+  }
+}
+
+.fr-chip {
+  margin-top: 6px;
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--w);
+  color: #000;
+  font-size: 12px;
+  font-weight: 800;
+  animation: oi-stamp 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) calc(2.05s + var(--i) * 1.2s) both;
+}
+
+.fr-final {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.fr-count {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 13px;
+  animation: fi-up 0.4s ease-out 5s both;
+}
+.fr-count b {
+  font-size: 30px;
+  font-weight: 900;
+}
+.fr-win {
+  font-size: 30px;
+  font-weight: 900;
+  color: var(--w);
+  text-shadow: 0 0 20px color-mix(in srgb, var(--w) 70%, transparent);
+  animation: oi-stamp 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 5.2s both;
+}
+.fr-mine {
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.8);
+  animation: fi-up 0.5s ease-out 5.8s both;
+}
+
+.fr-go {
+  margin-top: 6px;
+  padding: 11px 26px;
+  border-radius: 24px;
+  background: #fff;
+  color: #000;
+  font-size: 15px;
+  font-weight: 800;
+  animation: fi-up 0.5s ease-out 6.3s both;
+}
+.fr-skip {
+  animation-delay: 6.6s;
+}
+
+.fr-gate {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--a) 25%, transparent), transparent 60%),
+    radial-gradient(circle at 70% 70%, color-mix(in srgb, var(--b) 25%, transparent), transparent 60%), #050505;
+}
+.fes-result.wait .fr-gate {
+  display: flex;
+}
+
+.fes-result.still * {
+  animation-delay: 0s !important;
+  animation-duration: 0.01s !important;
+}

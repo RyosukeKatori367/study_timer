@@ -617,6 +617,36 @@ export function fesIntro(): Scene | null {
   return sc;
 }
 
+/** フェスの結果発表（src/pages/fes-result.ts と同じ時刻）。win：優勝した陣営がある */
+export function fesResult(win: boolean): Scene | null {
+  const sc = scene();
+  if (!sc) return null;
+  // 「結果発表」ドン
+  boom(sc, 0.3, 0.45, 1.1);
+  crash(sc, 0.3, 0.1, 1.4);
+  // ドラムロール（部門のあいだ）
+  for (let t = 0.9; t < 5.1; t += 0.055) noise(sc, t, 0.04, 0.025 + (t / 5.1) * 0.03, { type: 'bandpass', f: 1800, q: 1.5, pan: rnd(-0.3, 0.3) });
+  // 部門ごとに：棒が伸びて、勝ったほうでキン
+  [1.5, 2.7, 3.9].forEach((t, i) => {
+    noise(sc, t, 0.5, 0.06, { type: 'bandpass', f: 600, to: 3000, q: 1, shape: 'swell' });
+    bell(sc, hz(76 + i * 2), t + 0.55, 1.0, 0.06);
+    boom(sc, t + 0.55, 0.18, 0.5);
+  });
+  // 優勝
+  const w = 5.2;
+  boom(sc, w, 0.55, 1.4);
+  crash(sc, w, 0.12, 2.2);
+  if (win) {
+    [67, 72, 76].forEach((m, i) => brass(sc, m, w + i * 0.11, 0.1, 0.1, (i - 1) * 0.3));
+    [60, 67, 72, 76, 79].forEach((m) => brass(sc, m, w + 0.35, 1.3, 0.07));
+    for (let i = 0; i < 14; i++) tone(sc, rnd(900, 2200), w + 0.4 + rnd(0, 1.8), 0.06, 0.03, { type: 'triangle', to: rnd(1500, 3000), pan: rnd(-0.9, 0.9), wet: true });
+    sparkle(sc, w + 0.8, 14, 1.4, 0.025);
+  } else {
+    [60, 64, 67].forEach((m) => bell(sc, hz(m), w + 0.1, 2, 0.05));
+  }
+  return sc;
+}
+
 /** ★6「世界で1人だけのタグ」のお知らせ（style.css の .one-intro の時間に合わせる。2026-12-07） */
 export function oneIntro(): Scene | null {
   const sc = scene();

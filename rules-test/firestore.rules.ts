@@ -170,6 +170,33 @@ describe('グループ', () => {
   });
 });
 
+describe('フェス：終わったら書き換えられない（2026-12-07）', () => {
+  const fu = (team = 'kotsu') => ({ team, ms: 3600000, days: { '2026-12-07': 3600000 }, used: 0, updatedAt: serverTimestamp() });
+  const final = { winner: 'kotsu', wins: { time: 'kotsu', land: null, rate: 'oikomi' }, teams: { kotsu: { people: 1 }, oikomi: { people: 1 } }, at: serverTimestamp() };
+
+  it('開催中：参加・塗る・毎日の盤面（1回だけ）。結果はまだ書けない', async () => {
+    await ok(setDoc(doc(as('alice'), 'fes/kimatsu2612/users/alice'), fu()));
+    await ok(setDoc(doc(as('alice'), 'fes/kimatsu2612/board/map'), { t: { c0: 'kotsu' } }));
+    await ok(setDoc(doc(as('bob'), 'fes/kimatsu2612/board/s20261207'), { t: { c0: 'kotsu' } }));
+    await ng(setDoc(doc(as('bob'), 'fes/kimatsu2612/board/s20261207'), { t: { c0: 'oikomi' } }));
+    await ng(setDoc(doc(as('bob'), 'fes/kimatsu2612/board/hack'), { t: {} }));
+    await ng(setDoc(doc(as('alice'), 'fes/kimatsu2612/result/final'), final));
+  });
+
+  it('終わったあと：参加・記録・塗る・盤面は断る。結果は1回だけ書けて、変えられない', async () => {
+    await setDoc(doc(as('admin'), 'fes/x-ended/users/alice'), { team: 'kotsu', ms: 0, days: {}, used: 0, updatedAt: new Date() });
+    await setDoc(doc(as('admin'), 'fes/x-ended/board/map'), { t: {} });
+    await ng(setDoc(doc(as('bob'), 'fes/x-ended/users/bob'), fu('oikomi')));
+    await ng(setDoc(doc(as('alice'), 'fes/x-ended/users/alice'), fu()));
+    await ng(setDoc(doc(as('alice'), 'fes/x-ended/board/map'), { t: { c1: 'kotsu' } }, { merge: true }));
+    await ng(setDoc(doc(as('alice'), 'fes/x-ended/board/s20261215'), { t: {} }));
+    await ok(setDoc(doc(as('bob'), 'fes/x-ended/result/final'), final));
+    await ng(setDoc(doc(as('alice'), 'fes/x-ended/result/final'), { ...final, winner: 'oikomi' }));
+    await ng(deleteDoc(doc(as('alice'), 'fes/x-ended/result/final')));
+    await ng(setDoc(doc(as('alice'), 'fes/x-ended/result/other'), final));
+  });
+});
+
 describe('世界で1人だけのタグ unique/{tag}', () => {
   const one = (uid: string, extra: Record<string, unknown> = {}) => ({ uid, name: 'あり', at: serverTimestamp(), ...extra });
 

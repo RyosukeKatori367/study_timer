@@ -5,6 +5,11 @@
 // 陣営は参加するときに自分で選ぶ（あとから変えられない）。参加は joinUntil まで。勉強時間はフェスの初日から数えるので、遅れて参加しても損はしない。
 // 手入力の記録も数える（2026-12-02、ユーザーの指示。最初は数えなかった）。
 // データは fes/{id}/users/{uid}（陣営・合計・日ごと・塗った数）と fes/{id}/board/map（盤面）。src/cloud/fes.ts
+// 2026-12-07 の変更（ユーザーの指摘・希望）：
+//   - 陣取りは「毎日0:00（日本時間）の盤面」の合計で数える（終わる直前に塗れば勝てる、という指摘で）。
+//     日がかわってから最初に塗る人・開いた人が、前の日の盤面を fes/{id}/board/s{YYYYMMDD} にとっておく（あとから変えられない）
+//   - ラストスパート：最後の2日（boostDays）は、勉強時間・塗れるマス・盤面の点が2倍（逆転できるように）
+//   - 結果は、確定したら最初に開いた人が fes/{id}/result/final に1回だけ書く。それからは全員それを使う（ルールで書き換えられない）
 
 import { dateKey } from './cloud/model';
 import { addEntries, hasEntry } from './gumi';
@@ -42,6 +47,10 @@ export interface Fes {
   /** 盤面の大きさ */
   cols: number;
   rows: number;
+  /** 陣取りを毎日の盤面の合計で数えはじめる日（これより前の日は数えない。なければ最後の盤面だけ） */
+  landFrom?: string;
+  /** ラストスパート（勉強時間・塗れるマス・盤面の点が2倍）の日 */
+  boostDays?: string[];
 }
 
 /** 日本時間の y年m月d日 h時（m は 1〜12） */
@@ -64,6 +73,8 @@ export const FESTS: Fes[] = [
     ],
     cols: 12,
     rows: 16,
+    landFrom: '2026-12-07',
+    boostDays: ['2026-12-14', '2026-12-15'],
   },
 ];
 
@@ -114,6 +125,34 @@ export function fesDays(f: Fes): string[] {
   return out;
 }
 
+/** その日の倍率（ラストスパートの日は2） */
+export const dayWeight = (f: Fes, d: string): number => (f.boostDays?.includes(d) ? 2 : 1);
+
+/** 倍率をかけた勉強時間（日ごとの記録から。フェスの日だけ） */
+export function weightedMs(f: Fes, days: Record<string, number>): number {
+  let ms = 0;
+  for (const d of fesDays(f)) ms += (days[d] ?? 0) * dayWeight(f, d);
+  return ms;
+}
+
+/** ラストスパート中か（日本時間の日付で） */
+export const isBoostNow = (f: Fes, now = Date.now()): boolean => !!f.boostDays?.includes(jstDay(now)) && fesPhase(f, now) === 'live';
+
+/** 日本時間の日付 YYYY-MM-DD */
+export const jstDay = (t: number): string => new Date(t + 9 * HOUR).toISOString().slice(0, 10);
+
+/** 陣取りで数える日（landFrom〜lastDay） */
+export const landDays = (f: Fes): string[] => (f.landFrom ? fesDays(f).filter((d) => d >= f.landFrom!) : []);
+
+/** その日の盤面をとっておく文書の名前（board/s20261207） */
+export const snapId = (d: string): string => `s${d.replace(/-/g, '')}`;
+
+/** 締まった（0:00 を過ぎた）陣取りの日。盤面をとっておく */
+export function closedLandDays(f: Fes, now = Date.now()): string[] {
+  const today = jstDay(now);
+  return landDays(f).filter((d) => d < today);
+}
+
 /** 今日までのフェスの日（始まる前は空、終わったら全部） */
 export const daysSoFar = (f: Fes, today: string): string[] => fesDays(f).filter((d) => d <= today);
 
@@ -151,8 +190,10 @@ export interface TeamScore {
   /** 合計と1人あたり（部門1） */
   total: number;
   perHead: number;
-  /** 塗っているマス（部門2） */
+  /** 塗っているマス（今の盤面） */
   tiles: number;
+  /** 陣取りの点（部門2。毎日の盤面の合計・ラストスパートは2倍。landFrom がなければ今のマス） */
+  land: number;
   /** 2時間達成率 0〜1（部門3） */
   rate: number;
   /** 今日2時間を達成した人 */
@@ -199,12 +240,35 @@ const winOf = (a: TeamScore, b: TeamScore, v: (t: TeamScore) => number): string 
   return x > y ? a.id : b.id;
 };
 
-export function scoreFes(f: Fes, members: readonly FesMember[], board: Record<string, string>, today: string): FesScore {
+/**
+ * 陣取りの点：締まった日はとっておいた盤面（なければ今の盤面＝それから誰も塗っていない）、今日は今の盤面。
+ * 日ごとのマスの数に、その日の倍率をかけて足す。today は今日の日付（締まったかどうか）
+ */
+export function landPoints(f: Fes, team: string, board: Record<string, string>, snaps: Record<string, Record<string, string>>, today: string): number {
+  const days = landDays(f);
+  const count = (b: Record<string, string>) => Object.values(b).filter((v) => v === team).length;
+  if (!days.length || today < days[0]) return count(board);
+  let pts = 0;
+  for (const d of days) {
+    if (d > today) break;
+    pts += count(d < today ? snaps[d] ?? board : board) * dayWeight(f, d);
+  }
+  return pts;
+}
+
+export function scoreFes(
+  f: Fes,
+  members: readonly FesMember[],
+  board: Record<string, string>,
+  today: string,
+  snaps: Record<string, Record<string, string>> = {},
+): FesScore {
   const days = daysSoFar(f, today);
   const lastDay = days[days.length - 1];
   const teams = f.teams.map((t): TeamScore => {
     const ms = members.filter((m) => m.team === t.id);
-    const total = ms.reduce((s, m) => s + m.ms, 0);
+    // ラストスパートの日は2倍（日ごとの記録から。なければ合計）
+    const total = ms.reduce((s, m) => s + (Object.keys(m.days).length ? weightedMs(f, m.days) : m.ms), 0);
     let done = 0;
     for (const d of days) for (const m of ms) if ((m.days[d] ?? 0) >= FES_DAY_GOAL) done++;
     return {
@@ -213,6 +277,7 @@ export function scoreFes(f: Fes, members: readonly FesMember[], board: Record<st
       total,
       perHead: ms.length ? total / ms.length : 0,
       tiles: Object.values(board).filter((v) => v === t.id).length,
+      land: landPoints(f, t.id, board, snaps, today),
       rate: ms.length && days.length ? done / (ms.length * days.length) : 0,
       todayDone: lastDay ? ms.filter((m) => (m.days[lastDay] ?? 0) >= FES_DAY_GOAL).length : 0,
       ink: inkRate(f, members, t.id),
@@ -221,12 +286,37 @@ export function scoreFes(f: Fes, members: readonly FesMember[], board: Record<st
   const [a, b] = teams;
   const wins: Record<FesCategory, string | null> = {
     time: winOf(a, b, (t) => t.perHead),
-    land: winOf(a, b, (t) => t.tiles),
+    land: winOf(a, b, (t) => t.land),
     rate: winOf(a, b, (t) => t.rate),
   };
   const count = Object.fromEntries(f.teams.map((t) => [t.id, Object.values(wins).filter((w) => w === t.id).length]));
   const winner = count[a.id] !== count[b.id] ? (count[a.id] > count[b.id] ? a.id : b.id) : winOf(a, b, (t) => t.perHead);
   return { teams, wins, count, winner };
+}
+
+// ---- 確定した結果（fes/{id}/result/final。終わって24時間たったら、最初に開いた人が1回だけ書く） ----
+
+export interface FesFinal {
+  winner: string | null;
+  wins: Record<FesCategory, string | null>;
+  teams: Record<string, { people: number; total: number; perHead: number; tiles: number; land: number; rate: number }>;
+}
+
+export function toFinal(s: FesScore): FesFinal {
+  return {
+    winner: s.winner,
+    wins: s.wins,
+    teams: Object.fromEntries(s.teams.map((t) => [t.id, { people: t.people, total: t.total, perHead: t.perHead, tiles: t.tiles, land: t.land, rate: t.rate }])),
+  };
+}
+
+export function fromFinal(f: Fes, x: FesFinal): FesScore {
+  const teams = f.teams.map((t): TeamScore => {
+    const v = x.teams[t.id] ?? { people: 0, total: 0, perHead: 0, tiles: 0, land: 0, rate: 0 };
+    return { id: t.id, ...v, todayDone: 0, ink: 0 };
+  });
+  const count = Object.fromEntries(f.teams.map((t) => [t.id, Object.values(x.wins).filter((w) => w === t.id).length]));
+  return { teams, wins: x.wins, count, winner: x.winner };
 }
 
 // ---- 報酬 ----

@@ -444,27 +444,50 @@ service cloud.firestore {
         && validTag(d, uid)
         && d.updatedAt == request.time;
     }
+    // フェスの終わり（日本時間の0:00、ミリ秒。src/fes.ts の end と同じ）。決めていないフェス（確かめるページの t-…）は終わらない
+    // 2026-12-07：終わったあとに書き換えられないように（結果のロック）
+    // x-ended はルールのテスト用（とっくに終わったフェス）
+    function fesEnd(fes) { return {'kimatsu2612': 1797346800000, 'x-ended': 1000}.get(fes, 32503680000000); }
+    /** 開催中（盤面を塗れる・参加できる） */
+    function fesOpen(fes) { return request.time.toMillis() < fesEnd(fes); }
+    /** 記録を送れる（終わって24時間まで。最後の日の分を送るため。src/fes.ts の FES_SETTLE_MS） */
+    function fesSending(fes) { return request.time.toMillis() < fesEnd(fes) + 86400000; }
     match /fes/{fes}/users/{uid} {
       allow read: if signedIn();
-      allow create: if isMe(uid) && fes.matches('^[a-z0-9-]{1,20}$') && validFesUser(request.resource.data, uid);
-      allow update: if isMe(uid) && validFesUser(request.resource.data, uid)
+      allow create: if isMe(uid) && fes.matches('^[a-z0-9-]{1,20}$') && fesOpen(fes) && validFesUser(request.resource.data, uid);
+      allow update: if isMe(uid) && fesSending(fes) && validFesUser(request.resource.data, uid)
         && request.resource.data.team == resource.data.team;
       allow delete: if isMe(uid);
     }
     // fes/{fes}/board/map：陣取りの盤面 { t: { c0: '陣営', … } }。参加した人だけ塗れる（1回で40マスまで）
+    // board/s{YYYYMMDD}：その日の0:00の盤面（陣取りの点。2026-12-07〜）。作るだけ・変えられない
     match /fes/{fes}/board/{b} {
       allow read: if signedIn();
-      allow create: if signedIn() && b == 'map'
+      allow create: if signedIn() && b.matches('^s[0-9]{8}$') && fesSending(fes)
+        && request.resource.data.keys().hasOnly(['t'])
+        && request.resource.data.t is map && request.resource.data.t.size() <= 400;
+      allow create: if signedIn() && b == 'map' && fesOpen(fes)
         && exists(/databases/$(database)/documents/fes/$(fes)/users/$(me()))
         && request.resource.data.keys().hasOnly(['t'])
         && request.resource.data.t is map && request.resource.data.t.size() <= 40;
-      allow update: if signedIn() && b == 'map'
+      allow update: if signedIn() && b == 'map' && fesOpen(fes)
         && exists(/databases/$(database)/documents/fes/$(fes)/users/$(me()))
         && request.resource.data.keys().hasOnly(['t'])
         && request.resource.data.t is map && request.resource.data.t.size() <= 400
         && request.resource.data.t.diff(resource.data.t).affectedKeys().size() <= 40;
       // 確かめるページ（cloud-test.html）が作ったテスト用のフェスの盤面だけ消せる
       allow delete: if signedIn() && fes.matches('^t-[0-9]+$');
+    }
+    // fes/{fes}/result/final：確定した結果。終わって24時間たったら、だれか1人が1回だけ書く（変えられない）
+    match /fes/{fes}/result/{r} {
+      allow read: if signedIn();
+      allow create: if signedIn() && r == 'final'
+        && request.time.toMillis() >= fesEnd(fes) + 86400000
+        && request.resource.data.keys().hasOnly(['winner', 'wins', 'teams', 'at'])
+        && (request.resource.data.winner == null || request.resource.data.winner is string)
+        && request.resource.data.wins is map && request.resource.data.wins.size() <= 3
+        && request.resource.data.teams is map && request.resource.data.teams.size() <= 4
+        && request.resource.data.at == request.time;
     }
 
     // ---- 機能のアンケート（1人1票。src/cloud/polls.ts） ----

@@ -3,7 +3,7 @@
 // 「編集」で並べ替えと、出す・出さないを決める（settings.homeOrder・homeHidden）。
 // シーズンの箱を押すと、報酬・貢献度ランキング・期間限定ガチャ・シーズンの説明が開く。今週の箱を押すと、今週の目標と日曜ボーナスが開く。
 
-import { FES_OPEN, hasFesPage, mountFes, refreshFes } from './fes';
+import { FES_OPEN, bindFesLateReward, fesLateRewardHtml, hasFesPage, mountFes, refreshFes } from './fes';
 import { api } from '../cloud/api';
 import { JOIN_MS, cachedTotal, claimTiers, liveSeasons, loadTotal, mySeasonMs, tiers, type TierState } from '../events';
 import { TOP_RANK, daysLeftIn, md, type Season } from '../seasons';
@@ -486,7 +486,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
   const widgetHtml = (id: WidgetId): string => {
     switch (id) {
       case 'login':
-        return loginCardHtml();
+        // フェスのページが消えたあとでも、受け取っていない報酬はここから
+        return fesLateRewardHtml() + loginCardHtml();
       case 'todo':
         return todoWidget();
       case 'stats':
@@ -667,6 +668,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       openLogin();
     });
     bindLoginCard(view);
+    bindFesLateReward(view, render);
     bindPlanRows(view);
     view.querySelectorAll<HTMLElement>('[data-open-cal]').forEach((b) => {
       b.onclick = () => {

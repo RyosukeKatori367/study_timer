@@ -71,6 +71,10 @@ const real = {
   fesMembers: fes.fesMembers,
   watchBoard: fes.watchBoard,
   paintFes: fes.paintFes,
+  fesSnapshots: fes.fesSnapshots,
+  saveFesSnapshot: fes.saveFesSnapshot,
+  getFesFinal: fes.getFesFinal,
+  saveFesFinal: fes.saveFesFinal,
 
   listUnique: unique.listUnique,
   claimUnique: unique.claimUnique,

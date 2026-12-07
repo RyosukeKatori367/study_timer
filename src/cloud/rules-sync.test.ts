@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { KOSAN_BEFORE } from './grants';
 import { CODE_LENGTH, DEVELOPER_UIDS, newInviteCode } from './model';
 import { UNIQUE_TAGS } from '../tags';
+import { FESTS, FES_SETTLE_MS } from '../fes';
 
 const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
 // コメントを除いた中身（コメントの中の説明には引っかからないように）
@@ -20,6 +21,12 @@ describe('ルールとコードの値がそろっている', () => {
     const found = [...code.matchAll(/auth_time < (\d+)/g)].map((m) => Number(m[1]));
     expect(found.length).toBeGreaterThan(0);
     for (const n of found) expect(n).toBe(KOSAN_BEFORE);
+  });
+
+  it('フェスの終わりと、記録を送れる長さ', () => {
+    const map = code.match(/function fesEnd\(fes\) \{ return \{([^}]*)\}/)?.[1] ?? '';
+    for (const f of FESTS) expect(map).toContain(`'${f.id}': ${f.end}`);
+    expect(code).toContain(`fesEnd(fes) + ${FES_SETTLE_MS}`);
   });
 
   it('世界で1人だけのタグ（unique）の id', () => {

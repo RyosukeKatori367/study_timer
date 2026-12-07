@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FESTS, fesDays, fesPhase, inkLeft, inkRate, scoreFes, type FesMember } from './fes';
+import { FESTS, closedLandDays, fesDays, fesPhase, fromFinal, inkLeft, inkRate, landPoints, scoreFes, toFinal, weightedMs, type FesMember } from './fes';
 
 const f = FESTS[0];
 const H = 3600000;
@@ -56,5 +56,39 @@ describe('フェス', () => {
     expect(inkRate(f, list, 'oikomi')).toBeCloseTo(8);
     expect(inkLeft(f, list, 'oikomi', 1.5 * H, 5)).toBe(7);
     expect(inkLeft(f, list, 'oikomi', 0, 5)).toBe(0);
+  });
+
+  it('ラストスパート（12/14・12/15）は勉強時間が2倍', () => {
+    expect(weightedMs(f, { '2026-12-13': H, '2026-12-14': H, '2026-12-15': 2 * H, '2026-12-20': 5 * H })).toBe(H + 2 * H + 4 * H);
+    const s = scoreFes(f, [m('a1', 'kotsu', { '2026-12-13': 3 }), m('b1', 'oikomi', { '2026-12-15': 2 })], {}, '2026-12-15');
+    expect(s.teams[0].perHead).toBe(3 * H);
+    expect(s.teams[1].perHead).toBe(4 * H);
+    expect(s.wins.time).toBe('oikomi');
+  });
+
+  it('陣取り：12/7 からは毎日0:00の盤面の合計。最後だけ塗っても勝てない（最後の2日は2倍）', () => {
+    const k = { c0: 'kotsu', c1: 'kotsu', c2: 'kotsu' };
+    const snaps: Record<string, Record<string, string>> = {};
+    for (const d of fesDays(f)) if (d >= '2026-12-07' && d <= '2026-12-14') snaps[d] = k;
+    // 最後の日にぜんぶ追い込み派に塗り替えた
+    const last = { c0: 'oikomi', c1: 'oikomi', c2: 'oikomi', c3: 'oikomi' };
+    expect(landPoints(f, 'kotsu', last, snaps, '9999-12-31')).toBe(3 * 7 + 3 * 2);
+    expect(landPoints(f, 'oikomi', last, snaps, '9999-12-31')).toBe(4 * 2);
+    // とっておいた盤面がない日は、今の盤面（それから誰も塗っていない）
+    expect(landPoints(f, 'kotsu', k, {}, '9999-12-31')).toBe(3 * 7 + 3 * 2 * 2);
+    // 12/7 より前は、今の盤面だけ
+    expect(landPoints(f, 'kotsu', k, {}, '2026-12-05')).toBe(3);
+    // 途中：締まった日と今日（今の盤面）
+    expect(landPoints(f, 'kotsu', last, { '2026-12-07': k }, '2026-12-08')).toBe(3 + 0);
+    expect(closedLandDays(f, Date.UTC(2026, 11, 8, 3))).toEqual(['2026-12-07']);
+  });
+
+  it('確定した結果を保存して戻せる', () => {
+    const s = scoreFes(f, [m('a1', 'kotsu', { '2026-12-02': 3 }), m('b1', 'oikomi', { '2026-12-02': 1 })], { c0: 'oikomi' }, '9999-12-31');
+    const back = fromFinal(f, JSON.parse(JSON.stringify(toFinal(s))));
+    expect(back.winner).toBe(s.winner);
+    expect(back.wins).toEqual(s.wins);
+    expect(back.count).toEqual(s.count);
+    expect(back.teams.map((t) => t.land)).toEqual(s.teams.map((t) => t.land));
   });
 });

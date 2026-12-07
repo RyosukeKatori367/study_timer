@@ -4,11 +4,12 @@
 //       → 色が下がって、まんなかに大きな「期末フェス」がはんこのように押される → 紙吹雪 → 日付とボタン
 
 import { audioCtx, unlockAudio } from '../audio';
-import { canJoin, fesNow, fesPhase, myTeam, type Fes } from '../fes';
+import { canJoin, fesNow, fesPhase, fesSettled, myTeam, type Fes } from '../fes';
+import { playFesResult } from './fes-result';
 import * as sfx from '../sfx';
 import { settings } from '../store';
 import { esc, html } from '../ui/dom';
-import { FES_OPEN } from './fes';
+import { FES_OPEN, cachedFinal } from './fes';
 
 const SEEN = 'studytimer:fesIntro';
 
@@ -42,12 +43,19 @@ export function maybeFesIntro(): void {
   const f = fesNow();
   if (!f) return;
   const phase = fesPhase(f);
-  if (phase === 'result') return;
-  const key = seenKey(f, phase);
+  // 結果発表：確定した結果を読めてから（2026-12-07）
+  const fin = phase === 'result' && fesSettled(f) ? cachedFinal(f) : null;
+  if (phase === 'result' && !fin) return;
+  const key = fin ? seenKey(f, 'final') : seenKey(f, phase);
   if (seen().includes(key)) return;
   if (document.visibilityState !== 'visible') return;
   if (!document.getElementById('run')?.hidden) return;
-  if (document.querySelector('.fes-intro, .season-intro, .fullpage, #sheet .sheet-panel, #gacha, .rv-shape')) return;
+  if (document.querySelector('.fes-intro, .fes-result, .season-intro, .one-intro, .fullpage, #sheet .sheet-panel, #gacha, .rv-shape, #menu')) return;
+  if (fin) {
+    markSeen(key);
+    playFesResult(f, fin, () => document.dispatchEvent(new CustomEvent(FES_OPEN)));
+    return;
+  }
   playFesIntro(f);
 }
 

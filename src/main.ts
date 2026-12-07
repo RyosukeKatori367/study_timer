@@ -17,7 +17,7 @@ import { initStylePage, setTag } from './pages/style';
 import { GRANTS_CHANGE } from './grants';
 import { tagById } from './tags';
 import { initEventPage } from './pages/event';
-import { applyFesChrome } from './pages/fes';
+import { applyFesChrome, loadFesFinal } from './pages/fes';
 import { installSfx } from './sfx';
 import { installTagSlide } from './ui/tagslide';
 import { installMusic } from './music';
@@ -152,6 +152,8 @@ initMeButtons(
 document.addEventListener(USER_CHANGE, resetMeProfile);
 // 世界で1人だけのタグの持ち主（ログインしたとき・起動したとき。書けていない分もここで書く）
 document.addEventListener(USER_CHANGE, () => setTimeout(() => void refreshUnique(), 3000));
+// 終わったフェスの確定した結果（結果発表の演出・あとから受け取る報酬）
+document.addEventListener(USER_CHANGE, () => setTimeout(() => void loadFesFinal().then(maybeFesIntro), 2000));
 syncStudyBonus();
 // 背景のアニメーションは、テーマを反映する前につなぐ（反映したら動き出す）
 initBgFx();

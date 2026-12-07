@@ -1,11 +1,13 @@
 // フェスの Firestore（src/fes.ts）。
 // fes/{id}/users/{uid}：{ team, ms, days, used, name?, icon?, tag?, updatedAt }（自分の分だけ書ける。陣営はあとから変えられない）
-// fes/{id}/board/map：{ t: { c0: 'kotsu', … } }（参加した人が塗る。1回で40マスまで）
+// fes/{id}/board/map：{ t: { c0: 'kotsu', … } }（参加した人が塗る。1回で40マスまで。終わったら塗れない）
+// fes/{id}/board/s{YYYYMMDD}：その日の0:00（日本時間）の盤面（2026-12-07〜。作るだけ・変えられない）
+// fes/{id}/result/final：確定した結果（終わって24時間たったら、最初に開いた人が1回だけ書く・変えられない）
 
 import { cloudUser } from './account';
 import { fb } from './firebase';
 import { shownAs } from './events';
-import { FESTS, fesNow, myFesStats, myTeam, type FesMember, FES_SETTLE_MS } from '../fes';
+import { FESTS, fesNow, myFesStats, myTeam, type FesFinal, type FesMember, FES_SETTLE_MS } from '../fes';
 
 const PUB = 'studytimer:fespub';
 
@@ -83,6 +85,50 @@ export async function paintFes(id: string, tiles: Record<string, string>, used: 
   const { db, F } = await fb();
   await F.setDoc(F.doc(db, 'fes', id, 'board', 'map'), { t: tiles }, { merge: true });
   await publishFes(used);
+}
+
+/** とっておいた毎日の盤面（日付 → 盤面） */
+export async function fesSnapshots(id: string): Promise<Record<string, Record<string, string>>> {
+  const { db, F } = await fb();
+  const snap = await F.getDocs(F.collection(db, 'fes', id, 'board'));
+  const out: Record<string, Record<string, string>> = {};
+  snap.forEach((d) => {
+    const m = /^s(\d{4})(\d{2})(\d{2})$/.exec(d.id);
+    if (m) out[`${m[1]}-${m[2]}-${m[3]}`] = ((d.data() as { t?: Record<string, string> }).t ?? {}) as Record<string, string>;
+  });
+  return out;
+}
+
+/** その日の盤面をとっておく（もうあれば何もしない。ルールで書き換えは断られる） */
+export async function saveFesSnapshot(id: string, snapId: string, t: Record<string, string>): Promise<void> {
+  const { db, F } = await fb();
+  try {
+    await F.setDoc(F.doc(db, 'fes', id, 'board', snapId), { t });
+  } catch (e) {
+    // もうある（ほかの人が先にとっておいた）
+    if ((e as { code?: string }).code !== 'permission-denied') throw e;
+  }
+}
+
+/** 確定した結果（まだなければ null） */
+export async function getFesFinal(id: string): Promise<FesFinal | null> {
+  const { db, F } = await fb();
+  const d = await F.getDoc(F.doc(db, 'fes', id, 'result', 'final'));
+  return d.exists() ? (d.data() as FesFinal) : null;
+}
+
+/** 確定した結果を書く（もうあれば、そちらを返す） */
+export async function saveFesFinal(id: string, x: FesFinal): Promise<FesFinal> {
+  const { db, F } = await fb();
+  const ref = F.doc(db, 'fes', id, 'result', 'final');
+  try {
+    await F.setDoc(ref, { ...x, at: F.serverTimestamp() });
+    return x;
+  } catch (e) {
+    const d = await F.getDoc(ref);
+    if (d.exists()) return d.data() as FesFinal;
+    throw e;
+  }
 }
 
 /** アカウントを消すときに、自分の分を消す */

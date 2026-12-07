@@ -3,7 +3,7 @@
 // ?fake     … ログインしていない状態から
 // ?fake=in  … ログインしてグループに2つ入っている状態から
 
-import type { FesMember } from '../fes';
+import type { FesFinal, FesMember } from '../fes';
 import type { Api } from './api';
 import type { CloudUser } from './account';
 import { USER_CHANGE } from './account';
@@ -44,6 +44,8 @@ const people: Record<string, { name: string; icon: { c: string; h: number } }> =
 };
 
 /** 偽のフェス（参加した人と盤面） */
+const fakeSnaps: Record<string, Record<string, string>> = {};
+let fakeFinal: FesFinal | null = null;
 const fakeUnique: Record<string, { uid: string; name: string }> = {};
 const fakeFesDays = (h: number[]): Record<string, number> =>
   Object.fromEntries(h.map((x, i) => [`2026-12-0${i + 2}`, x * 3600000]).filter(([, v]) => (v as number) > 0));
@@ -527,6 +529,16 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
       const m = fakeFes.find((x) => x.uid === 'me');
       if (m) m.used = used;
     },
+    fesSnapshots: async () => {
+      await wait(150);
+      return Object.fromEntries(Object.entries(fakeSnaps).map(([k, v]) => [k, { ...v }]));
+    },
+    saveFesSnapshot: async (_id: string, snapId: string, t: Record<string, string>) => {
+      const d = `${snapId.slice(1, 5)}-${snapId.slice(5, 7)}-${snapId.slice(7, 9)}`;
+      fakeSnaps[d] ??= { ...t };
+    },
+    getFesFinal: async () => fakeFinal,
+    saveFesFinal: async (_id: string, x: FesFinal) => (fakeFinal ??= x),
     pollResult: async (_id: string, choices: string[]) => {
       await wait(300);
       const base = [7, 4, 9, 2, 1];

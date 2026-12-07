@@ -11,6 +11,16 @@ import {
   canJoin,
   cellKey,
   claimFesRewards,
+  closedLandDays,
+  dayWeight,
+  fromFinal,
+  isBoostNow,
+  landDays,
+  snapId,
+  toFinal,
+  weightedMs,
+  FESTS,
+  type FesFinal,
   fesNow,
   fesPhase,
   fesRewards,
@@ -57,6 +67,36 @@ let flushTimer = 0;
 /** 自分の塗った数（送ったものと、この端末で数えたものの大きいほう） */
 let used = 0;
 let usedLoaded = false;
+/** 盤面を一度でも読んだか（読む前の空の盤面をとっておかないように） */
+let boardLoaded = false;
+/** とっておいた毎日の盤面（日付 → 盤面） */
+let snaps: Record<string, Record<string, string>> = {};
+let snapsLoaded = false;
+/** 確定した結果（終わって24時間たってから） */
+let final: FesFinal | null = readFinal();
+
+// ---- 確定した結果をこの端末でも覚えておく（結果発表の演出・あとから報酬を受け取るとき） ----
+
+const FINAL = 'studytimer:fesFinal';
+function readFinal(id = fesNow()?.id ?? FESTS[FESTS.length - 1]?.id): FesFinal | null {
+  try {
+    const x = JSON.parse(localStorage.getItem('studytimer:fesFinal') ?? 'null') as { id: string; final: FesFinal } | null;
+    return x && x.id === id ? x.final : null;
+  } catch {
+    return null;
+  }
+}
+/** 確定した結果（覚えていれば） */
+export const cachedFinal = (f: Fes): FesFinal | null => readFinal(f.id);
+function keepFinal(f: Fes, x: FesFinal): void {
+  final = x;
+  try {
+    localStorage.setItem(FINAL, JSON.stringify({ id: f.id, final: x }));
+  } catch {
+    /* 覚えられなくてもよい */
+  }
+  writeFesCache(f, fromFinal(f, x));
+}
 let host: HTMLElement | null = null;
 let openLoginFn: () => void = () => undefined;
 
@@ -83,11 +123,76 @@ function withMe(f: Fes, list: FesMember[]): FesMember[] {
 }
 
 function score(f: Fes): FesScore | null {
+  // 確定したら、全員同じ（result/final）
+  if (final && fesSettled(f)) return fromFinal(f, final);
   if (!members) return null;
-  const s = scoreFes(f, withMe(f, members), { ...board, ...pending }, today());
+  const s = scoreFes(f, withMe(f, members), { ...board, ...pending }, today(), snaps);
   writeFesCache(f, s);
   return s;
 }
+
+/** 締まった日の盤面をとっておく（まだだれもとっていない日だけ。塗る前・開いたときに） */
+async function ensureSnaps(f: Fes): Promise<void> {
+  if (!boardLoaded || !snapsLoaded || !api.user()) return;
+  const missing = closedLandDays(f).filter((d) => !snaps[d]);
+  if (!missing.length) return;
+  const t = { ...board };
+  for (const d of missing) await api.saveFesSnapshot(f.id, snapId(d), t).catch((e: unknown) => console.warn('盤面をとっておけませんでした', e));
+  snaps = await api.fesSnapshots(f.id).catch(() => snaps);
+}
+
+/** 確定した結果を読む。まだだれも書いていなければ、集計して書く（そろっているときだけ） */
+async function ensureFinal(f: Fes): Promise<void> {
+  if (!fesSettled(f) || final || !api.user()) return;
+  const x = await api.getFesFinal(f.id).catch(() => null);
+  if (x) return keepFinal(f, x);
+  if (!members || !boardLoaded || !snapsLoaded) return;
+  await ensureSnaps(f);
+  // 送られてきた記録だけで（この端末の分も、もう送ってある）。全部の日が締まった形で
+  const s = scoreFes(f, members, board, '9999-12-31', snaps);
+  try {
+    keepFinal(f, await api.saveFesFinal(f.id, toFinal(s)));
+  } catch (e) {
+    console.warn('結果を書けませんでした', e);
+  }
+}
+
+/** 起動したとき：終わったフェスの確定した結果を読む（結果発表の演出・報酬のため）。なければ集計して書く */
+export async function loadFesFinal(): Promise<void> {
+  const f = [...FESTS].reverse().find((x) => fesSettled(x) && Date.now() < claimUntil(x));
+  if (!f || !api.user() || readFinal(f.id)) return;
+  const x = await api.getFesFinal(f.id).catch(() => null);
+  if (x) {
+    keepFinal(f, x);
+    changed();
+    return;
+  }
+  // まだだれも書いていない：読んで集計する
+  try {
+    members = await api.fesMembers(f.id);
+    snaps = await api.fesSnapshots(f.id);
+    snapsLoaded = true;
+    await new Promise<void>((done) => {
+      let stop: (() => void) | null = null;
+      void api.watchBoard(f.id, (t) => {
+        board = t;
+        boardLoaded = true;
+        stop?.();
+        done();
+      }).then((s) => {
+        stop = s;
+        if (boardLoaded) s();
+      });
+    });
+    await ensureFinal(f);
+    changed();
+  } catch (e) {
+    console.warn('フェスの結果を読めませんでした', e);
+  }
+}
+
+/** 報酬を受け取れるのは、終わってから60日（フェスのページが消えたあとも、ホームから） */
+export const claimUntil = (f: Fes): number => f.end + 60 * 24 * HOUR;
 
 async function loadMembers(f: Fes, force = false): Promise<void> {
   if (!api.user() || loadingMembers) return;
@@ -97,6 +202,12 @@ async function loadMembers(f: Fes, force = false): Promise<void> {
     await api.publishFes().catch(() => false);
     members = await api.fesMembers(f.id);
     membersAt = Date.now();
+    if (landDays(f).length) {
+      snaps = await api.fesSnapshots(f.id).catch(() => snaps);
+      snapsLoaded = true;
+      await ensureSnaps(f);
+    }
+    await ensureFinal(f);
     // ほかの端末で参加していたら、この端末でも参加したことにする
     const uid = api.user()?.uid;
     const me = members.find((m) => m.uid === uid);
@@ -116,7 +227,11 @@ async function watch(f: Fes): Promise<void> {
   watching = f.id;
   try {
     unwatch = await api.watchBoard(f.id, (t) => {
+      const first = !boardLoaded;
       board = t;
+      boardLoaded = true;
+      // はじめて読めたら、締まった日の盤面をとっておく・結果を書く
+      if (first) void ensureSnaps(f).then(() => ensureFinal(f)).then(changed);
       boardOnly = true;
       changed();
       boardOnly = false;
@@ -151,7 +266,8 @@ function canPaint(f: Fes): boolean {
 function inkNow(f: Fes): number {
   const team = myTeam(f);
   if (!team || !members) return 0;
-  return inkLeft(f, withMe(f, members), team.id, myFesStats(f).ms, used);
+  // ラストスパートの日は2倍
+  return inkLeft(f, withMe(f, members), team.id, weightedMs(f, myFesStats(f).days), used);
 }
 
 function flush(f: Fes): void {
@@ -160,8 +276,10 @@ function flush(f: Fes): void {
   if (!Object.keys(tiles).length) return;
   pending = {};
   const sentUsed = used;
-  api
-    .paintFes(f.id, tiles, sentUsed)
+  // 日がかわってから最初に塗るなら、その前に前の日の盤面をとっておく
+  ensureSnaps(f)
+    .catch(() => undefined)
+    .then(() => api.paintFes(f.id, tiles, sentUsed))
     .then(() => {
       Object.assign(board, tiles);
       boardOnly = true;
@@ -222,6 +340,7 @@ function heroHtml(f: Fes, s: FesScore | null): string {
         <span class="fes-tn" style="color:${b.color}">${esc(b.name)}</span>
       </div>
       ${sc}
+      ${isBoostNow(f) ? '<div class="fes-boost">🔥 ラストスパート！ 今日は得点2倍</div>' : ''}
       ${win ? `<div class="fes-winner" style="--w:${win.color}">🏆 ${esc(win.name)}の優勝！</div>` : ph === 'result' && s ? '<div class="fes-winner">引き分け</div>' : ''}
       <div class="fes-status">${status}</div>
       ${members ? `<div class="fes-people">参加 <b>${withMe(f, members).length}人</b>（${f.teams.map((t) => `<span style="color:${t.color}">${esc(t.name)} ${withMe(f, members!).filter((m) => m.team === t.id).length}人</span>`).join('・')}）</div>` : ''}
@@ -294,6 +413,23 @@ function boardHtml(f: Fes): string {
   return `<div class="fes-board${canPaint(f) ? ' paintable' : ''}" style="--cols:${f.cols};--a:${a.color};--b:${b.color}" data-a="${a.id}" data-b="${b.id}">${cells.join('')}</div>`;
 }
 
+const mdOf = (d: string): string => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+
+/** ラストスパートの説明（勉強時間） */
+function boostNote(f: Fes): string {
+  const b = f.boostDays ?? [];
+  return b.length ? `。${b.map(mdOf).join('・')} はラストスパートで2倍` : '';
+}
+
+/** 陣取りの数え方（2026-12-07〜） */
+function landNote(f: Fes): string {
+  const days = landDays(f);
+  const b = (f.boostDays ?? []).filter((d) => days.includes(d));
+  return `毎日0:00の盤面のマスの数を足していきます（${mdOf(days[0])}〜${mdOf(days[days.length - 1])}。今日の分は今の盤面）。最後に塗るだけでは勝てません${
+    b.length ? `。${b.map(mdOf).join('・')} の盤面は${dayWeight(f, b[0])}倍` : ''
+  }`;
+}
+
 function catsHtml(f: Fes, s: FesScore): string {
   const [ta, tb] = s.teams;
   const ph = fesPhase(f);
@@ -304,7 +440,7 @@ function catsHtml(f: Fes, s: FesScore): string {
     <section class="sns-card fes-cat">
       ${catHead(f, s, CATEGORIES[0], 1)}
       ${[ta, tb].map((t) => barRow(f, t.id, `1人 ${hoursText(t.perHead)}`, t.perHead / max((x) => x.perHead), `合計 ${hoursText(t.total)}・${t.people}人`, s.wins.time === t.id && ph !== 'entry')).join('')}
-      <p class="fes-note">陣営の1人あたりの勉強時間で比べます（人数が違っても公平）</p>
+      <p class="fes-note">陣営の1人あたりの勉強時間で比べます（人数が違っても公平）${boostNote(f)}</p>
     </section>`;
   // 部門2
   const cellsAll = f.cols * f.rows;
@@ -319,10 +455,16 @@ function catsHtml(f: Fes, s: FesScore): string {
         <span style="flex:${tb.tiles};background:${f.teams[1].color}"></span>
       </div>
       <div class="fes-split-n"><b style="color:${f.teams[0].color}">${ta.tiles}マス</b><b style="color:${f.teams[1].color}">${tb.tiles}マス</b></div>
+      ${
+        landDays(f).length
+          ? `<div class="fes-land-pts"><span>陣取りの点</span><b style="color:${f.teams[0].color}">${ta.land}</b><i>-</i><b style="color:${f.teams[1].color}">${tb.land}</b></div>`
+          : ''
+      }
       ${boardHtml(f)}
+      ${landDays(f).length ? `<p class="fes-note">${landNote(f)}</p>` : ''}
       ${
         team && ph === 'live'
-          ? `<div class="fes-ink" style="--c:${team.color}"><b>塗れる ${ink}マス</b><small>1時間勉強すると ${myInk.toFixed(1)}マス（人数の少ない陣営ほど多く塗れる）。マスを押すか、なぞって塗る</small></div>`
+          ? `<div class="fes-ink" style="--c:${team.color}"><b>塗れる ${ink}マス</b><small>1時間勉強すると ${(myInk * (isBoostNow(f) ? 2 : 1)).toFixed(1)}マス（人数の少ない陣営ほど多く塗れる${isBoostNow(f) ? '・今日は2倍' : ''}）。マスを押すか、なぞって塗る</small></div>`
           : ph === 'entry'
             ? `<p class="fes-note">${md(f.start)} から、勉強した時間ぶん塗れます。ほかの陣営のマスも塗り返せます</p>`
             : ph === 'live'
@@ -422,7 +564,14 @@ function rulesHtml(f: Fes): string {
         <li>${esc(f.teams[0].name)}と${esc(f.teams[1].name)}に分かれて、3つの部門で競います。勝った部門が多い陣営が優勝（同じなら1人あたりの勉強時間）</li>
         <li>陣営は参加するときに自分で選びます（${md(f.joinUntil - 1)}まで、あとから変えられません）。参加すると陣営のタグがもらえます</li>
         <li>勉強時間は ${md(f.start)} から数えます。遅れて参加しても、それまでの勉強も入ります。手入力の記録も入ります</li>
-        <li>陣取り：1時間勉強するごとにマスを塗れます。人数の少ない陣営ほど1時間で多く塗れます。ほかの陣営のマスも塗り返せます</li>
+        <li>陣取り：1時間勉強するごとにマスを塗れます。人数の少ない陣営ほど1時間で多く塗れます。ほかの陣営のマスも塗り返せます${
+          landDays(f).length ? `。点は、毎日0:00の盤面のマスの数の合計（${mdOf(landDays(f)[0])}から）` : ''
+        }</li>${
+          f.boostDays?.length
+            ? `<li>ラストスパート（${f.boostDays.map(mdOf).join('・')}）：勉強時間・塗れるマス・盤面の点がすべて2倍。最後まで逆転できます</li>`
+            : ''
+        }
+        <li>結果は終わった次の日の0:00に確定し、そのあとは変わりません。報酬は${md(claimUntil(f) - 1)}まで受け取れます</li>
         <li>報酬：フェス中に1時間以上勉強した人に ${fmtGumi(FES_JOIN_REWARD)}グミ。優勝した陣営の人に +${fmtGumi(FES_WIN_REWARD)}グミと「期末フェス優勝」タグ</li>
       </ul>
     </details>`;
@@ -475,6 +624,11 @@ function repaintBoard(f: Fes): boolean {
   if (n.length === 2) {
     n[0].textContent = `${ta.tiles}マス`;
     n[1].textContent = `${tb.tiles}マス`;
+  }
+  const pts = host!.querySelectorAll<HTMLElement>('.fes-land-pts b');
+  if (pts.length === 2) {
+    pts[0].textContent = String(ta.land);
+    pts[1].textContent = String(tb.land);
   }
   const ink = host!.querySelector<HTMLElement>('.fes-ink b');
   if (ink) ink.textContent = `塗れる ${inkNow(f)}マス`;
@@ -583,6 +737,38 @@ export function refreshFes(): void {
   if (f && api.user()) void loadMembers(f, true);
 }
 
+// ---- フェスのページが消えたあとの報酬（ホームのいちばん上。終わってから60日まで） ----
+
+function lateFes(): Fes | null {
+  if (fesNow()) return null;
+  return [...FESTS].reverse().find((x) => fesSettled(x) && Date.now() < claimUntil(x) && !!myTeam(x)) ?? null;
+}
+
+export function fesLateRewardHtml(): string {
+  const f = lateFes();
+  const fin = f ? readFinal(f.id) : null;
+  if (!f || !fin) return '';
+  const list = fesRewards(f, fin.winner);
+  if (!list.length) return '';
+  const sum = list.reduce((t, x) => t + x.amount, 0);
+  return `
+    <section class="sns-card fes-late">
+      <div><b>${esc(f.name)}の報酬</b><small>${list.map((x) => x.label).join('・')}・${md(claimUntil(f) - 1)}まで</small></div>
+      <button type="button" class="btn primary small" data-fes-late>+${fmtGumi(sum)}グミ</button>
+    </section>`;
+}
+
+export function bindFesLateReward(root: HTMLElement, rerender: () => void): void {
+  root.querySelector<HTMLElement>('[data-fes-late]')?.addEventListener('click', () => {
+    const f = lateFes();
+    const fin = f ? readFinal(f.id) : null;
+    if (!f || !fin) return;
+    const got = claimFesRewards(fesRewards(f, fin.winner));
+    if (got) toast(`+${fmtGumi(got)}グミ（${f.name}）`);
+    rerender();
+  });
+}
+
 // ---- いちばん上を流れる帯と、下のメニュー ----
 
 const FLAG_SVG =
@@ -597,6 +783,7 @@ function tickerText(f: Fes): string {
   if (ph === 'entry') return `🎉 ${esc(f.name)} 参加受付中！ ${vs} ・ ${md(f.start)} 0:00 スタート ・ 参加は ${md(f.joinUntil - 1)} まで`;
   if (ph === 'live') {
     const sc = c ? ` ・ 部門 <b style="color:${a.color}">${c.count[a.id] ?? 0}</b> - <b style="color:${b.color}">${c.count[b.id] ?? 0}</b>` : '';
+    if (isBoostNow(f)) return `🔥 ラストスパート！ 今日は得点2倍 ・ ${esc(f.name)} ${vs}${sc} ・ ${md(f.end - 1)} まで`;
     return `🔥 フェス開催中！ ${esc(f.name)} ${vs}${sc} ・ ${md(f.end - 1)} まで`;
   }
   const w = c ? teamOf(f, c.winner ?? undefined) : undefined;
