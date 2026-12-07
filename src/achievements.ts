@@ -4,7 +4,7 @@ import { api } from './cloud/api';
 import { dateKey } from './cloud/model';
 import { addEntries, earn, hasEntry, prevDay } from './gumi';
 import { allMaterials, getSessions, settings } from './store';
-import { GACHA_ITEMS, isOwned } from './styles';
+import { ALL_ITEMS, GACHA_ITEMS, isOwned } from './styles';
 import { HOUR } from './time';
 
 export interface AchCtx {
@@ -115,7 +115,7 @@ add('ログイン', 'n', (c) => c.logins, [
 add('みんなと', 'n', (c) => c.group, [['group', 'グループに入る', 1, 50]]);
 add('みんなと', 'n', (c) => c.event, [['event', 'みんなのイベントで報酬をもらう', 1, 50]]);
 add('ひみつ', 'n', (c) => c.secret, [['secret', 'にじいろ', 1, 200]]);
-add('ひみつ', 'n', (c) => c.legend, [['legend', '豪運の持ち主', 1, 300]]);
+add('ひみつ', 'n', (c) => c.legend, [['legend', '豪運の持ち主', 1, 300]]); // 2026-12-07 から「★6 を手に入れる」（前は K）
 
 const DESC: Record<string, (d: AchDef) => string> = {
   勉強時間: (d) => `累計で ${d.target / HOUR}時間 勉強する`,
@@ -179,7 +179,7 @@ export function achContext(): AchCtx {
     group: groups,
     event: keys.some((k) => k.startsWith('e:')) ? 1 : 0,
     secret: isOwned('t:rainbow') ? 1 : 0,
-    legend: isOwned('g:gouun') ? 1 : 0,
+    legend: ALL_ITEMS.some((x) => x.rarity === 'LEGEND' && isOwned(x.id)) ? 1 : 0,
   };
 }
 

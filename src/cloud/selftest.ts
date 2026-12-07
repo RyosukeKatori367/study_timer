@@ -126,15 +126,15 @@ async function run(): Promise<void> {
       F.setDoc(F.doc(a.db, 'users', a.uid, 'backup', 'state'), { stateAt: 1 }),
     );
     await deny('開発者のタグは開発者しか付けられない', () => F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'dev' }));
-    await allow('ほかのタグは付けられる', () => F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'gouun' }));
+    await allow('ほかのタグは付けられる', () => F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'kakusei' }));
     await allow('タグは3つまでつなげて付けられる', () =>
-      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'gouun|hayaoki~東京科学大|meroi' }),
+      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'kakusei|hayaoki~東京科学大|meroi' }),
     );
     await deny('つないだ中に開発者のタグは入れられない', () =>
-      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'gouun|dev' }),
+      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'kakusei|dev' }),
     );
     await deny('つないだ中に古参のタグも（配られていなければ）入れられない', () =>
-      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'kosan|gouun' }),
+      F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('A'), tag: 'kosan|kakusei' }),
     );
     await deny('表示名が長すぎると保存できない', () =>
       F.setDoc(F.doc(a.db, 'users', a.uid), { ...profile('あ'.repeat(41)) }),
@@ -223,7 +223,7 @@ async function run(): Promise<void> {
       F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { tag: 'dev' }),
     );
     await allow('メンバーの情報にタグを付けられる', () =>
-      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { tag: 'gouun' }),
+      F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { tag: 'kakusei' }),
     );
     await allow('教材の画像を書ける', () =>
       F.updateDoc(F.doc(b.db, 'groups', gid, 'members', b.uid), { matImgs: { m1: TINY_JPEG } }),

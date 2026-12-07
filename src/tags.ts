@@ -1,6 +1,6 @@
 // 名前の横に出すタグ（グループで見える）。
 // 開発者タグは UID で決まり、ほかの人は付けられない（ルールでも止める）。
-// 豪運（★6）はグミガチャで 0.05%、★5 のタグは 0.3% で出る。ほかにも ★1〜★4 のタグがグミガチャで出る（src/styles.ts の TAG_ITEMS）。古参は 2026-11-28 にアカウントがあった人に配った（grants、ルールで守る）。
+// ★5 のタグはグミガチャで 0.3%、★6（世界で1人だけのタグ）は 0.05% の★6枠で出る。ほかにも ★1〜★4 のタグがグミガチャで出る（src/styles.ts の TAG_ITEMS）。古参は 2026-11-28 にアカウントがあった人に配った（grants、ルールで守る）。
 // ach があるタグは、その実績の報酬（実績を受け取ったら使える）。
 
 import { isDeveloper } from './cloud/model';
@@ -24,7 +24,7 @@ export interface TagDef {
 
 export const TAGS: TagDef[] = [
   { id: 'dev', name: '開発者', look: 'dev' },
-  { id: 'gouun', name: 'K', look: 'gold' },
+  // K（gouun）は 2026-12-07 に廃止（ユーザーの指示）。持っていた人には、かけら ◆2000 を返す（src/retire.ts）
   // ★5（グミガチャ 0.3%、2026-11-30）：四字熟語。暗い地に色の光が流れ、前に ✦
   { id: 'ur-keisetsu', name: '蛍雪之功', look: 'ur-firefly' },
   { id: 'ur-ihen', name: '韋編三絶', look: 'ur-scroll' },

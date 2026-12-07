@@ -7,12 +7,14 @@ describe('タグ', () => {
   it('開発者は、決めていなければ開発者タグ', () => {
     expect(shownTag(dev, undefined)?.id).toBe('dev');
     expect(shownTag(dev, 'none')).toBeNull();
-    expect(shownTag(dev, 'gouun')?.id).toBe('gouun');
+    expect(shownTag(dev, 'kakusei')?.id).toBe('kakusei');
   });
   it('ほかの人は開発者タグを付けられない', () => {
     expect(shownTag('someone', 'dev')).toBeNull();
     expect(shownTag('someone', undefined)).toBeNull();
-    expect(shownTag('someone', 'gouun')?.name).toBe('K');
+    expect(shownTag('someone', 'kakusei')?.name).toBe('覚醒');
+    // 廃止したタグ（K）は出ない
+    expect(shownTag('someone', 'gouun')).toBeNull();
     expect(shownTag('someone', 'unknown')).toBeNull();
   });
   it('古参は銀色のタグ', () => {
@@ -54,13 +56,13 @@ describe('後ろに文字を足せるタグ', () => {
 describe('タグは3つまで', () => {
   it('分ける・つなぐ・出す', async () => {
     const { tagParts, joinTags, shownTags, hasTag } = await import('./tags');
-    expect(tagParts('gouun|hayaoki~東京|meroi|extra')).toEqual(['gouun', 'hayaoki~東京', 'meroi']);
+    expect(tagParts('kakusei|hayaoki~東京|meroi|extra')).toEqual(['kakusei', 'hayaoki~東京', 'meroi']);
     expect(tagParts('none')).toEqual([]);
     expect(joinTags([])).toBe('none');
     expect(joinTags(['a', 'b'])).toBe('a|b');
-    expect(hasTag('gouun|hayaoki~東京', 'hayaoki')).toBe(true);
+    expect(hasTag('kakusei|hayaoki~東京', 'hayaoki')).toBe(true);
     // 開発者でない人の 'dev' は出さない
-    expect(shownTags('someone', 'dev|gouun').map((t) => t.id)).toEqual(['gouun']);
+    expect(shownTags('someone', 'dev|kakusei').map((t) => t.id)).toEqual(['kakusei']);
     expect(shownTags('someone', 'hayaoki~東京').map((t) => t.name)).toEqual([expect.stringContaining('東京')]);
   });
 });

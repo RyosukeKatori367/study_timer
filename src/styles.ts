@@ -136,7 +136,6 @@ const GACHA_TAGS: [string, Rarity][] = [
   ['mugen', 'SSR'],
   ['tamtam', 'R'],
   ['schumpeter', 'SR'],
-  ['gouun', 'UR'], // K（2026-12-01 に ★6 から ★5 へ。ユーザーの指示）
   // ★5（2026-11-30、ユーザーの希望。0.3% で、今後は背景も足す）
   ['ur-keisetsu', 'UR'],
   ['ur-ihen', 'UR'],

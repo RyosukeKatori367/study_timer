@@ -288,7 +288,8 @@ export async function setTag(tag: string): Promise<void> {
     const p = api.cachedProfile() ?? (await api.getProfile());
     if (!p) return toast('先にプロフィールを作ってください');
     // 今付けているタグ（決めていない開発者は、開発者タグを付けていることにする）
-    const parts = p.tag === undefined ? shownTags(api.user()!.uid, undefined).map((d) => d.id) : tagParts(p.tag);
+    // なくなったタグ（K など）は外しておく（3つの枠をふさがないように）
+    const parts = (p.tag === undefined ? shownTags(api.user()!.uid, undefined).map((d) => d.id) : tagParts(p.tag)).filter((x) => x === 'dev' || tagById(x));
     const i = parts.findIndex((x) => splitTag(x)[0] === tag);
     const def = tagById(tag);
     // 世界で1人だけのタグは、持ち主だと確かめられてから（ルールでも持ち主だけ）
