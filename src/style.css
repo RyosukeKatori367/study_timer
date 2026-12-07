@@ -12116,3 +12116,38 @@ html.lm .lk-tile::after {
   border-top: 0;
   padding: 4px 0;
 }
+
+/* 時計タブの右上：ログボ（計測画面の設定の左。2026-12-07） */
+.login-btn {
+  position: absolute;
+  top: calc(var(--pad-top) + 2px);
+  right: 58px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #5a5a5a;
+  color: #cfcfcf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-btn:active {
+  background: #262626;
+}
+
+.login-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5a5a;
+  box-shadow: 0 0 0 2px var(--bg, #000);
+}
+
+.login-sheet {
+  gap: 12px;
+}

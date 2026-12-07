@@ -1,3 +1,4 @@
+import { openLoginSheet } from './pages/login-card';
 import { installHold } from './ui/hold';
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
@@ -90,6 +91,7 @@ function refreshAll(): void {
 }
 
 $('.runcfg-btn').onclick = () => openRunCfg('main');
+$('.login-btn').onclick = () => openLoginSheet();
 // 時間を入力して記録した・記録を消した
 document.addEventListener(SESSIONS_CHANGE, refreshAll);
 document.addEventListener('post:failed', (e) => toast((e as CustomEvent<string>).detail));
@@ -212,6 +214,7 @@ function setBadge(view: ViewName, on: boolean): void {
 
 function updateBadges(): void {
   try {
+    $('.login-dot').hidden = loginStatus().claimed;
     setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() + openGifts().length > 0 || fesClaimable());
     refreshMeButtons(claimableAchievements().length > 0);
   } catch (e) {
