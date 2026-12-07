@@ -32,6 +32,9 @@ let from: 'store' | 'main' = 'store';
 /** どこから開いたか（戻る先と、下のメニューのどれを光らせるか） */
 export const runCfgFrom = (): 'store' | 'main' => from;
 
+/** 設定の「計測画面」のタブを開いたとき（中身を作り直す） */
+export const RUNCFG_EMBED_SHOW = 'runcfg:embed-show';
+
 /** 計測画面の設定を開く */
 export function openRunCfg(at: 'store' | 'main'): void {
   from = at;
@@ -81,14 +84,14 @@ function miniHtml(): string {
   return `<div class="rcp${next ? '' : ' nonext'}" aria-hidden="true">${html}</div>`;
 }
 
-export function initRunCfgPage(view: HTMLElement, back: () => void): void {
+/** embedded：設定のタブの中に出す（戻るボタンと見出しなし。2026-12-07） */
+export function initRunCfgPage(view: HTMLElement, back: () => void, { embedded = false }: { embedded?: boolean } = {}): void {
   const render = () => {
     const y = view.scrollTop;
     const face = faceById(settings.face);
     const scale = Math.round((settings.faceScale || 1) * 100);
     view.innerHTML = `
-      <button type="button" class="view-back" aria-label="戻る">‹</button>
-      <h1>計測画面</h1>
+      ${embedded ? '' : '<button type="button" class="view-back" aria-label="戻る">‹</button><h1>計測画面</h1>'}
       <div class="rc-top">
         <div class="rc-mini" style="--fs:${(settings.faceScale || 1).toFixed(2)}">${miniHtml()}</div>
         <div class="rc-side">
@@ -160,11 +163,13 @@ export function initRunCfgPage(view: HTMLElement, back: () => void): void {
           <span class="row-label">計測中、傾けたら横向きにする</span><span class="switch" aria-hidden="true"></span>
         </button>
       </div>
-      <p class="settings-foot">横向きのときは、ボタンの並びにかかわらず横向きの形になります。ここの「そのほか」は、設定の画面のものと同じです</p>`;
+      <p class="settings-foot">横向きのときは、ボタンの並びにかかわらず横向きの形になります。${
+        embedded ? '' : 'ここは、設定の「計測画面」のタブと同じです'
+      }</p>`;
 
     view.querySelectorAll<HTMLElement>('[data-faceprev]').forEach((el) => el.prepend(facePreview(el.dataset.faceprev as FaceId)));
     view.querySelectorAll<HTMLElement>('[data-rcface]').forEach((el) => el.append(facePreview(face.id)));
-    $('.view-back', view).onclick = back;
+    if (!embedded) $('.view-back', view).onclick = back;
     view.querySelectorAll<HTMLElement>('[data-try]').forEach((b) => {
       b.onclick = () => previewRun(b.dataset.try as 'stopwatch' | 'timer');
     });
@@ -220,6 +225,6 @@ export function initRunCfgPage(view: HTMLElement, back: () => void): void {
     });
     view.scrollTop = y;
   };
-  document.addEventListener('runcfg:show', render);
+  document.addEventListener(embedded ? RUNCFG_EMBED_SHOW : 'runcfg:show', render);
   render();
 }

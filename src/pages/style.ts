@@ -2,6 +2,7 @@
 // まだ持っていないものは灰色で鍵がかかる。ガチャで出るか、交換所でグミと交換すると使えるようになる。
 // ウォッチフェイスは「計測画面」のページ（src/pages/runcfg.ts）にある。
 
+import { isMyUnique, refreshUnique, uniqueOwner } from '../unique';
 import {
   STARS,
   ALL_ITEMS,
@@ -18,6 +19,8 @@ import {
   ownedTags,
   useStyle,
   type StyleItem,
+  isUniqueItem,
+  type TagItem,
 } from '../styles';
 import { fxOf } from '../ui/bgfx';
 import { api } from '../cloud/api';
@@ -66,7 +69,9 @@ function tileHtml(item: StyleItem, selected: boolean): string {
       }${selected ? '<span class="sel-badge">✓</span>' : ''}</span>
       <span class="style-name">${esc(item.name)}</span>
       ${
-        price
+        isUniqueItem(item)
+          ? `<span class="style-price one-owner">${uniqueLabel(item)}</span>`
+          : price
           ? `<span class="style-price">${fmtGumi(price)}</span>`
           : !owned && (item.rarity === 'UR' || item.rarity === 'LEGEND')
             ? `<span class="style-price"><span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span></span>`
@@ -226,8 +231,21 @@ function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], 
   return `${out.slice(0, end)}${locked}${out.slice(end)}`;
 }
 
+/** 世界で1人だけのタグの下に出すこと（持ち主・空いている） */
+function uniqueLabel(item: StyleItem): string {
+  const tag = (item as TagItem).tag;
+  if (isOwned(item.id)) return isMyUnique(tag) ? '世界で1人：あなた' : '確認中…';
+  const o = uniqueOwner(tag);
+  return o ? `持ち主：${esc(o.name || 'だれか')}` : '世界で1人・空き';
+}
+
 /** まだ持っていないものを押したとき：交換できるものなら、交換するか聞く。交換したら true */
 export async function offerExchange(item: StyleItem): Promise<boolean> {
+  if (isUniqueItem(item)) {
+    const o = uniqueOwner((item as TagItem).tag);
+    toast(o ? `「${item.name}」は ${o.name || 'だれか'}さんが持っています（世界で1人だけ）` : `「${item.name}」は世界で1人だけのタグ。ガチャで最初に引いた人のものになります`);
+    return false;
+  }
   const price = exchangePrice(item);
   if (price === undefined) {
     if (item.limited) {
@@ -273,6 +291,11 @@ export async function setTag(tag: string): Promise<void> {
     const parts = p.tag === undefined ? shownTags(api.user()!.uid, undefined).map((d) => d.id) : tagParts(p.tag);
     const i = parts.findIndex((x) => splitTag(x)[0] === tag);
     const def = tagById(tag);
+    // 世界で1人だけのタグは、持ち主だと確かめられてから（ルールでも持ち主だけ）
+    if (def?.unique && !parts.some((x) => splitTag(x)[0] === tag) && !isMyUnique(tag)) {
+      void refreshUnique();
+      return toast('持ち主の確認中です。少ししてからもう一度押してください');
+    }
     let msg = '';
     if (i >= 0) {
       // 付けているタグを押したら外す（後ろに文字を足せるタグは、文字を変えるか聞く）

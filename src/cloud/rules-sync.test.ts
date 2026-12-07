@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { KOSAN_BEFORE } from './grants';
 import { CODE_LENGTH, DEVELOPER_UIDS, newInviteCode } from './model';
+import { UNIQUE_TAGS } from '../tags';
 
 const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
 // コメントを除いた中身（コメントの中の説明には引っかからないように）
@@ -19,6 +20,15 @@ describe('ルールとコードの値がそろっている', () => {
     const found = [...code.matchAll(/auth_time < (\d+)/g)].map((m) => Number(m[1]));
     expect(found.length).toBeGreaterThan(0);
     for (const n of found) expect(n).toBe(KOSAN_BEFORE);
+  });
+
+  it('世界で1人だけのタグ（unique）の id', () => {
+    const ids = UNIQUE_TAGS();
+    expect(ids.length).toBeGreaterThan(0);
+    const list = code.match(/tag in \[([^\]]*)\]/)?.[1] ?? '';
+    const inRules = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(inRules.sort()).toEqual([...ids].sort());
+    for (const id of ids) expect(code).toContain(`ownsUnique(tag, '${id}', uid)`);
   });
 
   it('開発者の UID', () => {

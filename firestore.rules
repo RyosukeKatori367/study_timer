@@ -51,11 +51,19 @@ service cloud.firestore {
     /** 名前の横のタグ（あってもなくてもよい）。開発者タグは開発者だけ、古参は配られた人だけ */
     /** タグは3つまで '|' でつなぐ（'dev|hayaoki~東京科学大|meroi'）。その中に id のタグがあるか */
     function hasTagPart(tag, id) { return tag.matches('(.*[|])?' + id + '([|~].*)?'); }
+    function uniquePath(tag) { return /databases/$(database)/documents/unique/$(tag); }
+    /** 世界で1人だけのタグ（2026-12-07）は、unique/{タグ} の持ち主だけが付けられる */
+    function ownsUnique(tag, id, uid) { return !hasTagPart(tag, id) || get(uniquePath(id)).data.uid == uid; }
+    function validUnique(tag, uid) {
+      return ownsUnique(tag, 'one-alpha', uid) && ownsUnique(tag, 'one-beta', uid) && ownsUnique(tag, 'one-gamma', uid)
+        && ownsUnique(tag, 'one-delta', uid) && ownsUnique(tag, 'one-sigma', uid) && ownsUnique(tag, 'one-omega', uid);
+    }
     function validTag(data, uid) {
       return !('tag' in data)
         || (data.tag is string && data.tag.size() <= 80
             && (!hasTagPart(data.tag, 'dev') || uid == 'WrJppVm6T2VDHKUC1otLdn9rC7w1')
-            && (!hasTagPart(data.tag, 'kosan') || granted(uid, 'kosan')));
+            && (!hasTagPart(data.tag, 'kosan') || granted(uid, 'kosan'))
+            && validUnique(data.tag, uid));
     }
     /** 日ごと・教材ごとの内訳（あってもなくてもよい） */
     function validMats(data) { return !('mats' in data) || (data.mats is map && data.mats.size() <= 14); }
@@ -469,6 +477,21 @@ service cloud.firestore {
         && request.resource.data.c.matches('^[a-z0-9-]{1,20}$')
         && request.resource.data.at == request.time;
       allow delete: if isMe(uid);
+    }
+
+    // ---- 世界で1人だけのタグの持ち主（2026-12-07） ----
+    // unique/{タグ} = { uid, name, at }。ログインしていればだれでも読める（ガチャに出すか・持ち主の名前）。
+    // 作れるのは、まだだれも持っていないタグを自分の名前で（早い者勝ち）。書き換えはできない。消せるのは持ち主だけ（アカウントを消すとき）
+    match /unique/{tag} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && tag in ['one-alpha', 'one-beta', 'one-gamma', 'one-delta', 'one-sigma', 'one-omega']
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'at'])
+        && request.resource.data.uid == me()
+        && validName(request.resource.data.name)
+        && request.resource.data.at == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == me();
     }
 
     // ---- 配られたタグ ----

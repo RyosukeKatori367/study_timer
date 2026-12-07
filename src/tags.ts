@@ -18,6 +18,8 @@ export interface TagDef {
   tier?: string;
   /** シーズンのランキングの報酬（台帳に T:<シーズン> があれば持っている） */
   rank?: boolean;
+  /** 世界で1人だけ（★6。ガチャで最初に引いた人のもの。unique/{id} に持ち主。src/unique.ts） */
+  unique?: boolean;
 }
 
 export const TAGS: TagDef[] = [
@@ -35,6 +37,13 @@ export const TAGS: TagDef[] = [
   { id: 'ur-kendo', name: '捲土重来', look: 'ur-storm' },
   { id: 'ur-kenkon', name: '乾坤一擲', look: 'ur-yinyang' },
   { id: 'kosan', name: '古参', look: 'silver' },
+  // 世界で1人だけのタグ（★6、2026-12-07、ユーザーの指示。早い者勝ち。名前は「英字3文字:ギリシャ文字」の仮）
+  { id: 'one-alpha', name: 'ACE:α', look: 'one-alpha', unique: true },
+  { id: 'one-beta', name: 'MAX:β', look: 'one-beta', unique: true },
+  { id: 'one-gamma', name: 'ZEN:γ', look: 'one-gamma', unique: true },
+  { id: 'one-delta', name: 'NOX:Δ', look: 'one-delta', unique: true },
+  { id: 'one-sigma', name: 'SOL:Σ', look: 'one-sigma', unique: true },
+  { id: 'one-omega', name: 'END:Ω', look: 'one-omega', unique: true },
   // みんなのイベントの報酬（シーズンの段階。src/seasons.ts）
   { id: 'c1s1', name: 'C1S1', look: 'c1s1', tier: 'e:c1s1:2000' },
   // シーズンが終わったときの勉強時間ランキング上位5人（2026-12-01、ユーザーの指示。src/cloud/events.ts の checkTopRanker）
@@ -195,7 +204,16 @@ export function shownTags(uid: string, tag: string | undefined): TagDef[] {
 export const shownTag = (uid: string, tag: string | undefined): TagDef | null => shownTags(uid, tag)[0] ?? null;
 
 const escTag = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-export const tagHtml = (t: TagDef): string => `<span class="tag tag-${t.look}">${escTag(t.name)}</span>`;
+/** 世界で1人だけのタグは「ACE」「:」「α」に分けて、それぞれ見た目を変える */
+export const tagHtml = (t: TagDef): string => {
+  if (t.unique) {
+    const [a, b = ''] = t.name.split(':');
+    return `<span class="tag tag-one tag-${t.look}"><b>${escTag(a)}</b><i>:</i><em>${escTag(b)}</em></span>`;
+  }
+  return `<span class="tag tag-${t.look}">${escTag(t.name)}</span>`;
+};
+/** 世界で1人だけのタグの id */
+export const UNIQUE_TAGS = (): string[] => TAGS.filter((t) => t.unique).map((t) => t.id);
 /** 名前の横に並べるタグ（入りきらないときは src/ui/tagslide.ts が左右にゆっくり動かす） */
 export const tagsHtml = (uid: string, tag: string | undefined): string => {
   const list = shownTags(uid, tag);

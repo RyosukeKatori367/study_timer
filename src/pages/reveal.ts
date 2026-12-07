@@ -10,7 +10,7 @@
 // 動画がないとき（まだ置いていない・読めない）は、すぐ始まる。
 // 途中でタップすると、そのアイテムの演出の最後まで飛ばす。複数なら1つずつ（タップで次へ）。
 
-import { PATTERNS, STARS, patternUrl, type DrawResult, type Rarity, type StyleItem } from '../styles';
+import { PATTERNS, STARS, isUniqueItem, patternUrl, type DrawResult, type Rarity, type StyleItem } from '../styles';
 import { tagById, tagHtml } from '../tags';
 import { esc, html } from '../ui/dom';
 import { KIND_NAME, themePreview } from './styleparts';
@@ -328,7 +328,9 @@ function revealOne(host: HTMLElement, fx: Sparks, res: DrawResult, tune: Tune): 
   $('.rv-stars').innerHTML = Array.from({ length: stars }, () => '<i>★</i>').join('');
   $('.rv-kind').textContent = res.dupe
     ? `もう持っていたので ${res.refund}グミ${res.kakera ? `とかけら◆${res.kakera}` : ''} が返ってきました`
-    : `${KIND_NAME[item.kind]}・NEW${res.pity ? '（天井）' : ''}`;
+    : isUniqueItem(item)
+      ? `世界で1人だけのタグ・あなたが最初${res.pity ? '（天井）' : ''}`
+      : `${KIND_NAME[item.kind]}・NEW${res.pity ? '（天井）' : ''}`;
 
   // 前のアイテムの動きを消す（CSS のくり返しの動きは残す）
   host

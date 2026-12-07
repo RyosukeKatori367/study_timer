@@ -9,6 +9,7 @@ import { deleteMyMessages } from './chat';
 import { checkTopRanker, deleteMyEvents, publishEvent } from './events';
 import { deleteMyFes, publishFes } from './fes';
 import { loadGrants } from './grants';
+import { releaseMyUnique } from './unique';
 import { presenceChanged, startPresence, stopPresence } from './presence';
 import { deleteMyPosts } from './posts';
 import { getProfile } from './profile';
@@ -110,6 +111,7 @@ export async function deleteAccount(password: string): Promise<void> {
   await deleteMyEvents(u.uid);
   await deleteMyFes(u.uid);
   await deleteGrant(u.uid);
+  await releaseMyUnique(u.uid).catch(() => undefined);
   await deleteBackup(u.uid);
   const { db, F } = await fb();
   await F.deleteDoc(F.doc(db, 'users', u.uid));

@@ -1,6 +1,7 @@
 // ストアのタブ。左右にスワイプして「ストア（ガチャ・交換所）」と「ロッカー（着替え）」を行き来する。
 // ロッカーのジャンルのボタンは、今使っているもの（テーマ・模様・タグ・計測画面）の見た目にする。
 
+import { claimFromResults, refreshUnique } from '../unique';
 import { prefetchIntroVideos } from './reveal';
 import { bgSwatch, openBgBase } from './bgbase';
 import { cachedMine, cachedTracks, currentTrack, loadTracks } from '../music';
@@ -110,6 +111,8 @@ function paintShop(el: HTMLElement): void {
     b.onclick = () => {
       const results = drawGacha(b.dataset.draw === '10' ? 10 : 1);
       if (!results) return toast('グミが足りません');
+      // 世界で1人だけのタグが出たら、すぐ自分の名前を書く（早い者勝ち）
+      claimFromResults(results);
       openGacha(results, setTag, () => document.dispatchEvent(new CustomEvent('style:show')));
     };
   });
@@ -246,6 +249,8 @@ export function initStorePage(view: HTMLElement): void {
     paint();
     setPage(page, false);
     mark();
+    // 世界で1人だけのタグの持ち主を読み直す（空いているものだけガチャに出す）
+    void refreshUnique().then(() => view.classList.contains('active') && paint());
     // ガチャの動画を前もって端末に入れておく（ストアを開いたときに1回だけ）
     setTimeout(prefetchIntroVideos, 1500);
   };

@@ -1,3 +1,4 @@
+import { refreshUnique } from './unique';
 import { openLoginSheet } from './pages/login-card';
 import { installHold } from './ui/hold';
 import './style.css';
@@ -22,7 +23,8 @@ import { installTagSlide } from './ui/tagslide';
 import { installMusic } from './music';
 import { maybeFesIntro } from './pages/fes-intro';
 import { fesClaimable } from './fes';
-import { initMyPage, myHome } from './pages/my';
+import { initMyPage, myAch, myHome } from './pages/my';
+import { openMaterials } from './pages/material';
 import { STORE_SHOW, initStorePage, openShop } from './pages/store';
 import { initRunCfgPage, openRunCfg, runCfgFrom } from './pages/runcfg';
 import { initMeButtons, refreshMeButtons, resetMeProfile } from './pages/mebtn';
@@ -99,8 +101,10 @@ document.addEventListener('post:failed', (e) => toast((e as CustomEvent<string>)
 const openLogin = () => openGroupScreen((n) => authScreen(n, 'login'));
 const settingsView = $('.view[data-view="settings"]');
 initSettingsPage(settingsView, refreshAll);
-settingsView.prepend(html('<button type="button" class="view-back" aria-label="マイページに戻る">‹</button>'));
-$('.view-back', settingsView).onclick = () => showView('my');
+settingsView.prepend(html('<button type="button" class="view-back" aria-label="戻る">‹</button>'));
+// 設定の戻る先（マイページから開いたらマイページ、左上のメニューから開いたら元のタブ）
+let settingsBack: ViewName = 'my';
+$('.view-back', settingsView).onclick = () => showView(settingsBack);
 initStylePage($('.view[data-view="style"]'));
 initStorePage($('.view[data-view="store"]'));
 initRunCfgPage($('.view[data-view="runcfg"]'), () => showView(runCfgFrom()));
@@ -113,16 +117,38 @@ setInterval(() => {
 }, 60 * 1000);
 // 期間中にはじめて開いたときの全画面のお知らせ（画面が出てから）
 setTimeout(maybeFesIntro, 900);
-initMyPage($('.view[data-view="my"]'), { openLogin, openView: (name) => showView(name), close: () => showView(lastTab) });
-// 左上の自分のアイコン（押すとマイページ）
+initMyPage($('.view[data-view="my"]'), {
+  openLogin,
+  openView: (name) => {
+    if (name === 'settings') settingsBack = 'my';
+    showView(name);
+  },
+  close: () => showView(lastTab),
+});
+// 左上のメニュー（≡。2026-12-07 から。前は自分のアイコンとランキング）
 initMeButtons(
   (['main', 'stats', 'event', 'store'] as const).map((v) => $(`.view[data-view="${v}"]`)),
-  () => {
-    myHome();
-    showView('my');
+  {
+    my: () => {
+      myHome();
+      showView('my');
+    },
+    ranking: () => void import('./pages/ranking').then((m) => m.openRanking()),
+    ach: () => {
+      myAch();
+      showView('my');
+    },
+    materials: () => openMaterials('manage'),
+    runcfg: () => openRunCfg('main'),
+    settings: () => {
+      settingsBack = lastTab;
+      showView('settings');
+    },
   },
 );
 document.addEventListener(USER_CHANGE, resetMeProfile);
+// 世界で1人だけのタグの持ち主（ログインしたとき・起動したとき。書けていない分もここで書く）
+document.addEventListener(USER_CHANGE, () => setTimeout(() => void refreshUnique(), 3000));
 syncStudyBonus();
 // 背景のアニメーションは、テーマを反映する前につなぐ（反映したら動き出す）
 initBgFx();
@@ -171,6 +197,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 function showView(name: ViewName): void {
   current = name;
   if (TABS.includes(name)) lastTab = name;
+  updateBadges(); // 左上のメニューの赤い点なども、開くたびに見直す
   const lit = litOf(name);
   views.forEach((v) => v.classList.toggle('active', v.dataset.view === name));
   navButtons.forEach((b) => {

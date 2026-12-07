@@ -44,6 +44,7 @@ const people: Record<string, { name: string; icon: { c: string; h: number } }> =
 };
 
 /** 偽のフェス（参加した人と盤面） */
+const fakeUnique: Record<string, { uid: string; name: string }> = {};
 const fakeFesDays = (h: number[]): Record<string, number> =>
   Object.fromEntries(h.map((x, i) => [`2026-12-0${i + 2}`, x * 3600000]).filter(([, v]) => (v as number) > 0));
 const fakeFes: FesMember[] = [
@@ -482,6 +483,17 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
       return { total: 342 * 3600000, people: 6 };
     },
     publishEvent: async () => false,
+    // 世界で1人だけのタグ：ZEN:γ だけ「はる」が持っている
+    listUnique: async () => {
+      await wait(200);
+      return { 'one-gamma': { uid: 'haru', name: 'はる' }, ...fakeUnique };
+    },
+    claimUnique: async (tag: string) => {
+      await wait(300);
+      if (tag === 'one-gamma') return 'taken' as const;
+      fakeUnique[tag] = { uid: 'me', name: people.me.name };
+      return 'ok' as const;
+    },
     // フェス：12人（自分は入っていない）。盤面は少し塗ってある
     joinFes: async (_id: string, team: string) => {
       await wait(300);

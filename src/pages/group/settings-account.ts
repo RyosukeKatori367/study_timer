@@ -22,9 +22,12 @@ export function initAccountSection(view: HTMLElement, open: (fn: ScreenFn) => vo
       </h2>
       <div class="group-card"></div>
     </section>`);
-  view.querySelector('h1')!.after(section);
+  // 設定の「アカウント」のタブに入れる（2026-12-07 からタブ。なければ見出しの下）
+  const pane = view.querySelector<HTMLElement>('[data-pane="account"]');
+  if (pane) pane.prepend(section);
+  else view.querySelector('h1')!.after(section);
   const card = section.querySelector<HTMLElement>('.group-card')!;
-  const foot = view.querySelector<HTMLElement>('.settings-foot');
+  const foot = view.querySelector<HTMLElement>('[data-pane="data"] .settings-foot') ?? view.querySelector<HTMLElement>('.settings-foot');
 
   const backupText = (): string => {
     const s = api.syncInfo();

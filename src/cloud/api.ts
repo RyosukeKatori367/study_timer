@@ -11,6 +11,7 @@ import * as polls from './polls';
 import { deleteAccount } from './index';
 import * as posts from './posts';
 import * as profile from './profile';
+import * as unique from './unique';
 import { syncInfo, syncNow } from './sync';
 
 const real = {
@@ -70,6 +71,9 @@ const real = {
   fesMembers: fes.fesMembers,
   watchBoard: fes.watchBoard,
   paintFes: fes.paintFes,
+
+  listUnique: unique.listUnique,
+  claimUnique: unique.claimUnique,
 
   pollResult: polls.pollResult,
   votePoll: polls.votePoll,

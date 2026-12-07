@@ -2514,10 +2514,10 @@ button.sns-row:active {
 
 /* 投稿 */
 .post {
-  padding: 14px 16px;
+  padding: 12px 16px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .post + .post {
@@ -2557,19 +2557,29 @@ button.sns-row:active {
 
 .post-main {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
+  align-items: center;
+  gap: 10px;
+  /* 2026-12-07：計り方を消して、返信・いいねを勉強時間の真横に（1件を短く） */
+  margin-top: -2px;
 }
 
 .post-ms {
+  padding: 0;
   font-size: 26px;
   font-weight: 500;
+  line-height: 1.2;
+  color: inherit;
+  text-align: left;
 }
 
 .post-mode {
+  margin-top: -4px;
   font-size: 12px;
   color: var(--muted);
+}
+
+.post-mode[hidden] {
+  display: none;
 }
 
 .pills {
@@ -2626,16 +2636,6 @@ button.sns-row:active {
   user-select: text;
 }
 
-.post-foot {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-.post-foot .post-comment,
-.post-foot-gap {
-  flex: 1;
-  min-width: 0;
-}
 .post-actions {
   flex: none;
   display: flex;
@@ -8954,36 +8954,10 @@ button.ev-season {
 
 /* ---------- 左上の自分のアイコン（押すとマイページ） ---------- */
 
-.me-btn {
-  position: absolute;
-  top: calc(var(--pad-top) + 2px);
-  left: 14px;
-  z-index: 3;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 
-.me-btn .av {
-  box-shadow: 0 0 0 1.5px #5a5a5a;
-}
 
-.me-btn .av.guest svg {
-  display: block;
-}
 
-.me-btn .nav-dot {
-  top: -1px;
-  right: -1px;
-}
 
-.me-btn:active {
-  filter: brightness(0.8);
-}
 
 /* 時計タブの右上：計測画面の設定（? の左） */
 .runcfg-btn {
@@ -11645,24 +11619,6 @@ button.ev-season {
 }
 
 /* ===== ランキング（2026-12-02） ===== */
-.rank-btn {
-  position: absolute;
-  top: calc(var(--pad-top) + 2px);
-  left: 56px;
-  z-index: 3;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1.5px solid #5a5a5a;
-  color: #f2c94c;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.rank-btn:active {
-  background: #262626;
-}
 .rkp-body {
   display: flex;
   flex-direction: column;
@@ -11858,7 +11814,6 @@ button.ev-season {
 }
 .post-main .post-actions {
   margin: 0 -8px 0 auto;
-  align-self: center;
 }
 
 /* 計測中の画面は、背景のベースカラーにかかわらず真っ黒（常時表示で光らないように。2026-12-04） */
@@ -12150,4 +12105,367 @@ html.lm .lk-tile::after {
 
 .login-sheet {
   gap: 12px;
+}
+
+/* ===== 左上のハンバーガーメニュー（src/pages/menu.ts。2026-12-07） ===== */
+
+.menu-btn {
+  position: absolute;
+  top: calc(var(--pad-top) + 2px);
+  left: 14px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid #5a5a5a;
+  color: #e6e6e6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-btn:active {
+  background: #262626;
+}
+
+.menu-btn .nav-dot {
+  top: -1px;
+  right: -1px;
+}
+
+#menu {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  color: #fff;
+}
+
+#menu .mn-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+#menu.open .mn-scrim {
+  opacity: 1;
+}
+
+#menu .mn-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(80vw, 320px);
+  padding: calc(env(safe-area-inset-top) + 18px) 14px calc(env(safe-area-inset-bottom) + 18px);
+  border-radius: 0 24px 24px 0;
+  background: #161616;
+  box-shadow: 12px 0 40px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  transform: translateX(-104%);
+  transition: transform 0.36s cubic-bezier(0.2, 0.9, 0.25, 1);
+  touch-action: pan-y;
+}
+
+#menu.open .mn-panel {
+  transform: none;
+}
+
+/* 中身は少しずつ遅れて、左から */
+#menu .mn-me,
+#menu .mn-coin,
+#menu .mn-item {
+  opacity: 0;
+  transform: translateX(-18px);
+  transition:
+    opacity 0.32s ease,
+    transform 0.4s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+#menu.open .mn-me,
+#menu.open .mn-coin,
+#menu.open .mn-item {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--i, 0) * 40ms + 90ms);
+}
+
+.mn-me {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.mn-me:active,
+.mn-item:active {
+  background: #242424;
+}
+
+.mn-me-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mn-me-main b {
+  font-size: 17px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mn-me-main span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mn-coin {
+  padding: 0 8px 8px;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.mn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mn-item {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 8px;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.mn-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #242424;
+  color: #e6e6e6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mn-ranking .mn-icon {
+  color: #f2c94c;
+}
+
+.mn-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mn-text b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mn-text small {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mn-badge {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--red);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #menu .mn-panel,
+  #menu .mn-me,
+  #menu .mn-coin,
+  #menu .mn-item {
+    transition-duration: 0.01s;
+    transition-delay: 0s !important;
+  }
+}
+
+/* ===== 設定：上のアイコンのタブ（2026-12-07、フォートナイトの設定のように） ===== */
+
+.view[data-view='settings'] > *,
+.st-pane > *,
+.st-runcfg > * {
+  flex-shrink: 0;
+}
+
+.st-tabs {
+  position: sticky;
+  /* スクロールしたら、画面のいちばん上にくっつく（view の上の余白の分だけ上へ） */
+  top: calc(6px - var(--pad-top));
+  z-index: 4;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 16px;
+  background: #161616;
+  box-shadow:
+    inset 0 0 0 1px #2a2a2a,
+    0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+.st-tab {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border-radius: 11px;
+  color: #9a9a9a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+
+.st-tab[aria-selected='true'] {
+  background: var(--light);
+  color: #000;
+}
+
+.st-tab:active {
+  transform: scale(0.94);
+}
+
+.st-title {
+  margin: -6px 2px -8px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.st-pane,
+.st-runcfg {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.st-pane[hidden] {
+  display: none;
+}
+
+.st-pane[data-pane='account'] .group-head {
+  display: none;
+}
+
+/* ===== 世界で1人だけのタグ（★6、2026-12-07）：ほかと一線を画す見た目 =====
+   黒い角ばった札に、回る光のふち。英字は等幅、ギリシャ文字はそのタグの色で光る。
+   色は rgb( ) のスペース区切りで書く（ライトモードの変換 lightmode.ts に変えられないように、どの外観でも黒い札） */
+@property --one-a {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.tag.tag-one {
+  --one: rgb(255 59 92);
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  padding: 2px 8px 2px 9px;
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background:
+    linear-gradient(rgb(7 7 9), rgb(7 7 9)) padding-box,
+    conic-gradient(from var(--one-a), var(--one), rgb(255 255 255), var(--one) 30%, rgb(30 30 34) 55%, var(--one) 80%, rgb(255 255 255), var(--one)) border-box;
+  color: rgb(255 255 255);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  box-shadow: 0 0 9px color-mix(in srgb, var(--one) 55%, transparent);
+  animation: one-spin 2.8s linear infinite;
+}
+
+.tag.tag-one b {
+  font-weight: 800;
+}
+
+.tag.tag-one i {
+  margin: 0 2px 0 0;
+  font-style: normal;
+  letter-spacing: 0;
+  opacity: 0.4;
+}
+
+.tag.tag-one em {
+  font-family: 'Times New Roman', Georgia, serif;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 1.15em;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--one);
+  text-shadow:
+    0 0 6px var(--one),
+    0 0 1px rgb(255 255 255);
+}
+
+@keyframes one-spin {
+  to {
+    --one-a: 360deg;
+  }
+}
+
+.tag.tag-one-alpha {
+  --one: rgb(255 59 92);
+}
+.tag.tag-one-beta {
+  --one: rgb(255 176 32);
+}
+.tag.tag-one-gamma {
+  --one: rgb(57 255 136);
+}
+.tag.tag-one-delta {
+  --one: rgb(59 200 255);
+}
+.tag.tag-one-sigma {
+  --one: rgb(178 107 255);
+}
+.tag.tag-one-omega {
+  --one: rgb(240 240 255);
+}
+
+/* 交換所・ロッカーの「持ち主」 */
+.style-price.one-owner {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tag.tag-one {
+    animation: none;
+  }
 }

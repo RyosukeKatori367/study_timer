@@ -8,6 +8,7 @@ import {
   arrayUnion,
   collection,
   connectFirestoreEmulator,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -166,6 +167,41 @@ describe('グループ', () => {
     const db = as('alice');
     await ok(updateDoc(doc(db, 'groups/g1/posts/p1'), { likes: arrayUnion('alice') }));
     await ng(updateDoc(doc(db, 'groups/g1/posts/p1'), { likes: ['alice', 'bob'] }));
+  });
+});
+
+describe('世界で1人だけのタグ unique/{tag}', () => {
+  const one = (uid: string, extra: Record<string, unknown> = {}) => ({ uid, name: 'あり', at: serverTimestamp(), ...extra });
+
+  it('まだだれも持っていなければ、自分の名前で作れる（早い者勝ち）', async () => {
+    await ok(setDoc(doc(as('alice'), 'unique/one-alpha'), one('alice')));
+    // 2人目は作れない（書き換えになる）
+    await ng(setDoc(doc(as('bob'), 'unique/one-alpha'), one('bob')));
+    // 持ち主でも書き換えられない
+    await ng(setDoc(doc(as('alice'), 'unique/one-alpha'), one('alice', { name: 'かえた' })));
+  });
+
+  it('ほかの人の名前・決めていないタグ・余計なフィールドは断る', async () => {
+    await ng(setDoc(doc(as('alice'), 'unique/one-beta'), one('bob')));
+    await ng(setDoc(doc(as('alice'), 'unique/hack'), one('alice')));
+    await ng(setDoc(doc(as('alice'), 'unique/one-beta'), one('alice', { extra: 1 })));
+    await ng(setDoc(doc(as(null), 'unique/one-beta'), one('alice')));
+  });
+
+  it('ログインしていれば読める。消せるのは持ち主だけ', async () => {
+    await setDoc(doc(as('admin'), 'unique/one-gamma'), { uid: 'alice', name: 'あり', at: new Date() });
+    await ok(getDoc(doc(as('bob'), 'unique/one-gamma')));
+    await ng(getDoc(doc(as(null), 'unique/one-gamma')));
+    await ng(deleteDoc(doc(as('bob'), 'unique/one-gamma')));
+    await ok(deleteDoc(doc(as('alice'), 'unique/one-gamma')));
+  });
+
+  it('名前の横に付けられるのは持ち主だけ', async () => {
+    await setDoc(doc(as('admin'), 'unique/one-delta'), { uid: 'alice', name: 'あり', at: new Date() });
+    await ok(setDoc(doc(as('alice'), 'users/alice'), profile({ tag: 'one-delta' })));
+    await ng(setDoc(doc(as('bob'), 'users/bob'), profile({ tag: 'one-delta' })));
+    // だれも持っていないタグも付けられない
+    await ng(setDoc(doc(as('bob'), 'users/bob'), profile({ tag: 'kakusei|one-omega' })));
   });
 });
 

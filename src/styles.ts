@@ -148,6 +148,13 @@ const GACHA_TAGS: [string, Rarity][] = [
   ['ur-ichii', 'UR'],
   ['ur-kendo', 'UR'],
   ['ur-kenkon', 'UR'],
+  // ★6：世界で1人だけのタグ（2026-12-07。持ち主がいるもの・確かめられないときは出ない。src/unique.ts）
+  ['one-alpha', 'LEGEND'],
+  ['one-beta', 'LEGEND'],
+  ['one-gamma', 'LEGEND'],
+  ['one-delta', 'LEGEND'],
+  ['one-sigma', 'LEGEND'],
+  ['one-omega', 'LEGEND'],
 ];
 /** 期間限定ガチャで出るタグ [タグ, レア度, シーズン] */
 const LIMITED_TAGS: [string, Rarity, string][] = [
@@ -309,7 +316,12 @@ export const PATTERNS: PatternItem[] = [{ kind: 'pattern', id: 'p:none', name: '
 
 export const ALL_ITEMS: StyleItem[] = [...THEMES, ...PATTERNS, ...TAG_ITEMS, ...PERKS];
 /** いつものガチャで出るもの（期間限定は入らない） */
-export const GACHA_ITEMS: StyleItem[] = ALL_ITEMS.filter((x) => x.rarity !== 'BASE' && !x.limited);
+/** 世界で1人だけのアイテムか（2026-12-07。集めた数・コンプリート・交換所には数えない） */
+export const isUniqueItem = (x: StyleItem): boolean => x.kind === 'tag' && !!TAGS.find((t) => t.id === x.tag)?.unique;
+/** ガチャで出て、集められるもの（世界で1人だけのタグは入れない） */
+export const GACHA_ITEMS: StyleItem[] = ALL_ITEMS.filter((x) => x.rarity !== 'BASE' && !x.limited && !isUniqueItem(x));
+/** 世界で1人だけのタグ（★6。ガチャで空いているときだけ出る） */
+export const UNIQUE_ITEMS: StyleItem[] = ALL_ITEMS.filter(isUniqueItem);
 /** そのシーズンの期間限定ガチャで出るもの */
 /** 期間限定ガチャで出るもの（模様は出さなくなった。2026-11-29、ユーザーの希望。持っている人はそのまま使える） */
 export const limitedItems = (season: string): StyleItem[] => ALL_ITEMS.filter((x) => x.limited === season && x.kind !== 'pattern');
@@ -464,7 +476,19 @@ function ratesOf<R extends string>(
   return { rarity, item, dupe };
 }
 
-const gachaPool = (r: GachaRarity) => GACHA_ITEMS.filter((x) => x.rarity === r);
+// ---- 世界で1人だけのタグ（2026-12-07） ----
+// 持ち主がもういるもの・持ち主を確かめられないとき（ログインしていない・オフライン）は、ガチャに出さない。
+// どれが空いているかは src/unique.ts が setUniqueGate で教える（それまでは出さない）。
+
+let uniqueOpen: (tag: string) => boolean = () => false;
+/** 空いている（引けば自分のものになる）世界で1人だけのタグかを教える */
+export function setUniqueGate(open: (tag: string) => boolean): void {
+  uniqueOpen = open;
+}
+/** ガチャに出してよいか（世界で1人だけのタグは、空いているときだけ） */
+const drawable = (x: StyleItem): boolean => !isUniqueItem(x) || uniqueOpen((x as TagItem).tag);
+
+const gachaPool = (r: GachaRarity) => [...GACHA_ITEMS, ...UNIQUE_ITEMS].filter((x) => x.rarity === r && drawable(x));
 
 /** 天井で★5以上を出す（★5・★6 のまだ持っていないものから、もとの確率の割合で）。全部持っていたら null */
 export function pickFixed(owned: (id: string) => boolean, rand: () => number = Math.random): DrawResult | null {

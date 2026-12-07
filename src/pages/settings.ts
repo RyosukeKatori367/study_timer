@@ -19,6 +19,9 @@ import { $, esc, html, setText } from '../ui/dom';
 import { pickDrums, pickOption } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { disableTilt, enableTilt } from '../tilt';
+import { RUNCFG_EMBED_SHOW, initRunCfgPage } from './runcfg';
+import { onSwipe } from '../ui/swipetabs';
+import { ui } from '../sfx';
 
 type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence' | 'lightRun' | 'gachaFx';
 
@@ -49,7 +52,11 @@ interface ActionRow {
 
 type Row = ToggleRow | ChoiceRow | ActionRow;
 
+/** 上のアイコンのタブ（2026-12-07、ユーザーの希望。フォートナイトの設定のように） */
+type TabId = 'run' | 'runcfg' | 'mat' | 'stats' | 'look' | 'sound' | 'data' | 'account';
+
 interface Group {
+  tab: TabId;
   title: string;
   /** 見出しのアイコン（24x24 の線のパス） */
   icon: string;
@@ -95,16 +102,12 @@ const BOUNDARY = [0, 1, 2, 3, 4, 5, 6].map((h) => ({ label: `${h}:00`, value: h 
 
 const GROUPS: Group[] = [
   {
+    tab: 'run',
     title: '計測',
     icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/>',
+    // finish の長押し・画面をつけたまま・横向きは「計測画面」のタブに（2026-12-07、同じものが2か所に出ないように）
     rows: [
       { kind: 'toggle', key: 'overrun', label: 'カウントダウンで0を過ぎても数える' },
-      {
-        kind: 'toggle',
-        key: 'finishHold',
-        label: 'finish は長押しで終える',
-        note: 'オフにすると1回タップで終わります。押し間違えやすいので注意',
-      },
       {
         kind: 'toggle',
         key: 'leaveTrack',
@@ -114,6 +117,7 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    tab: 'run',
     title: '番号（next）',
     icon: '<path d="M4 6h16M4 12h16M4 18h10"/>',
     rows: [
@@ -134,12 +138,14 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    tab: 'mat',
     title: '教材',
     icon: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/>',
     rows: [],
     dynamic: 'materials',
   },
   {
+    tab: 'stats',
     title: '統計',
     icon: '<path d="M6 20v-5M12 20V9M18 20V4"/>',
     rows: [
@@ -176,6 +182,7 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    tab: 'look',
     title: '表示',
     icon: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
     rows: [
@@ -196,13 +203,12 @@ const GROUPS: Group[] = [
         value: () => STYLES.find((o) => o.value === settings.durationStyle)!.label,
         pick: () => choose('時間の表示', 'durationStyle', STYLES),
       },
-      { kind: 'toggle', key: 'keepAwake', label: '計測中は画面をつけたままにする' },
-      { kind: 'toggle', key: 'tilt', label: '計測中、傾けたら横向きにする' },
       { kind: 'toggle', key: 'bgAnim', label: '背景のアニメーション（SR以上のテーマなど）' },
       { kind: 'toggle', key: 'gachaFx', label: 'ガチャの動画と演出（オフにするとすぐ結果）' },
     ],
   },
   {
+    tab: 'sound',
     title: '音',
     icon: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
     rows: [
@@ -212,6 +218,7 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    tab: 'data',
     title: 'データ',
     icon: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
     rows: [
@@ -264,27 +271,95 @@ async function exportFile(): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const TABS: { id: TabId; title: string; icon: string }[] = [
+  { id: 'run', title: '計測', icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/>' },
+  { id: 'runcfg', title: '計測画面', icon: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>' },
+  {
+    id: 'mat',
+    title: '教材',
+    icon: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/>',
+  },
+  { id: 'stats', title: '統計', icon: '<path d="M6 20v-5M12 20V9M18 20V4"/>' },
+  { id: 'look', title: '表示', icon: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8.5 21h7M12 17v4"/>' },
+  {
+    id: 'sound',
+    title: '音',
+    icon: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
+  },
+  {
+    id: 'data',
+    title: 'データ',
+    icon: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  },
+  // 中身は group/settings-account.ts が入れる（ログイン・バックアップ・オンライン表示など）
+  { id: 'account', title: 'アカウント', icon: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>' },
+];
+const tabSvg = (d: string, size = 22) =>
+  `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+
+/** 最後に開いていたタブ（設定を開き直したときもそのまま） */
+let curTab: TabId = 'run';
+
 export function initSettingsPage(view: HTMLElement, onDataChange: () => void): void {
-  view.append(html(`<h1>設定</h1>`));
-  for (const g of GROUPS) {
-    view.append(
-      html(`
+  view.append(
+    html(`<h1>設定</h1>`),
+    html(`
+      <div class="st-tabs" role="tablist" aria-label="設定の種類">${TABS.map(
+        (t) => `<button type="button" role="tab" class="st-tab" data-st="${t.id}" aria-label="${esc(t.title)}" title="${esc(t.title)}">${tabSvg(t.icon)}</button>`,
+      ).join('')}</div>`),
+    html(`<h2 class="st-title"></h2>`),
+  );
+  for (const t of TABS) {
+    const pane = html(`<div class="st-pane" data-pane="${t.id}" role="tabpanel"></div>`);
+    if (t.id === 'runcfg') pane.append(html('<div class="st-runcfg"></div>'));
+    const groups = GROUPS.filter((g) => g.tab === t.id);
+    groups.forEach((g, i) =>
+      pane.append(
+        html(`
         <section class="group" aria-label="${esc(g.title)}">
-          <h2 class="group-head">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${g.icon}</svg>
-            ${esc(g.title)}
-          </h2>
+          ${
+            i > 0
+              ? `<h2 class="group-head">${tabSvg(g.icon, 16)}${esc(g.title)}</h2>`
+              : ''
+          }
           <div class="group-card"${g.dynamic ? ` data-dynamic="${g.dynamic}"` : ''}>${g.rows.map(rowHtml).join('')}</div>
         </section>`),
+      ),
     );
+    if (t.id === 'data') pane.append(html(`<div class="settings-foot">記録はこの端末の中にだけ保存されます</div>`));
+    view.append(pane);
   }
-  view.append(
-    html(`<input type="file" accept="application/json,.json" hidden>`),
-    html(`<div class="settings-foot">記録はこの端末の中にだけ保存されます</div>`),
-  );
+  view.append(html(`<input type="file" accept="application/json,.json" hidden>`));
+
+  const selectTab = (id: TabId, sound = true) => {
+    const changed = id !== curTab;
+    curTab = id;
+    view.querySelectorAll<HTMLElement>('[data-st]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.st === id)));
+    view.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== id));
+    setText($('.st-title', view), TABS.find((t) => t.id === id)!.title);
+    if (id === 'runcfg') document.dispatchEvent(new CustomEvent(RUNCFG_EMBED_SHOW));
+    if (changed) {
+      view.scrollTop = 0;
+      if (sound) ui('tab');
+    }
+  };
+  view.querySelectorAll<HTMLElement>('[data-st]').forEach((b) => {
+    b.dataset.sfx = 'none';
+    b.onclick = () => selectTab(b.dataset.st as TabId);
+  });
+  // 横にスワイプしてもとなりのタブへ
+  onSwipe(view, (dir) => {
+    const i = TABS.findIndex((t) => t.id === curTab);
+    const next = TABS[i + dir];
+    if (next) selectTab(next.id);
+  });
+  document.addEventListener('settings:show', () => selectTab(curTab, false));
+  selectTab(curTab, false);
 
   const choices = GROUPS.flatMap((g) => g.rows).filter((r): r is ChoiceRow => r.kind === 'choice');
   const toggles = view.querySelectorAll<HTMLElement>('[data-toggle]');
+  // 計測画面のタブの中身（計測画面の設定と同じもの。時計タブの右上から開くページと同じ）
+  initRunCfgPage($('.st-runcfg', view), () => undefined, { embedded: true });
 
   const render = () => {
     toggles.forEach((b) => b.setAttribute('aria-checked', String(settings[b.dataset.toggle as ToggleKey])));

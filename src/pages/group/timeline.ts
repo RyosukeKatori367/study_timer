@@ -84,7 +84,7 @@ export function postHtml(p: Post, ctx: PostCtx, opt: { detail?: boolean } = {}):
   if (p.away) pills.push(`<span class="pill">離脱 ${p.away.n}回・${fmtHM(p.away.ms)}</span>`);
   const canMenu = p.uid === me() || ctx.group?.ownerId === me();
   const replies = p.replyCount ?? 0;
-  // 返信・いいね：ひとことの右（ひとことがなければ時間の行の右）に置いて、1件を短くする（2026-12-03、ユーザーの希望）
+  // 返信・いいね：勉強時間のすぐ右（2026-12-07、ユーザーの希望。前はひとことの右）。1件を短くする
   const actions = `<div class="post-actions">
           ${
             opt.detail
@@ -108,10 +108,11 @@ export function postHtml(p: Post, ctx: PostCtx, opt: { detail?: boolean } = {}):
         ${canMenu ? '<button type="button" class="post-menu" data-menu aria-label="メニュー">⋯</button>' : ''}
       </div>
       <div class="post-main">
-        <span class="post-ms">${esc(fmtHM(p.studyMs))}</span>
-        <span class="post-mode">${esc(MODE_LABEL[p.mode] ?? '')}・${esc(timeRange(p.start, p.end))}</span>
-        ${p.comment ? '' : actions}
+        <button type="button" class="post-ms" data-ms aria-label="${esc(fmtHM(p.studyMs))}・計り方を見る">${esc(fmtHM(p.studyMs))}</button>
+        ${actions}
       </div>
+      <div class="post-mode"${opt.detail ? '' : ' hidden'}>${esc(MODE_LABEL[p.mode] ?? '')}・${esc(timeRange(p.start, p.end))}</div>
+      ${p.comment ? `<div class="post-comment">${esc(p.comment)}</div>` : ''}
       ${pills.length ? `<div class="pills">${pills.join('')}</div>` : ''}
       ${p.lapMs?.length ? lapChart(p.lapMs, unitById(p.laps?.u)) : ''}
       ${
@@ -120,7 +121,6 @@ export function postHtml(p: Post, ctx: PostCtx, opt: { detail?: boolean } = {}):
               <img src="${esc(p.photo.t)}" alt="" loading="lazy" decoding="async"></button>`
           : ''
       }
-      ${p.comment ? `<div class="post-foot"><div class="post-comment">${esc(p.comment)}</div>${actions}</div>` : ''}
       ${opt.detail && likers.length ? `<div class="like-names">♥ ${esc(likeNames(likers))}</div>` : ''}
     </article>`;
 }
@@ -132,6 +132,12 @@ export function bindPosts(root: HTMLElement, nav: Nav, ctx: PostCtx, find: (pid:
     const art = t.closest<HTMLElement>('[data-pid]');
     const p = art && find(art.dataset.pid!);
     if (!p) return;
+    // 計り方（ストップウォッチ・何時から何時まで）は、勉強時間を押したときだけ（2026-12-07、ユーザーの希望）
+    if (t.closest('[data-ms]')) {
+      const m = art.querySelector<HTMLElement>('.post-mode');
+      if (m) m.hidden = !m.hidden;
+      return;
+    }
     if (t.closest('[data-who]')) {
       nav.push((n) => memberScreen(n, ctx.gid, p.uid));
     } else if (t.closest('[data-like]')) {

@@ -234,13 +234,32 @@ function historyScreen(): Screen {
   return { el };
 }
 
+/** 左上のメニューから実績を開いたときは、戻るでマイページではなく元のタブへ */
+let achDirect = false;
+
 export function initMyPage(view: HTMLElement, hooks: MyPageHooks): void {
   nav = createNav(view, () => (n) => homeScreen(n, hooks));
   view.addEventListener('click', (e) => {
-    if ((e.target as Element).closest('[data-back]')) nav?.back();
+    if (!(e.target as Element).closest('[data-back]')) return;
+    if (achDirect) {
+      achDirect = false;
+      hooks.close();
+      return;
+    }
+    nav?.back();
   });
   nav.home();
 }
 
 /** マイページのいちばん上に戻す（下のメニューで、マイページを開いているときにもう一度押したとき） */
-export const myHome = (): void => nav?.home();
+export const myHome = (): void => {
+  achDirect = false;
+  nav?.home();
+};
+
+/** 実績を開く（左上のメニューから。戻ると元のタブ） */
+export function myAch(): void {
+  nav?.home();
+  nav?.push(achScreen);
+  achDirect = true;
+}

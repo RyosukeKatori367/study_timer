@@ -16,6 +16,7 @@ import {
   pickReward,
   type DrawResult,
   type StyleItem,
+  isUniqueItem,
 } from './styles';
 
 /** ガチャを n 回引く。グミが足りなければ null。
@@ -72,7 +73,7 @@ export function drawLimited(season: string, n: 1 | 10, rand: () => number = Math
 
 /** かけらで★5・★6と交換する。できたら true */
 export function exchangeKakera(item: StyleItem): boolean {
-  if ((item.rarity !== 'UR' && item.rarity !== 'LEGEND') || item.limited || isOwned(item.id)) return false;
+  if ((item.rarity !== 'UR' && item.rarity !== 'LEGEND') || item.limited || isUniqueItem(item) || isOwned(item.id)) return false;
   return spendKakera(KAKERA_UR_PRICE, `C:${item.id}`, { unlocked: [...settings.unlocked, item.id] });
 }
 

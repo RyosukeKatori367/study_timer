@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_ITEMS, GACHA_ITEMS, REFUND, TAG_ITEMS, THEMES, currentRates, pickRarity, pickReward } from './styles';
+import { ALL_ITEMS, GACHA_ITEMS, REFUND, TAG_ITEMS, THEMES, UNIQUE_ITEMS, currentRates, isUniqueItem, pickRarity, pickReward, setUniqueGate } from './styles';
 
 const ids = (r: string) => GACHA_ITEMS.filter((x) => x.rarity === r).map((x) => x.id);
 const REST = 30 + 14.65 + 5;
@@ -68,13 +68,29 @@ describe('グミガチャ', () => {
     const wN = (50 * left) / n;
     expect(r.rarity.N).toBeCloseTo((wN / (wN + REST)) * 99.65, 6);
   });
-  it('全部で186種類（テーマと模様が100・タグ62・期間限定9・ピックアップ15）、ベースカラー12・★5 11（四字熟語10と K）・★6 は特典', () => {
-    expect(ALL_ITEMS.length).toBe(189);
-    expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND').map((x) => x.name)).toEqual(['名前の文字色・フォント']);
+  it('全部で195種類（世界で1人だけのタグ6を足した）、ベースカラー12・★5 11（四字熟語10と K）・★6 は特典と世界で1人だけのタグ6', () => {
+    expect(ALL_ITEMS.length).toBe(195);
+    expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND' && !isUniqueItem(x)).map((x) => x.name)).toEqual(['名前の文字色・フォント']);
+    expect(UNIQUE_ITEMS.length).toBe(6);
+    expect(UNIQUE_ITEMS.every((x) => x.rarity === 'LEGEND' && x.kind === 'tag')).toBe(true);
+    // 集めた数・コンプリートには数えない
+    expect(GACHA_ITEMS.some(isUniqueItem)).toBe(false);
     expect(THEMES.filter((x) => x.rarity === 'BASE').length).toBe(12);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').length).toBe(11);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'UR').every((x) => x.kind === 'tag')).toBe(true);
     expect(GACHA_ITEMS.every((x) => x.rarity !== 'BASE')).toBe(true);
+  });
+  it('世界で1人だけのタグは、空いていると教わったときだけ出る（★6 の確率は変わらない）', () => {
+    const own = (id: string) => id === 'k:namestyle';
+    setUniqueGate(() => false);
+    expect(currentRates(own).rarity.LEGEND ?? 0).toBe(0);
+    setUniqueGate((tag) => tag !== 'one-gamma');
+    const r = currentRates(own);
+    expect(r.rarity.LEGEND).toBeCloseTo(0.05, 6);
+    expect(r.item.has('g:one-gamma')).toBe(false);
+    expect(r.item.get('g:one-alpha')).toBeCloseTo(0.01, 6);
+    expect(pickReward(own, () => 0.99999).item.id.startsWith('g:one-')).toBe(true);
+    setUniqueGate(() => false);
   });
   it('★5・★6 は集めても確率が変わらず、そろったら出ない（かぶらない）', () => {
     const ownN = new Set(ids('N'));
