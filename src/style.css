@@ -6601,6 +6601,15 @@ button.ev-season {
   }
 }
 
+/* 2026-12-08：徒（★2、自由入力で「〇〇徒」。墨の紺に白、筆っぽい明朝） */
+.tag.tag-r-to {
+  background: linear-gradient(135deg, #1d2547, #3b4a8a);
+  color: #f4f1e6;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(244, 241, 230, 0.25);
+}
+
 /* SSR：動く */
 .tag.tag-ssr-divine {
   background: linear-gradient(110deg, #fff7d6 0%, #ffffff 30%, #ffe08a 50%, #ffffff 70%, #fff7d6 100%);
@@ -13219,6 +13228,8 @@ html.lm .lk-tile::after {
 
 .nt-note {
   margin: 0;
+  text-align: center;
+  line-height: 1.6;
   font-size: 13px;
   color: var(--muted);
 }

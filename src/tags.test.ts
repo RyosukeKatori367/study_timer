@@ -66,3 +66,12 @@ describe('タグは3つまで', () => {
     expect(shownTags('someone', 'hayaoki~東京').map((t) => t.name)).toEqual([expect.stringContaining('東京')]);
   });
 });
+
+describe('前に文字を足すタグ（徒。2026-12-08）', () => {
+  it('入れた文字が前に付く', async () => {
+    const { tagById, tagValue } = await import('./tags');
+    expect(tagById('to~数学')?.name).toBe('数学徒');
+    expect(tagById('to')?.name).toBe('徒');
+    expect(tagValue('to', ' 東進 ')).toBe('to~東進');
+  });
+});

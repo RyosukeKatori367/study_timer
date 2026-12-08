@@ -95,6 +95,7 @@ const GACHA_TAGS: [string, Rarity][] = [
   ['ankio', 'R'],
   ['keisan', 'R'],
   ['hayaoki', 'R'],
+  ['to', 'R'],
   ['cafeben', 'R'],
   ['toshokan', 'R'],
   ['tensai', 'SR'],

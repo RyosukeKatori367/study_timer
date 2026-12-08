@@ -5,7 +5,7 @@ import { credentialError } from '../../cloud/account';
 import { BIO_MAX, GOAL_MAX, ICON_IMAGE_MAX, NAME_MAX, PASSWORD_MIN, firstGrapheme, type Icon } from '../../cloud/model';
 import { cropImage } from '../../ui/cropper';
 import { ownedTags } from '../../styles';
-import { TAG_MAX, askTagText, joinTags, splitTag, tagById, tagHtml, tagParts } from '../../tags';
+import { TAG_MAX, askTagText, customSide, joinTags, splitTag, tagById, tagHtml, tagParts } from '../../tags';
 import { $, html } from '../../ui/dom';
 import { toast } from '../../ui/toast';
 import { pickList } from '../../ui/sheet';
@@ -231,7 +231,7 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
         if (cur) {
           // 付けているものは外す（文字を足せるタグは、文字を変えるか聞く）
           if (tagById(id)?.custom) {
-            const k = await pickList(tagById(cur)?.name ?? '', [{ label: '後ろの文字を変える' }, { label: 'タグを外す', danger: true }]);
+            const k = await pickList(tagById(cur)?.name ?? '', [{ label: `${customSide(tagById(id)!)}の文字を変える` }, { label: 'タグを外す', danger: true }]);
             if (k === null) return;
             if (k === 0) {
               const v = await askTagText(id, splitTag(cur)[1]);

@@ -1,39 +1,53 @@
 // 新しいタグのお知らせ（2026-12-08、ユーザーの指示「次ガチャタブ開いたら画面に新タグ追加のアナウンス」）。
 // ストア（ガチャ）を開いたとき、まだ見ていなければ1回だけ（この端末で）、まん中にカードで出す。
-// 次に新しいタグを足したら、BATCH の id と tags を変えればまた出る。
+// 次に新しいタグを足したら、BATCHES の頭に足す。前のお知らせを見た人には、そのあとに足したタグだけ出す。
 
 import { ui } from '../sfx';
-import { TAG_ITEMS } from '../styles';
+import { STARS, TAG_ITEMS } from '../styles';
 import { tagById, tagHtml } from '../tags';
 import { html } from '../ui/dom';
 import { rarityTag } from './styleparts';
 
-const BATCH = { id: '2026-12-08', tags: ['zenkoku5', 'jiinius', 'nijuu', 'taiikukai', 'ri', 're'], until: new Date(2027, 0, 8).getTime() };
+/** 新しい順 */
+const BATCHES = [
+  { id: '2026-12-08b', tags: ['to'] },
+  { id: '2026-12-08', tags: ['zenkoku5', 'jiinius', 'nijuu', 'taiikukai', 'ri', 're'] },
+];
+const UNTIL = new Date(2027, 0, 8).getTime();
 const SEEN = 'studytimer:newTags';
 
-const seen = (): boolean => {
+/** まだ見ていないタグ（新しい順）。覚えられない端末では出さない */
+function unseenTags(): string[] {
+  let last: string | null;
   try {
-    return localStorage.getItem(SEEN) === BATCH.id;
+    last = localStorage.getItem(SEEN);
   } catch {
-    return true;
+    return [];
   }
-};
+  const i = BATCHES.findIndex((b) => b.id === last);
+  return BATCHES.slice(0, i === -1 ? BATCHES.length : i).flatMap((b) => b.tags);
+}
+const seen = (): boolean => unseenTags().length === 0;
 
 /** ストアを開いたときに呼ぶ。ほかの全画面のお知らせやガチャが出ているときは、次に開いたときにする */
 export function maybeNewTagsIntro(): void {
-  if (seen() || Date.now() > BATCH.until) return;
+  if (seen() || Date.now() > UNTIL) return;
   if (!document.querySelector('.view.active[data-view="store"]')) return;
   if (document.querySelector('.fes-intro, .fes-result, .season-intro, .one-intro, .nt-intro, .fullpage, #sheet .sheet-panel, #gacha, .rv-shape, #menu')) return;
   playNewTagsIntro();
 }
 
 export function playNewTagsIntro(): void {
+  const tags = unseenTags();
+  if (!tags.length) return;
   try {
-    localStorage.setItem(SEEN, BATCH.id);
+    localStorage.setItem(SEEN, BATCHES[0].id);
   } catch {
     /* 覚えられなければ、次もまた出る */
   }
-  const rows = BATCH.tags
+  // 高いレア度から
+  const rows = [...tags]
+    .sort((a, b) => STARS[TAG_ITEMS.find((x) => x.tag === b)?.rarity ?? 'N'] - STARS[TAG_ITEMS.find((x) => x.tag === a)?.rarity ?? 'N'])
     .map((id, i) => {
       const def = tagById(id);
       const item = TAG_ITEMS.find((x) => x.tag === id);
@@ -45,9 +59,9 @@ export function playNewTagsIntro(): void {
     <div class="nt-intro" role="dialog" aria-modal="true" aria-label="新しいタグ">
       <div class="nt-card">
         <div class="nt-kicker">NEW</div>
-        <div class="nt-head">新しいタグが ${BATCH.tags.length}種類</div>
+        <div class="nt-head">新しいタグが ${tags.length}種類</div>
         <div class="nt-list">${rows}</div>
-        <p class="nt-note">グミガチャで出ます</p>
+        <p class="nt-note">グミガチャで出ます${tags.includes('to') ? '<br>「徒」は前に好きな文字を入れられます（例：数学徒）' : ''}</p>
         <button type="button" class="btn primary nt-ok">OK</button>
       </div>
     </div>`);

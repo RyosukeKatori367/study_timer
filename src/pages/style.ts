@@ -26,7 +26,7 @@ import { fxOf } from '../ui/bgfx';
 import { api } from '../cloud/api';
 import { balance, fmtGumi, kakera } from '../gumi';
 import { exchange, exchangeKakera } from '../shop';
-import { TAGS, TAG_MAX, askTagText, joinTags, shownTags, splitTag, tagById, tagHtml, tagParts } from '../tags';
+import { TAGS, TAG_MAX, askTagText, customSide, joinTags, shownTags, splitTag, tagById, tagHtml, tagParts } from '../tags';
 import { ACHIEVEMENTS } from '../achievements';
 import { GRANTS_CHANGE } from '../grants';
 import { $, esc } from '../ui/dom';
@@ -309,7 +309,7 @@ export async function setTag(tag: string): Promise<void> {
       // 付けているタグを押したら外す（後ろに文字を足せるタグは、文字を変えるか聞く）
       if (def?.custom) {
         const cur = splitTag(parts[i])[1];
-        const k = await pickList(def.name + cur, [{ label: '後ろの文字を変える' }, { label: 'タグを外す', danger: true }]);
+        const k = await pickList(tagById(parts[i])?.name ?? def.name, [{ label: `${customSide(def)}の文字を変える` }, { label: 'タグを外す', danger: true }]);
         if (k === null) return;
         if (k === 0) {
           const v = await askTagText(tag, cur);
