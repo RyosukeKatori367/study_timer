@@ -4164,6 +4164,65 @@ button.vc-col {
   }
 }
 
+/* 教材のピン留め（2026-12-08） */
+.mrow-edit.icon.pin {
+  margin-right: 0;
+  color: var(--muted);
+}
+
+.mrow-edit.icon.pin.on {
+  color: #ffd36a;
+}
+
+.mrow-edit.icon.pin + .mrow-edit.icon {
+  margin-left: -4px;
+}
+
+.mrow-edit.icon.pin:last-child,
+.mrow-edit.icon.pin + .mrow-go {
+  margin-right: 8px;
+}
+
+.mgroup-head svg {
+  vertical-align: -3px;
+  color: #ffd36a;
+}
+
+.mtile-pin {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5a5a5a;
+}
+
+.mtile-pin svg {
+  width: 15px;
+  height: 15px;
+}
+
+.mtile-pin.on {
+  color: #ffd36a;
+}
+
+.mpinned .mtiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mpinned .mtile {
+  padding: 10px 4px 8px;
+}
+
+.mpinned .mtile .mtile-sub {
+  display: none;
+}
+
 .medit-top {
   display: flex;
   align-items: center;

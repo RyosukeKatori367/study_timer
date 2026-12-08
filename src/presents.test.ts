@@ -69,3 +69,14 @@ describe('取りやめた★6（owe:おうぇ。2026-12-08）', () => {
     expect(kakera() - before).toBe(2000);
   });
 });
+
+describe('教材のピン留め（2026-12-08）', () => {
+  it('付けると pinned、外すと消える', async () => {
+    const { addMaterial, updateMaterial, materialById } = await import('./store');
+    const m = addMaterial('ピンの教材', {});
+    updateMaterial(m.id, { pinned: true });
+    expect(materialById(m.id)?.pinned).toBe(true);
+    updateMaterial(m.id, { pinned: false });
+    expect('pinned' in materialById(m.id)!).toBe(false);
+  });
+});

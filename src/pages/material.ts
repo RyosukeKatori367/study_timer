@@ -127,15 +127,31 @@ function saveFold(genre: string, open: boolean): void {
   }
 }
 
-/** 最近使った教材（新しい順。アーカイブしたものは出さない） */
+/** 最近使った教材（新しい順。アーカイブしたもの・ピン留めしたもの（上に別に出る）は出さない） */
 export function recentMaterials(n = 4): Material[] {
   const ss = getSessions();
   const out: Material[] = [];
   for (let i = ss.length - 1; i >= 0 && out.length < n; i--) {
     const m = materialById(ss[i].material ?? null);
-    if (m && !m.archived && !out.includes(m)) out.push(m);
+    if (m && !m.archived && !m.pinned && !out.includes(m)) out.push(m);
   }
   return out;
+}
+
+/** ピン留めした教材（並び順） */
+const pinnedMaterials = (): Material[] => activeMaterials().filter((m) => m.pinned);
+
+const PIN = (on: boolean) =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Z"/><path d="M12 14v7"/></svg>`;
+
+/** ピン留めを切り替える（ボタンから） */
+function togglePin(id: string): boolean {
+  const m = materialById(id);
+  if (!m) return false;
+  updateMaterial(id, { pinned: !m.pinned });
+  notifyChange();
+  toast(m.pinned ? `「${m.name}」をピン留め` : `「${m.name}」のピン留めを外しました`);
+  return !!m.pinned;
 }
 
 const PENCIL =
@@ -226,6 +242,7 @@ function tileHtml(m: Material | null, current: string | null, choosing: boolean,
     <span class="mtile-name">${esc(m ? m.name : '教材なし')}</span>
     <span class="mtile-sub">次は${nth(nextLapNumber(m?.id ?? null), unitFor(m?.id ?? null))}</span>
     ${sel ? '<span class="mtile-check" aria-hidden="true">✓</span>' : ''}
+    ${m ? `<span class="mtile-pin${m.pinned ? ' on' : ''}" role="button" data-pin="${esc(m.id)}" aria-pressed="${!!m.pinned}" aria-label="${esc(m.name)}をピン留め">${PIN(!!m.pinned)}</span>` : ''}
   </button>`;
 }
 
@@ -267,11 +284,12 @@ function tilesView(root: HTMLElement, mode: Mode): void {
   const genres = materialGenres();
   const noGenre = list.filter((m) => !m.genre);
   const recents = choosing ? recentMaterials(6) : [];
-  const keys = [...(recents.length ? ['recent'] : []), 'all', ...genres, ...(genres.length && noGenre.length ? [''] : [])];
-  if (tileFilter === null || !keys.includes(tileFilter)) tileFilter = recents.length ? 'recent' : 'all';
+  const pins = pinnedMaterials();
+  const keys = [...(pins.length ? ['pin'] : []), ...(recents.length ? ['recent'] : []), 'all', ...genres, ...(genres.length && noGenre.length ? [''] : [])];
+  if (tileFilter === null || !keys.includes(tileFilter)) tileFilter = pins.length ? 'pin' : recents.length ? 'recent' : 'all';
   const f = tileFilter;
-  const shown = f === 'recent' ? recents : f === 'all' ? list : list.filter((m) => (m.genre ?? '') === f);
-  const label = (k: string) => (k === 'recent' ? '最近' : k === 'all' ? 'すべて' : k === '' ? 'ジャンルなし' : k);
+  const shown = f === 'pin' ? pins : f === 'recent' ? recents : f === 'all' ? list : list.filter((m) => (m.genre ?? '') === f);
+  const label = (k: string) => (k === 'pin' ? 'ピン留め' : k === 'recent' ? '最近' : k === 'all' ? 'すべて' : k === '' ? 'ジャンルなし' : k);
   root.innerHTML = `
     <div class="sns mview">
       ${pageHead(mode, list.length)}
@@ -282,13 +300,18 @@ function tilesView(root: HTMLElement, mode: Mode): void {
         ${shown.map((m) => tileHtml(m, current, choosing)).join('')}
         <button type="button" class="mtile add" data-add><span class="mtile-plus">＋</span><span class="mtile-name">教材を追加</span></button>
       </div>
-      <p class="sns-lead">${choosing ? 'タップで選びます。長押しで編集します' : 'タップで編集します'}</p>
+      <p class="sns-lead">${choosing ? 'タップで選びます。長押しで編集します。左上のピンでピン留め' : 'タップで編集します。左上のピンでピン留め'}</p>
     </div>`;
   bindPage(root, mode);
   const box = $('.mview', root);
   const choose = chooser(root, mode);
   box.addEventListener('click', (e) => {
     const t = e.target as Element;
+    const pin = t.closest<HTMLElement>('[data-pin]');
+    if (pin) {
+      togglePin(pin.dataset.pin!);
+      return tilesView(root, mode);
+    }
     const chip = t.closest<HTMLElement>('[data-f]');
     if (chip) {
       tileFilter = chip.dataset.f!;
@@ -312,10 +335,12 @@ function foldersView(root: HTMLElement, mode: Mode): void {
   const folders: [string, Material[]][] = genres.map((g) => [g, list.filter((m) => m.genre === g)]);
   if (noGenre.length) folders.push([genres.length ? 'ジャンルなし' : 'すべて', noGenre]);
   const recents = choosing && list.length >= 5 ? recentMaterials(4) : [];
+  const pins = pinnedMaterials();
   root.innerHTML = `
     <div class="sns mview">
       ${pageHead(mode, list.length)}
       ${introHtml()}
+      ${pins.length ? `<section class="mrecent mpinned"><div class="mgroup-head">${PIN(true)} ピン留め</div><div class="mtiles">${pins.map((m) => tileHtml(m, current, choosing, 44)).join('')}</div></section>` : ''}
       ${
         recents.length
           ? `<section class="mrecent"><div class="mgroup-head">最近</div><div class="mrecent-row">${recents
@@ -360,6 +385,11 @@ function foldersView(root: HTMLElement, mode: Mode): void {
   box.addEventListener('click', (e) => {
     const t = e.target as Element;
     if (t === pop || t.closest('[data-pop-x]')) return void (pop.hidden = true);
+    const pin = t.closest<HTMLElement>('[data-pin]');
+    if (pin) {
+      togglePin(pin.dataset.pin!);
+      return foldersView(root, mode);
+    }
     const f = t.closest<HTMLElement>('[data-folder]');
     if (f) return openFolder(Number(f.dataset.folder));
     const tile = t.closest<HTMLElement>('[data-tile]');
@@ -401,6 +431,7 @@ function listView(root: HTMLElement, mode: Mode): void {
           </span>
           ${selected ? '<span class="mrow-check" aria-label="選んでいる">✓</span>' : ''}
         </button>
+        ${m ? `<button type="button" class="mrow-edit icon pin${m.pinned ? ' on' : ''}" data-pin aria-pressed="${!!m.pinned}" aria-label="${esc(m.name)}をピン留め">${PIN(!!m.pinned)}</button>` : ''}
         ${m && choosing ? `<button type="button" class="mrow-edit icon" data-edit aria-label="${esc(m.name)}を編集">${PENCIL}</button>` : ''}
         ${m && !choosing ? '<span class="mrow-go" aria-hidden="true">›</span>' : ''}
       </div>`;
@@ -431,6 +462,7 @@ function listView(root: HTMLElement, mode: Mode): void {
   const noGenre = list.filter((m) => !m.genre);
   // 最近使ったもの（選ぶとき、教材が多いときだけ。いちばん上から1回で選べる）
   const recents = choosing && list.length >= 5 ? recentMaterials(4) : [];
+  const pins = pinnedMaterials();
   root.innerHTML = `
     <div class="sns">
       ${pageHead(mode, list.length)}
@@ -447,6 +479,7 @@ function listView(root: HTMLElement, mode: Mode): void {
               .join('')}</div></section>`
           : ''
       }
+      ${pins.length ? `<section class="mgroup mpinned"><div class="mgroup-head">${PIN(true)} ピン留め</div><div class="sns-card">${pins.map(row).join('')}</div></section>` : ''}
       ${choosing ? `<div class="sns-card mnone">${row(null)}</div>` : ''}
       ${foldable && genres.length + (noGenre.length ? 1 : 0) >= 2 ? '<div class="mfold-all"><button type="button" class="head-link" data-fold-all="1">すべて開く</button><button type="button" class="head-link" data-fold-all="0">すべて閉じる</button></div>' : ''}
       ${genres.map((g) => section(g, g, list.filter((m) => m.genre === g))).join('')}
@@ -469,6 +502,10 @@ function listView(root: HTMLElement, mode: Mode): void {
     const id = r.dataset.id || null;
     $('[data-pick]', r).onclick = () => choose(id);
     r.querySelector<HTMLElement>('[data-edit]')?.addEventListener('click', () => editView(root, id, mode));
+    r.querySelector<HTMLElement>('[data-pin]')?.addEventListener('click', () => {
+      if (id) togglePin(id);
+      listView(root, mode);
+    });
   });
   root.querySelectorAll<HTMLElement>('[data-recent]').forEach((b) => (b.onclick = () => choose(b.dataset.recent!)));
   const setOpen = (sec: HTMLElement, open: boolean) => {
@@ -569,6 +606,7 @@ function editView(root: HTMLElement, id: string | null, back: Mode | null): void
     img: m?.img,
     color: m ? materialColor(m.id) : undefined,
     unit: unitFor(m?.id ?? null).id,
+    pinned: !!m?.pinned,
     auto: false, // 色を画像から自動で決めた
   };
 
@@ -592,6 +630,7 @@ function editView(root: HTMLElement, id: string | null, back: Mode | null): void
       <div class="field"><span class="field-label">ジャンル（この端末の中での分け方）</span><div class="chip-row" data-genres></div></div>
       <div class="field"><span class="field-label">数え方（next を押すたびに1つ進む）</span><div class="chip-row" data-units></div><span class="field-note" data-unit-note></span></div>
       <div class="field"><span class="field-label" data-color-label>色</span><div class="mcolors" data-colors></div></div>
+      <button type="button" class="sns-card sns-row" role="switch" data-pin-switch aria-checked="${draft.pinned}"><span class="sns-row-main">ピン留め（教材のページのいちばん上に出す）</span><span class="switch" aria-hidden="true"></span></button>
       ${m ? `<button type="button" class="sns-card sns-row" data-next><span class="sns-row-main">次の番号</span><span class="sns-row-end">${nth(nextLapNumber(m.id), unitFor(m.id))}から<span class="chevron">›</span></span></button>` : ''}
       <button type="submit" class="btn primary">${m ? '保存' : '追加'}</button>
       ${m ? '<button type="button" class="btn ghost" data-delete style="color:var(--red)">この教材を削除</button><p class="sns-lead">削除しても、これまでの記録は消えず、統計にも残ります</p>' : ''}
@@ -670,6 +709,10 @@ function editView(root: HTMLElement, id: string | null, back: Mode | null): void
       toast(err instanceof Error ? err.message : '画像を読み込めませんでした');
     }
   };
+  $('[data-pin-switch]', root).onclick = () => {
+    draft.pinned = !draft.pinned;
+    $('[data-pin-switch]', root).setAttribute('aria-checked', String(draft.pinned));
+  };
   root.querySelector<HTMLElement>('[data-next]')?.addEventListener('click', async () => {
     if (!m) return;
     const u = unitById(draft.unit);
@@ -698,6 +741,7 @@ function editView(root: HTMLElement, id: string | null, back: Mode | null): void
       genre: draft.genre || undefined,
       img: draft.img,
       unit: draft.unit === DEFAULT_UNIT.id ? undefined : draft.unit,
+      pinned: draft.pinned,
       ...(draft.color ? { color: draft.color } : {}),
     };
     if (m) {

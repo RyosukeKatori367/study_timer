@@ -344,11 +344,13 @@ export interface Material {
   img?: string;
   /** 数え方（'問'・'講' など。src/units.ts。なければ「問」） */
   unit?: string;
+  /** ピン留め（教材のページのいちばん上に出す。2026-12-08） */
+  pinned?: boolean;
   archived?: boolean;
 }
 
 /** 教材を編集するときに変えられるもの（img・genre を undefined にすると消す） */
-export type MaterialPatch = Partial<Pick<Material, 'name' | 'color' | 'genre' | 'img' | 'unit'>>;
+export type MaterialPatch = Partial<Pick<Material, 'name' | 'color' | 'genre' | 'img' | 'unit' | 'pinned'>>;
 
 let materials: Material[] = read<Material[]>('materials') ?? [];
 
@@ -399,11 +401,11 @@ export function renameMaterial(id: string, name: string): void {
 }
 
 function applyPatch(m: Material, patch: MaterialPatch): void {
-  for (const key of ['name', 'color', 'genre', 'img', 'unit'] as const) {
+  for (const key of ['name', 'color', 'genre', 'img', 'unit', 'pinned'] as const) {
     if (!(key in patch)) continue;
     const v = patch[key];
-    if (v === undefined || v === '') delete m[key];
-    else m[key] = v;
+    if (v === undefined || v === '' || v === false) delete m[key];
+    else (m as unknown as Record<string, unknown>)[key] = v;
   }
 }
 
