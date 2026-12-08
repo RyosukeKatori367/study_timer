@@ -56,7 +56,8 @@ service cloud.firestore {
     function ownsUnique(tag, id, uid) { return !hasTagPart(tag, id) || get(uniquePath(id)).data.uid == uid; }
     function validUnique(tag, uid) {
       return ownsUnique(tag, 'one-alpha', uid) && ownsUnique(tag, 'one-beta', uid) && ownsUnique(tag, 'one-gamma', uid)
-        && ownsUnique(tag, 'one-delta', uid) && ownsUnique(tag, 'one-sigma', uid) && ownsUnique(tag, 'one-omega', uid);
+        && ownsUnique(tag, 'one-delta', uid) && ownsUnique(tag, 'one-sigma', uid) && ownsUnique(tag, 'one-omega', uid)
+        && ownsUnique(tag, 'one-owe', uid);
     }
     function validTag(data, uid) {
       return !('tag' in data)
@@ -508,7 +509,7 @@ service cloud.firestore {
     match /unique/{tag} {
       allow read: if signedIn();
       allow create: if signedIn()
-        && tag in ['one-alpha', 'one-beta', 'one-gamma', 'one-delta', 'one-sigma', 'one-omega']
+        && tag in ['one-alpha', 'one-beta', 'one-gamma', 'one-delta', 'one-sigma', 'one-omega', 'one-owe']
         && request.resource.data.keys().hasOnly(['uid', 'name', 'at'])
         && request.resource.data.uid == me()
         && validName(request.resource.data.name)

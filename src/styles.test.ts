@@ -68,11 +68,11 @@ describe('グミガチャ', () => {
     const wN = (50 * left) / n;
     expect(r.rarity.N).toBeCloseTo((wN / (wN + REST)) * 99.65, 6);
   });
-  it('全部で202種類（2026-12-08 にタグ7を足した）、ベースカラー12・★5 11（四字熟語10と、ガチャから外した K）・★6 は特典と世界で1人だけのタグ6', () => {
-    expect(ALL_ITEMS.length).toBe(202);
+  it('全部で203種類（2026-12-08 にタグ8を足した。★6 owe を含む）、ベースカラー12・★5 11（四字熟語10と、ガチャから外した K）・★6 は特典と世界で1人だけのタグ6', () => {
+    expect(ALL_ITEMS.length).toBe(203);
     expect(GACHA_ITEMS.some((x) => x.id === 'g:gouun')).toBe(false);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND' && !isUniqueItem(x)).map((x) => x.name)).toEqual(['名前の文字色・フォント']);
-    expect(UNIQUE_ITEMS.length).toBe(6);
+    expect(UNIQUE_ITEMS.length).toBe(7);
     expect(UNIQUE_ITEMS.every((x) => x.rarity === 'LEGEND' && x.kind === 'tag')).toBe(true);
     // 集めた数・コンプリートには数えない
     expect(GACHA_ITEMS.some(isUniqueItem)).toBe(false);
@@ -89,7 +89,7 @@ describe('グミガチャ', () => {
     const r = currentRates(own);
     expect(r.rarity.LEGEND).toBeCloseTo(0.05, 6);
     expect(r.item.has('g:one-gamma')).toBe(false);
-    expect(r.item.get('g:one-alpha')).toBeCloseTo(0.01, 6);
+    expect(r.item.get('g:one-alpha')).toBeCloseTo(0.05 / 6, 6); // 空いている6つ（gamma 以外）で分ける
     expect(pickReward(own, () => 0.99999).item.id.startsWith('g:one-')).toBe(true);
     setUniqueGate(() => false);
   });

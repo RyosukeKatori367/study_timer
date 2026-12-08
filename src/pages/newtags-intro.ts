@@ -9,11 +9,14 @@ import { html } from '../ui/dom';
 import { rarityTag } from './styleparts';
 
 /** 新しい順 */
-const BATCHES = [
+const BATCHES: { id: string; tags: string[]; submitted?: boolean }[] = [
+  // submitted：ユーザーの応募で足したタグ（アナウンスにそう書く）
+  { id: '2026-12-08c', tags: ['one-owe'], submitted: true },
   { id: '2026-12-08b', tags: ['to'] },
   { id: '2026-12-08', tags: ['zenkoku5', 'jiinius', 'nijuu', 'taiikukai', 'ri', 're'] },
 ];
 const UNTIL = new Date(2027, 0, 8).getTime();
+const SUBMITTED = new Set(BATCHES.filter((b) => b.submitted).flatMap((b) => b.tags));
 const SEEN = 'studytimer:newTags';
 
 /** まだ見ていないタグ（新しい順）。覚えられない端末では出さない */
@@ -52,7 +55,13 @@ export function playNewTagsIntro(): void {
       const def = tagById(id);
       const item = TAG_ITEMS.find((x) => x.tag === id);
       if (!def || !item) return '';
-      return `<div class="nt-row" style="--i:${i}"><span class="nt-tag">${tagHtml(def)}</span>${rarityTag(item.rarity)}</div>`;
+      const sub = [
+        def.unique ? '世界で1人だけ（最初に引いた人のもの）' : '',
+        SUBMITTED.has(id) ? 'このタグはユーザーの応募により追加されました' : '',
+      ].filter(Boolean);
+      return `<div class="nt-row" style="--i:${i}"><span class="nt-tag">${tagHtml(def)}</span>${rarityTag(item.rarity)}${
+        sub.length ? `<small class="nt-sub">${sub.join('<br>')}</small>` : ''
+      }</div>`;
     })
     .join('');
   const host = html(`

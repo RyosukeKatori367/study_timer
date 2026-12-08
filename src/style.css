@@ -12584,6 +12584,14 @@ html.lm .lk-tile::after {
 .tag.tag-one-omega {
   --one: rgb(240 240 255);
 }
+/* 2026-12-08 ユーザーの応募：owe:おうぇ（桃色。後ろがかななので、明朝で少し小さく） */
+.tag.tag-one-owe {
+  --one: rgb(255 112 196);
+}
+.tag.tag-one-owe em {
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  font-size: 1em;
+}
 
 /* 交換所・ロッカーの「持ち主」 */
 .style-price.one-owner {
@@ -13224,6 +13232,17 @@ html.lm .lk-tile::after {
 
 .nt-tag .tag {
   font-size: 15px;
+}
+
+.nt-row {
+  flex-wrap: wrap;
+}
+
+.nt-sub {
+  flex-basis: 100%;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 .nt-note {
