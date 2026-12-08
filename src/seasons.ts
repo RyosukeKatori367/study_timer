@@ -38,8 +38,8 @@ const TIERS: Tier[] = [
   { h: 100, reward: 200 },
   { h: 300, reward: 400 },
   { h: 600, reward: 600 },
-  { h: 1000, reward: 800 },
-  { h: 2000, reward: 1200 },
+  { h: 1000, reward: 1000 },
+  { h: 2000, reward: 2000 },
 ];
 
 interface Def {
