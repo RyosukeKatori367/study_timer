@@ -9,6 +9,7 @@ import { MATERIAL_COLORS } from '../palette';
 import {
   activeMaterials,
   addMaterial,
+  getSessions,
   archiveMaterial,
   assignUntagged,
   currentMaterialId,
@@ -102,79 +103,163 @@ export function openMaterialEdit(id: string | null): void {
   editView(openHost(), id, null);
 }
 
+// ---- 種類（ジャンル）ごとにたたむ（2026-12-08、ユーザーの指示） ----
+// 見出しを押すと開く・閉じる。開いた・閉じたはこの端末で覚える（はじめは閉じている）。
+// 選ぶとき、今の教材が入っている種類は開いて出す。
+
+const FOLD_KEY = 'studytimer:materialFold';
+/** ジャンル → 開いているか（ジャンルなしは ''） */
+function readFold(): Record<string, boolean> {
+  try {
+    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}') as Record<string, boolean>;
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
+function saveFold(genre: string, open: boolean): void {
+  try {
+    localStorage.setItem(FOLD_KEY, JSON.stringify({ ...readFold(), [genre]: open }));
+  } catch {
+    /* 覚えられなくても動く */
+  }
+}
+
+/** 最近使った教材（新しい順。アーカイブしたものは出さない） */
+export function recentMaterials(n = 4): Material[] {
+  const ss = getSessions();
+  const out: Material[] = [];
+  for (let i = ss.length - 1; i >= 0 && out.length < n; i--) {
+    const m = materialById(ss[i].material ?? null);
+    if (m && !m.archived && !out.includes(m)) out.push(m);
+  }
+  return out;
+}
+
+const PENCIL =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+
 function listView(root: HTMLElement, mode: Mode): void {
   const current = mode === 'pick' ? (picking?.current ?? null) : currentMaterialId();
   const choosing = mode !== 'manage';
   const list = activeMaterials();
   const genres = materialGenres();
+  const fold = readFold();
+  const curGenre = choosing ? (materialById(current)?.genre ?? (current ? '' : null)) : null;
   const row = (m: Material | null) => {
     const id = m?.id ?? '';
     const selected = choosing && (m?.id ?? null) === current;
     return `
       <div class="mrow${selected ? ' selected' : ''}" data-id="${esc(id)}">
         <button type="button" class="mrow-main" data-pick>
-          ${materialThumb(m?.id ?? null, 44)}
+          ${materialThumb(m?.id ?? null, 38)}
           <span class="mrow-text">
             <span class="mrow-name">${esc(m ? m.name : '教材なし')}</span>
             <span class="mrow-sub">次は${nth(nextLapNumber(m?.id ?? null), unitFor(m?.id ?? null))}</span>
           </span>
           ${selected ? '<span class="mrow-check" aria-label="選んでいる">✓</span>' : ''}
         </button>
-        ${m ? `<button type="button" class="mrow-edit" data-edit aria-label="${esc(m.name)}を編集">編集</button>` : ''}
+        ${m && choosing ? `<button type="button" class="mrow-edit icon" data-edit aria-label="${esc(m.name)}を編集">${PENCIL}</button>` : ''}
+        ${m && !choosing ? '<span class="mrow-go" aria-hidden="true">›</span>' : ''}
       </div>`;
   };
-  const section = (title: string | null, items: Material[]) =>
-    items.length
-      ? `<section class="mgroup">${title !== null ? `<h2 class="mgroup-head">${esc(title)}</h2>` : ''}<div class="sns-card">${items
-          .map(row)
-          .join('')}</div></section>`
-      : '';
+  // 種類が1つだけ（ジャンルを使っていない）なら、たたまずにそのまま
+  const foldable = genres.length > 0;
+  const section = (title: string, key: string, items: Material[]) => {
+    if (!items.length) return '';
+    if (!foldable) return `<section class="mgroup"><div class="sns-card">${items.map(row).join('')}</div></section>`;
+    const open = fold[key] ?? false;
+    const shown = open || key === curGenre;
+    const hasCur = choosing && items.some((m) => m.id === current);
+    return `
+      <section class="mgroup mfold${shown ? ' open' : ''}" data-fold="${esc(key)}">
+        <button type="button" class="mfold-head" aria-expanded="${shown}">
+          <span class="mfold-chev" aria-hidden="true">›</span>
+          <span class="mfold-name">${esc(title)}</span>
+          <span class="mfold-count">${items.length}</span>
+          ${hasCur ? '<span class="mfold-cur">選択中</span>' : ''}
+          <span class="mfold-thumbs" aria-hidden="true">${items
+            .slice(0, 5)
+            .map((m) => materialThumb(m.id, 24))
+            .join('')}</span>
+        </button>
+        <div class="mfold-body"><div class="mfold-inner"><div class="sns-card">${items.map(row).join('')}</div></div></div>
+      </section>`;
+  };
   const noGenre = list.filter((m) => !m.genre);
+  // 最近使ったもの（選ぶとき、教材が多いときだけ。いちばん上から1回で選べる）
+  const recents = choosing && list.length >= 5 ? recentMaterials(4) : [];
   root.innerHTML = `
     <div class="sns">
       <div class="sns-head wide">
         <button type="button" class="sns-back" data-close aria-label="閉じる">×</button>
-        <div class="sns-head-title">${esc(mode === 'pick' ? (picking?.title ?? '教材') : '教材')}</div>
+        <div class="sns-head-title">${esc(mode === 'pick' ? (picking?.title ?? '教材') : mode === 'manage' ? '教材の管理' : '教材')}</div>
         ${list.length >= 2 && mode !== 'pick' ? '<button type="button" class="head-text-btn" data-sort>並べ替え</button>' : '<span class="sns-head-side"></span>'}
       </div>
       ${mode === 'pick' && picking?.lead ? `<p class="sns-lead">${esc(picking.lead)}</p>` : ''}
-      ${choosing ? `<div class="sns-card">${row(null)}</div>` : ''}
-      ${genres.map((g) => section(g, list.filter((m) => m.genre === g))).join('')}
-      ${section(genres.length ? 'ジャンルなし' : null, noGenre)}
+      ${
+        recents.length
+          ? `<section class="mrecent"><div class="mgroup-head">最近</div><div class="mrecent-row">${recents
+              .map(
+                (m) => `
+            <button type="button" class="mrecent-btn${m.id === current ? ' selected' : ''}" data-recent="${esc(m.id)}">
+              ${materialThumb(m.id, 44)}<span>${esc(m.name)}</span>
+            </button>`,
+              )
+              .join('')}</div></section>`
+          : ''
+      }
+      ${choosing ? `<div class="sns-card mnone">${row(null)}</div>` : ''}
+      ${foldable && genres.length + (noGenre.length ? 1 : 0) >= 2 ? '<div class="mfold-all"><button type="button" class="head-link" data-fold-all="1">すべて開く</button><button type="button" class="head-link" data-fold-all="0">すべて閉じる</button></div>' : ''}
+      ${genres.map((g) => section(g, g, list.filter((m) => m.genre === g))).join('')}
+      ${section('ジャンルなし', '', noGenre)}
       <button type="button" class="btn dark" data-add>＋ 教材を追加</button>
       ${
         mode === 'pick'
           ? ''
           : `<p class="sns-lead">${
               mode === 'select'
-                ? 'タップで選びます。教材ごとに、次の番号・前回の範囲・前回平均を分けて記録します'
-                : '教材ごとに、次の番号・前回の範囲・前回平均を分けて記録します'
+                ? 'タップで選びます。種類の見出しで開く・閉じる。教材ごとに、次の番号・前回の範囲・前回平均を分けて記録します'
+                : 'タップで編集します。教材ごとに、次の番号・前回の範囲・前回平均を分けて記録します'
             }</p>`
       }
     </div>`;
 
+  const choose = (id: string | null) => {
+    if (mode === 'manage') {
+      if (id) editView(root, id, mode);
+      return;
+    }
+    if (mode === 'pick') {
+      const p = picking;
+      picking = null;
+      closeHost();
+      p?.done(id);
+      return;
+    }
+    saveSettings({ materialId: id });
+    notifyChange();
+    closeHost();
+  };
   $('[data-close]', root).onclick = closeHost;
   root.querySelector<HTMLElement>('[data-sort]')?.addEventListener('click', () => sortView(root, mode));
   $('[data-add]', root).onclick = () => editView(root, null, mode);
   root.querySelectorAll<HTMLElement>('.mrow').forEach((r) => {
     const id = r.dataset.id || null;
-    $('[data-pick]', r).onclick = () => {
-      if (mode === 'manage') {
-        if (id) editView(root, id, mode);
-        return;
-      }
-      if (mode === 'pick') {
-        const p = picking;
-        picking = null;
-        closeHost();
-        p?.done(id);
-        return;
-      }
-      saveSettings({ materialId: id });
-      notifyChange();
-      closeHost();
-    };
+    $('[data-pick]', r).onclick = () => choose(id);
     r.querySelector<HTMLElement>('[data-edit]')?.addEventListener('click', () => editView(root, id, mode));
+  });
+  root.querySelectorAll<HTMLElement>('[data-recent]').forEach((b) => (b.onclick = () => choose(b.dataset.recent!)));
+  const setOpen = (sec: HTMLElement, open: boolean) => {
+    sec.classList.toggle('open', open);
+    sec.querySelector('.mfold-head')!.setAttribute('aria-expanded', String(open));
+    saveFold(sec.dataset.fold ?? '', open);
+  };
+  root.querySelectorAll<HTMLElement>('.mfold').forEach((sec) => {
+    $('.mfold-head', sec).onclick = () => setOpen(sec, !sec.classList.contains('open'));
+  });
+  root.querySelectorAll<HTMLElement>('[data-fold-all]').forEach((b) => {
+    b.onclick = () => root.querySelectorAll<HTMLElement>('.mfold').forEach((sec) => setOpen(sec, b.dataset.foldAll === '1'));
   });
 }
 

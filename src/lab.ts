@@ -16,10 +16,11 @@ import { playOneIntro } from './pages/one-intro';
 import { playFesResult } from './pages/fes-result';
 import * as sfx from './sfx';
 import { HOLD_MS, LAB_HOLD, holdMs, installHold } from './ui/hold';
+import { bindMatLab, matLabHtml } from './pages/lab-materials';
 
 const app = document.getElementById('app')!;
 const fxThemes = THEMES.filter((t) => fxOf(t.id));
-let tab: 'bg' | 'band' | 'show' | 'snd' = 'bg';
+let tab: 'bg' | 'band' | 'show' | 'snd' | 'mat' = 'bg';
 let cueGroup: sfx.CueGroup = 'comet';
 let cur = fxThemes[0];
 let cards = true;
@@ -112,14 +113,15 @@ function render(): void {
       <div class="lab-head">
         <h1>グミ勉 ラボ</h1>
         <p class="sns-lead">アニメーションの確かめ用。持っていないテーマも見られます（ここで選んでも、アプリには反映されません）</p>
-        <div class="seg lab-tabs" role="group">
+        <div class="seg lab-tabs lab-top-tabs" role="group">
           <button type="button" data-tab="bg" aria-pressed="${tab === 'bg'}">背景</button>
           <button type="button" data-tab="band" aria-pressed="${tab === 'band'}">帯</button>
           <button type="button" data-tab="show" aria-pressed="${tab === 'show'}">演出</button>
-          <button type="button" data-tab="snd" aria-pressed="${tab === 'snd'}">音のタイミング</button>
+          <button type="button" data-tab="snd" aria-pressed="${tab === 'snd'}">音の時刻</button>
+          <button type="button" data-tab="mat" aria-pressed="${tab === 'mat'}">教材UI</button>
         </div>
       </div>
-      <div class="lab-body">${tab === 'bg' ? bgHtml() : tab === 'band' ? bandHtml() : tab === 'snd' ? cueHtml() : showHtml()}</div>
+      <div class="lab-body">${tab === 'bg' ? bgHtml() : tab === 'band' ? bandHtml() : tab === 'snd' ? cueHtml() : tab === 'mat' ? matLabHtml() : showHtml()}</div>
     </div>`;
   app.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => {
     b.onclick = () => {
@@ -131,6 +133,7 @@ function render(): void {
   if (tab === 'band') paintBanners(app);
   if (tab === 'show') bindShow();
   if (tab === 'snd') bindCues();
+  if (tab === 'mat') bindMatLab(app);
 }
 
 function bgHtml(): string {
@@ -177,10 +180,24 @@ function bindBg(): void {
   };
 }
 
+// 帯は行の中に敷く（.tb は親いっぱいに広がるので、has-tb の行に入れる。2026-12-08 に直した：前は画面全体に重なっていた）
 function bandHtml(): string {
   const list = THEMES.filter((t) => t.rarity !== 'BASE').sort((a, b) => RANK[b.rarity] - RANK[a.rarity]);
   return list
-    .map((t) => `<div class="lab-band"><div class="lab-band-name"><b>${t.rarity}</b> ${esc(t.name)}</div>${bannerHtml({ t: t.id, p: 'p:none' }, true)}</div>`)
+    .map(
+      (t, i) => `
+    <div class="lab-band">
+      <div class="lab-band-name"><b>${t.rarity}</b> ${esc(t.name)}</div>
+      <div class="sns-card lab-band-card">
+        <div class="sns-row rank-row has-tb">
+          ${bannerHtml({ t: t.id, p: 'p:none' })}
+          <span class="rank">${(i % 3) + 1}</span>
+          <span class="lab-band-avatar" style="background:${esc(t.strong)}"></span>
+          <span class="sns-row-main"><span class="rank-line"><span class="sns-row-title">なまえ</span><span class="ms">2時間10分</span></span></span>
+        </div>
+      </div>
+    </div>`,
+    )
     .join('');
 }
 
