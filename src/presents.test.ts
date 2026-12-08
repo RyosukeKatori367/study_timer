@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('./ui/toast', () => ({ toast: () => {} }));
 import { addSession, settings } from './store';
 import { balance } from './gumi';
 import { claimAllPresents, claimPresent, presents } from './presents';
@@ -42,10 +44,28 @@ describe('名前の文字色・フォントは ★6 のタグに付く（2026-12
     const { hasNamePerk } = await import('./namestyle');
     settings.unlocked = [];
     expect(hasNamePerk()).toBe(false);
-    settings.unlocked = ['g:one-owe'];
+    settings.unlocked = ['g:one-alpha'];
     expect(hasNamePerk()).toBe(true);
     settings.unlocked = ['k:namestyle'];
     expect(hasNamePerk()).toBe(true);
     settings.unlocked = [];
+  });
+});
+
+describe('取りやめた★6（owe:おうぇ。2026-12-08）', () => {
+  it('引いていた人からは消して、かけらを1回だけ返す', async () => {
+    const { refundRetiredUnique } = await import('./unique');
+    const { kakera } = await import('./gumi');
+    settings.gumi = {};
+    settings.unlocked = ['g:one-owe', 'g:one-alpha'];
+    const before = kakera();
+    refundRetiredUnique();
+    expect(settings.unlocked).toEqual(['g:one-alpha']);
+    expect(kakera() - before).toBe(2000);
+    // ほかの端末から戻ってきても、消すだけ
+    settings.unlocked = ['g:one-owe'];
+    refundRetiredUnique();
+    expect(settings.unlocked).toEqual([]);
+    expect(kakera() - before).toBe(2000);
   });
 });

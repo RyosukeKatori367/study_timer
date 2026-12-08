@@ -1,4 +1,4 @@
-import { refreshUnique } from './unique';
+import { refreshUnique, refundRetiredUnique } from './unique';
 import { installHold } from './ui/hold';
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
@@ -160,6 +160,9 @@ initMeButtons(
   },
 );
 document.addEventListener(USER_CHANGE, resetMeProfile);
+// 取りやめた★6 のタグを引いていたら、かけらを返す（2026-12-08）
+refundRetiredUnique();
+document.addEventListener(GUMI_CHANGE, () => refundRetiredUnique());
 // 世界で1人だけのタグの持ち主（ログインしたとき・起動したとき。書けていない分もここで書く）
 document.addEventListener(USER_CHANGE, () => setTimeout(() => void refreshUnique(), 3000));
 // 終わったフェスの確定した結果（結果発表の演出・あとから受け取る報酬）

@@ -47,8 +47,6 @@ export const TAGS: TagDef[] = [
   { id: 'one-delta', name: 'NOX:Δ', look: 'one-delta', unique: true },
   { id: 'one-sigma', name: 'SOL:Σ', look: 'one-sigma', unique: true },
   { id: 'one-omega', name: 'END:Ω', look: 'one-omega', unique: true },
-  // 2026-12-08（ユーザーの応募。ユーザーの指示で ★6 の世界で1人だけに）
-  { id: 'one-owe', name: 'owe:おうぇ', look: 'one-owe', unique: true },
   // みんなのイベントの報酬（シーズンの段階。src/seasons.ts）
   { id: 'c1s1', name: 'C1S1', look: 'c1s1', tier: 'e:c1s1:2000' },
   // シーズンが終わったときの勉強時間ランキング上位5人（2026-12-01、ユーザーの指示。src/cloud/events.ts の checkTopRanker）

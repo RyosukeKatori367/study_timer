@@ -163,7 +163,6 @@ const GACHA_TAGS: [string, Rarity][] = [
   ['one-delta', 'LEGEND'],
   ['one-sigma', 'LEGEND'],
   ['one-omega', 'LEGEND'],
-  ['one-owe', 'LEGEND'], // 2026-12-08 ユーザーの応募
 ];
 /** 期間限定ガチャで出るタグ [タグ, レア度, シーズン] */
 const LIMITED_TAGS: [string, Rarity, string][] = [

@@ -11,7 +11,8 @@ import { rarityTag } from './styleparts';
 /** 新しい順 */
 const BATCHES: { id: string; tags: string[]; submitted?: boolean }[] = [
   // submitted：ユーザーの応募で足したタグ（アナウンスにそう書く）
-  { id: '2026-12-08c', tags: ['one-owe'], submitted: true },
+  // owe:おうぇ（★6、ユーザーの応募）は 2026-12-08 に取りやめた（ユーザーの指示）。見た人の目印に id だけ残す
+  { id: '2026-12-08c', tags: [] },
   { id: '2026-12-08b', tags: ['to'] },
   { id: '2026-12-08', tags: ['zenkoku5', 'jiinius', 'nijuu', 'taiikukai', 'ri', 're'] },
 ];
@@ -28,7 +29,9 @@ function unseenTags(): string[] {
     return [];
   }
   const i = BATCHES.findIndex((b) => b.id === last);
-  return BATCHES.slice(0, i === -1 ? BATCHES.length : i).flatMap((b) => b.tags);
+  return BATCHES.slice(0, i === -1 ? BATCHES.length : i)
+    .flatMap((b) => b.tags)
+    .filter((t) => tagById(t));
 }
 const seen = (): boolean => unseenTags().length === 0;
 

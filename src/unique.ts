@@ -104,6 +104,26 @@ function giveBack(tag: string, owner?: UniqueOwner): void {
   toast(`「${tagName(tag)}」は${owner?.name ? `${owner.name}さん` : 'ほかの人'}が先に手に入れていました。かけら ◆${KAKERA_UR_PRICE.toLocaleString()} を返しました`);
 }
 
+/**
+ * 取りやめた世界で1人だけのタグ（2026-12-08、ユーザーの指示：owe:おうぇ）。
+ * 引いていた人からは消して、かけら ◆2000 を1回だけ返す（ほかの端末から戻ってきても、また消すだけ）
+ */
+const RETIRED = ['one-owe'];
+export function refundRetiredUnique(): void {
+  setPending(pending().filter((t) => !RETIRED.includes(t)));
+  for (const tag of RETIRED) {
+    if (!settings.unlocked.includes(itemId(tag))) continue;
+    const key = `c:u-${tag}`;
+    const unlocked = settings.unlocked.filter((x) => x !== itemId(tag));
+    if (hasEntry(key)) {
+      saveSettings({ unlocked });
+      continue;
+    }
+    addEntries({ [key]: KAKERA_UR_PRICE }, { unlocked });
+    toast(`★6「owe:おうぇ」は取りやめになりました。かけら ◆${KAKERA_UR_PRICE.toLocaleString()} を返しました`);
+  }
+}
+
 async function claim(tag: string): Promise<void> {
   const name = api.cachedProfile()?.name ?? '';
   const r = await api.claimUnique(tag, name);

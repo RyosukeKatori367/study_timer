@@ -231,12 +231,6 @@ describe('世界で1人だけのタグ unique/{tag}', () => {
     await ng(setDoc(doc(as('bob'), 'users/bob'), profile({ tag: 'kakusei|one-omega' })));
   });
 
-  it('ユーザーの応募の owe:おうぇ（2026-12-08）も同じ', async () => {
-    await ok(setDoc(doc(as('alice'), 'unique/one-owe'), one('alice')));
-    await ng(setDoc(doc(as('bob'), 'unique/one-owe'), one('bob')));
-    await ok(setDoc(doc(as('alice'), 'users/alice'), profile({ tag: 'one-owe' })));
-    await ng(setDoc(doc(as('bob'), 'users/bob'), profile({ tag: 'one-owe' })));
-  });
 });
 
 describe('みんなのイベント・アンケート', () => {
