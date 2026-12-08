@@ -14,8 +14,8 @@ export interface TagDef {
   ach?: string;
   /** 後ろに自分で文字を足せるタグなら、足せる文字数（保存は 'id~文字'） */
   custom?: number;
-  /** 足す文字を後ろではなく前に付ける（「〇〇徒」。2026-12-08） */
-  customBefore?: boolean;
+  /** 足す文字を後ろではなく、名前の途中（この文字数のところ）に入れる（「しがない〇〇徒」なら 4。2026-12-08） */
+  customAt?: number;
   /** みんなのイベントの段階の報酬なら、その台帳のキー（'e:c1s1:2000'） */
   tier?: string;
   /** シーズンのランキングの報酬（台帳に T:<シーズン> があれば持っている） */
@@ -79,8 +79,8 @@ export const TAGS: TagDef[] = [
   { id: 'ankio', name: '一流', look: 'r-memo' },
   { id: 'keisan', name: '阪大', look: 'r-calc' },
   { id: 'hayaoki', name: '受けたら受かる', look: 'r-dawn', custom: 10 },
-  // 2026-12-08（ユーザーの指示）：「〇〇徒」。受けたら受かると同じく自由入力（こちらは前に付く）。★2
-  { id: 'to', name: '徒', look: 'r-to', custom: 10, customBefore: true },
+  // 2026-12-08（ユーザーの指示）：「しがない〇〇徒」。受けたら受かると同じく自由入力（こちらは途中に入る）。★2
+  { id: 'to', name: 'しがない徒', look: 'r-to', custom: 10, customAt: 4 },
   { id: 'cafeben', name: '傍若無人', look: 'r-cafe' },
   { id: 'toshokan', name: 'なっぴ', look: 'r-pink' },
   { id: 'tensai', name: 'しゃばい', look: 'sr-genius' },
@@ -165,8 +165,9 @@ export const tagValue = (id: string, text: string): string => {
   return t ? `${id}~${t}` : id;
 };
 
-/** 文字を足すところ（'前' か '後ろ'） */
-export const customSide = (def: TagDef): string => (def.customBefore ? '前' : '後ろ');
+/** 文字を足すところ（「しがない〇〇徒」の〇〇／後ろ） */
+export const customSide = (def: TagDef): string =>
+  def.customAt === undefined ? '後ろ' : `「${[...def.name].slice(0, def.customAt).join('')}〇〇${[...def.name].slice(def.customAt).join('')}」の〇〇`;
 
 /** 後ろ（前）に足す文字を聞く（キャンセルなら null）。返すのは保存する値 */
 export async function askTagText(id: string, current: string): Promise<string | null> {
@@ -174,9 +175,11 @@ export async function askTagText(id: string, current: string): Promise<string | 
   if (!def?.custom) return id;
   const { pickText } = await import('./ui/sheet');
   const t = await pickText(
-    `「${def.name}」の${customSide(def)}（${def.custom}文字まで・なくてもいい）`,
+    def.customAt === undefined
+      ? `「${def.name}」の後ろ（${def.custom}文字まで・なくてもいい）`
+      : `${customSide(def)}（${def.custom}文字まで・なくてもいい）`,
     current,
-    def.customBefore ? '例：数学' : '例：東京科学大',
+    def.customAt === undefined ? '例：東京科学大' : '例：数学',
     def.custom,
     true,
   );
@@ -189,7 +192,10 @@ export function tagById(v: string | undefined): TagDef | undefined {
   const def = TAGS.find((x) => x.id === id);
   if (!def || !def.custom || !text) return def;
   const t = cleanSuffix(text, def.custom);
-  return t ? { ...def, name: def.customBefore ? t + def.name : def.name + t } : def;
+  if (!t) return def;
+  if (def.customAt === undefined) return { ...def, name: def.name + t };
+  const ch = [...def.name];
+  return { ...def, name: ch.slice(0, def.customAt).join('') + t + ch.slice(def.customAt).join('') };
 }
 
 // ---- タグは3つまで（2026-11-29、ユーザーの希望）----

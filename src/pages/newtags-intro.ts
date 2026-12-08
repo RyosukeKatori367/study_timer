@@ -61,7 +61,7 @@ export function playNewTagsIntro(): void {
         <div class="nt-kicker">NEW</div>
         <div class="nt-head">新しいタグが ${tags.length}種類</div>
         <div class="nt-list">${rows}</div>
-        <p class="nt-note">グミガチャで出ます${tags.includes('to') ? '<br>「徒」は前に好きな文字を入れられます（例：数学徒）' : ''}</p>
+        <p class="nt-note">グミガチャで出ます${tags.includes('to') ? '<br>「しがない〇〇徒」の〇〇に好きな文字を入れられます（例：しがない数学徒）' : ''}</p>
         <button type="button" class="btn primary nt-ok">OK</button>
       </div>
     </div>`);

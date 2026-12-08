@@ -67,11 +67,11 @@ describe('タグは3つまで', () => {
   });
 });
 
-describe('前に文字を足すタグ（徒。2026-12-08）', () => {
-  it('入れた文字が前に付く', async () => {
+describe('途中に文字を入れるタグ（しがない〇〇徒。2026-12-08）', () => {
+  it('入れた文字が「しがない」と「徒」のあいだに入る', async () => {
     const { tagById, tagValue } = await import('./tags');
-    expect(tagById('to~数学')?.name).toBe('数学徒');
-    expect(tagById('to')?.name).toBe('徒');
+    expect(tagById('to~数学')?.name).toBe('しがない数学徒');
+    expect(tagById('to')?.name).toBe('しがない徒');
     expect(tagValue('to', ' 東進 ')).toBe('to~東進');
   });
 });
