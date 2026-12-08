@@ -14362,3 +14362,9 @@ html.lm .lk-tile::after {
     transition: none;
   }
 }
+
+/* 計測画面：まわりの円・バーを出さない（設定の計測画面。2026-12-08）。場所はそのままで見えなくするだけ */
+#run.noring .ring-wrap > .ring,
+.rcp.noring .ring-wrap > .ring {
+  visibility: hidden;
+}

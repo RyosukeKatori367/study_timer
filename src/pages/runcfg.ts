@@ -81,7 +81,7 @@ function miniHtml(): string {
       }
     })
     .join('');
-  return `<div class="rcp${next ? '' : ' nonext'}" aria-hidden="true">${html}</div>`;
+  return `<div class="rcp${next ? '' : ' nonext'}${settings.faceRing === false ? ' noring' : ''}" aria-hidden="true">${html}</div>`;
 }
 
 /** embedded：設定のタブの中に出す（戻るボタンと見出しなし。2026-12-07） */
@@ -113,6 +113,10 @@ export function initRunCfgPage(view: HTMLElement, back: () => void, { embedded =
       ).join('')}</div>
 
       <div class="group-card rc-card">
+        <button type="button" class="row" role="switch" data-toggle="faceRing" aria-checked="${settings.faceRing !== false}">
+          <span class="row-label">まわりの円・バーを出す</span><span class="switch" aria-hidden="true"></span>
+        </button>
+        <div class="row-note">オフにすると、時計の数字だけになります（残り時間や進み具合の円・バーを出しません）</div>
         <div class="row rc-scale">
           <span class="row-label">大きさ</span>
           <span class="rc-range"><small>小</small><input type="range" min="80" max="140" step="5" value="${scale}" aria-label="文字盤の大きさ"><small>大</small><b>${scale}%</b></span>
@@ -213,8 +217,8 @@ export function initRunCfgPage(view: HTMLElement, back: () => void, { embedded =
     });
     view.querySelectorAll<HTMLElement>('[data-toggle]').forEach((b) => {
       b.onclick = async () => {
-        const key = b.dataset.toggle as 'finishHold' | 'keepAwake' | 'tilt';
-        const on = !settings[key];
+        const key = b.dataset.toggle as 'finishHold' | 'keepAwake' | 'tilt' | 'faceRing';
+        const on = !(settings[key] ?? true);
         if (key === 'tilt') {
           if (on && !(await enableTilt())) return toast('モーションセンサーを使えませんでした');
           if (!on) disableTilt();

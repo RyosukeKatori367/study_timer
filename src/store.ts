@@ -57,6 +57,8 @@ export interface Settings {
   lapEstimate: 'average' | 'timer';
   /** finish は長押しで終わる（オフなら1回タップ） */
   finishHold: boolean;
+  /** 計測画面の時計のまわりの円（文字盤によってはバー）を出すか（2026-12-08） */
+  faceRing: boolean;
   /** lap を押したときに短い音を鳴らす */
   lapSound: boolean;
   /** 効果音（ボタン・ガチャ・演出。src/sfx.ts） */
@@ -165,6 +167,7 @@ const DEFAULTS: Settings = {
   lapAdvance: true,
   lapEstimate: 'average',
   finishHold: true,
+  faceRing: true,
   lapSound: false,
   sfx: true,
   bgm: 'auto',

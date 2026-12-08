@@ -312,6 +312,7 @@ function show(): void {
   root.classList.toggle('nonext', noNext);
   root.classList.toggle('nolist', settings.lapRows <= 0);
   root.classList.toggle('hold', settings.finishHold);
+  root.classList.toggle('noring', settings.faceRing === false);
   root.style.setProperty('--face-scale', String(Math.min(1.4, Math.max(0.8, settings.faceScale || 1))));
   root.style.setProperty('--lap-rows', String(noNext || settings.lapRows <= 0 ? 0 : settings.lapRows));
   // 大きさを決めるときに引く高さ（終了条件の表・ポモドーロの教材）
