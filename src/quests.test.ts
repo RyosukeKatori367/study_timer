@@ -65,7 +65,7 @@ describe('実績・イベント', () => {
     expect(claimTiers(again)).toBe(150);
     expect(settings.gumi['e:c1s1:100']).toBe(200);
     // 2000時間は C1S1 タグつき
-    expect(tiers(s, 2000 * HOUR, 2 * HOUR).at(-1)).toMatchObject({ h: 2000, reward: 1200, tag: 'c1s1' });
+    expect(tiers(s, 2000 * HOUR, 2 * HOUR).at(-1)).toMatchObject({ h: 2000, reward: 2000, tag: 'c1s1' });
   });
 });
 
