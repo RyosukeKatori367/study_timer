@@ -22,6 +22,7 @@ import { installTagSlide } from './ui/tagslide';
 import { installMusic } from './music';
 import { maybeFesIntro } from './pages/fes-intro';
 import { watchOneIntro } from './pages/one-intro';
+import { maybeNewTagsIntro } from './pages/newtags-intro';
 import { fesClaimable } from './fes';
 import { initMyPage, myAch, myHome } from './pages/my';
 import { openMaterials } from './pages/material';
@@ -34,6 +35,7 @@ import { claimableAchievements } from './achievements';
 import { claimableTiers } from './events';
 import { GUMI_CHANGE, fmtGumi, loginStatus, pendingStudyBonus } from './gumi';
 import { unseenNews } from './news';
+import { openNewsPage } from './pages/news-page';
 import { PLANS_CHANGE } from './planbook';
 import { initBgFx } from './bgfx-app';
 import { presents } from './presents';
@@ -125,6 +127,8 @@ setInterval(() => {
 setTimeout(maybeFesIntro, 900);
 // ★6「世界で1人だけのタグ」のお知らせ（1人1回。フェスのお知らせが出ていたら、閉じたあとで）
 watchOneIntro(() => showView('store'));
+// 新しいタグのお知らせ（ストアを開いたとき1回だけ。2026-12-08）
+document.addEventListener(STORE_SHOW, () => window.setTimeout(maybeNewTagsIntro, 450));
 initMyPage($('.view[data-view="my"]'), {
   openLogin,
   openView: (name) => {
@@ -142,6 +146,7 @@ initMeButtons(
       showView('my');
     },
     ranking: () => void import('./pages/ranking').then((m) => m.openRanking()),
+    news: () => openNewsPage(),
     ach: () => {
       myAch();
       showView('my');
@@ -252,7 +257,7 @@ function updateBadges(): void {
   try {
     $('.login-dot').hidden = loginStatus().claimed && presents().length === 0;
     setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() > 0 || fesClaimable());
-    refreshMeButtons(claimableAchievements().length > 0);
+    refreshMeButtons(claimableAchievements().length + unseenNews() > 0);
   } catch (e) {
     console.warn(e);
   }

@@ -8,10 +8,12 @@ import { ui } from '../sfx';
 import { avatar } from './group/ui';
 import { coinHtml } from './styleparts';
 import { esc } from '../ui/dom';
+import { NEWS, unseenNews } from '../news';
 
 export interface MenuHooks {
   my: () => void;
   ranking: () => void;
+  news: () => void;
   ach: () => void;
   materials: () => void;
   runcfg: () => void;
@@ -20,6 +22,7 @@ export interface MenuHooks {
 
 const ICON = {
   rank: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7M10 17h4v3h-4z"/>',
+  news: '<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   ach: '<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5"/>',
   mat: '<path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v11.5H8.5A3.5 3.5 0 0 1 5 16V4.5Z"/><path d="M5 16a3.5 3.5 0 0 1 3.5-3.5H19M9 8h6"/>',
   run: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
@@ -40,8 +43,10 @@ export function openMenu(hooks: MenuHooks): void {
   const u = api.user();
   const p = u ? api.cachedProfile() : null;
   const ready = claimableAchievements().length;
+  const fresh = unseenNews();
   const items: [keyof MenuHooks, string, string, string][] = [
     ['ranking', 'ランキング', ICON.rank, '週間・月間・シーズン'],
+    ['news', 'お知らせ', ICON.news, fresh ? `新しいお知らせ ${fresh}件` : NEWS[0]?.title ?? '運営からのお知らせ'],
     ['ach', '実績', ICON.ach, ready ? `${ready}個 受け取れます` : 'グミとタグがもらえる'],
     ['materials', '教材', ICON.mat, '追加・並べ替え・しまう'],
     ['runcfg', '計測画面', ICON.run, '文字盤・ボタンの並び・start の音'],
@@ -67,7 +72,7 @@ export function openMenu(hooks: MenuHooks): void {
           <button type="button" class="mn-item mn-${k}" data-go="${k}" style="--i:${i + 2}">
             <span class="mn-icon">${svg(icon)}</span>
             <span class="mn-text"><b>${name}</b><small>${esc(sub)}</small></span>
-            ${k === 'ach' && ready ? `<span class="mn-badge">${ready}</span>` : ''}
+            ${k === 'ach' && ready ? `<span class="mn-badge">${ready}</span>` : ''}${k === 'news' && fresh ? `<span class="mn-badge">${fresh}</span>` : ''}
           </button>`,
           )
           .join('')}

@@ -19,7 +19,7 @@ function fill(btn: HTMLElement): void {
     btn.innerHTML = inner;
     btn.dataset.html = inner;
   }
-  btn.setAttribute('aria-label', `メニュー${dot ? '・受け取れる実績があります' : ''}`);
+  btn.setAttribute('aria-label', `メニュー${dot ? '・新しいお知らせ・受け取れる実績があります' : ''}`);
 }
 
 function ensure(view: HTMLElement): void {
@@ -53,7 +53,7 @@ export function initMeButtons(list: HTMLElement[], hooks: MenuHooks): void {
   });
 }
 
-/** 赤い点（受け取れる実績）を出し直す */
+/** 赤い点（受け取れる実績・新しいお知らせ）を出し直す */
 export function refreshMeButtons(badge = dot): void {
   dot = badge;
   views.forEach(ensure);

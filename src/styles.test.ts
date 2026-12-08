@@ -68,8 +68,8 @@ describe('グミガチャ', () => {
     const wN = (50 * left) / n;
     expect(r.rarity.N).toBeCloseTo((wN / (wN + REST)) * 99.65, 6);
   });
-  it('全部で195種類（世界で1人だけのタグ6を足した）、ベースカラー12・★5 11（四字熟語10と、ガチャから外した K）・★6 は特典と世界で1人だけのタグ6', () => {
-    expect(ALL_ITEMS.length).toBe(195);
+  it('全部で201種類（2026-12-08 にタグ6を足した）、ベースカラー12・★5 11（四字熟語10と、ガチャから外した K）・★6 は特典と世界で1人だけのタグ6', () => {
+    expect(ALL_ITEMS.length).toBe(201);
     expect(GACHA_ITEMS.some((x) => x.id === 'g:gouun')).toBe(false);
     expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND' && !isUniqueItem(x)).map((x) => x.name)).toEqual(['名前の文字色・フォント']);
     expect(UNIQUE_ITEMS.length).toBe(6);
@@ -122,8 +122,8 @@ describe('グミガチャ', () => {
   });
   it('ガチャのタグは全部 tags.ts にあり、名前が同じ', () => {
     for (const x of TAG_ITEMS) expect(tagById(x.tag)?.name).toBe(x.name);
-    expect(TAG_ITEMS.filter((x) => x.rarity === 'N').length).toBe(20);
-    expect(TAG_ITEMS.filter((x) => x.rarity === 'SSR' && !x.limited).length).toBe(6);
+    expect(TAG_ITEMS.filter((x) => x.rarity === 'N').length).toBe(22);
+    expect(TAG_ITEMS.filter((x) => x.rarity === 'SSR' && !x.limited).length).toBe(8);
     expect(new Set(TAG_ITEMS.map((x) => x.name)).size).toBe(TAG_ITEMS.length);
   });
 });

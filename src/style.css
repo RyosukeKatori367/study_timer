@@ -6572,6 +6572,35 @@ button.ev-season {
   box-shadow: 0 0 8px rgba(255, 215, 106, 0.55), inset 0 0 0 1px #c9a43c;
 }
 
+/* 2026-12-08：re（★1、小文字の等幅）・李（★1、朱に金の明朝）・体育会系（★2、オレンジの斜体）・二重人格（★3、左右で色が分かれる） */
+.tag.tag-n-re { background: #e6e7ee; color: #24252e; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-weight: 700; letter-spacing: 0.04em; }
+.tag.tag-n-ri { background: #b3202a; color: #ffe2a0; font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif; font-weight: 700; }
+.tag.tag-r-taiiku {
+  background: linear-gradient(135deg, #ff6a13, #ffb000);
+  color: #fff;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+}
+.tag.tag-sr-nijuu {
+  background: linear-gradient(90deg, #f2f2f2 0 50%, #141414 50% 100%);
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 0 2px #000, 0 0 1px #000;
+  box-shadow: -3px 0 9px rgba(80, 200, 255, 0.6), 3px 0 9px rgba(255, 70, 140, 0.6);
+}
+/* 文字も左右で反対の色（白い側は黒、黒い側は白）。文字の形で切り抜ける端末だけ */
+@supports (-webkit-background-clip: text) {
+  .tag.tag-sr-nijuu {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    background-image: linear-gradient(90deg, #141414 0 50%, #f2f2f2 50% 100%), linear-gradient(90deg, #f2f2f2 0 50%, #141414 50% 100%);
+    -webkit-background-clip: text, border-box;
+    background-clip: text, border-box;
+  }
+}
+
 /* SSR：動く */
 .tag.tag-ssr-divine {
   background: linear-gradient(110deg, #fff7d6 0%, #ffffff 30%, #ffe08a 50%, #ffffff 70%, #fff7d6 100%);
@@ -6603,6 +6632,44 @@ button.ev-season {
   font-weight: 400;
 }
 
+/* 2026-12-08：ジーニアス（★4、紺に青い電気が走る）・全国5位（★4、銀のメダル。1位の金ではないところが味） */
+.tag.tag-ssr-jiinius {
+  background: linear-gradient(110deg, #04111f 0%, #0b3a63 30%, #47f0ff 50%, #0b3a63 70%, #04111f 100%);
+  background-size: 220% 100%;
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 0 6px rgba(71, 240, 255, 0.95);
+  box-shadow: 0 0 10px rgba(71, 240, 255, 0.55), inset 0 0 0 1px rgba(71, 240, 255, 0.6);
+  animation: gold-shine 1.6s linear infinite;
+}
+.tag.tag-ssr-jiinius::before {
+  content: '✶';
+  margin-right: 3px;
+  font-weight: 400;
+}
+.tag.tag-ssr-zenkoku5 {
+  background: linear-gradient(110deg, #c9d2e0 0%, #ffffff 30%, #95a7c4 50%, #ffffff 70%, #c9d2e0 100%);
+  background-size: 220% 100%;
+  color: #1b2740;
+  font-weight: 800;
+  box-shadow: 0 0 9px rgba(190, 205, 230, 0.7);
+  animation: gold-shine 2.8s linear infinite;
+}
+.tag.tag-ssr-zenkoku5::before {
+  content: '5';
+  display: inline-grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #8c9bb5);
+  color: #1b2740;
+  font-size: 0.78em;
+  font-weight: 900;
+  box-shadow: inset 0 0 0 1px rgba(27, 39, 64, 0.35);
+}
+
 @keyframes tag-halo {
   50% {
     box-shadow: 0 0 14px rgba(255, 224, 138, 0.95);
@@ -6612,7 +6679,9 @@ button.ev-season {
 @media (prefers-reduced-motion: reduce) {
   .tag.tag-ssr-divine,
   .tag.tag-ssr-awaken,
-  .tag.tag-ssr-sakura {
+  .tag.tag-ssr-sakura,
+  .tag.tag-ssr-jiinius,
+  .tag.tag-ssr-zenkoku5 {
     animation: none;
   }
 }
@@ -12275,6 +12344,10 @@ html.lm .lk-tile::after {
   color: #f2c94c;
 }
 
+.mn-news .mn-icon {
+  color: #7fc8ff;
+}
+
 .mn-text {
   flex: 1;
   min-width: 0;
@@ -13070,4 +13143,114 @@ html.lm .lk-tile::after {
 .fes-result.still * {
   animation-delay: 0s !important;
   animation-duration: 0.01s !important;
+}
+
+/* ===== 新しいタグのお知らせ（ストアを開いたとき1回だけ。src/pages/newtags-intro.ts。2026-12-08） ===== */
+
+.nt-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.62);
+  animation: nt-fade 0.25s ease both;
+}
+
+.nt-intro.out {
+  animation: nt-fade 0.25s ease reverse both;
+}
+
+.nt-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 22px 22px 18px;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 139, 216, 0.22), transparent 70%),
+    var(--card, #1c1c1c);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: nt-pop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.nt-kicker {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffd36a, #ff8bd8);
+  color: #1a0a14;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+}
+
+.nt-head {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.nt-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.nt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  animation: nt-row 0.4s cubic-bezier(0.2, 1.2, 0.4, 1) calc(0.25s + var(--i) * 0.08s) both;
+}
+
+.nt-tag .tag {
+  font-size: 15px;
+}
+
+.nt-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.nt-ok {
+  width: 100%;
+}
+
+@keyframes nt-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes nt-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.86) translateY(12px);
+  }
+}
+
+@keyframes nt-row {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-intro,
+  .nt-card,
+  .nt-row {
+    animation: none;
+  }
 }

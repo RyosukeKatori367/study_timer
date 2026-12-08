@@ -192,7 +192,14 @@ function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], 
   // 付けているタグ（3つまで）
   const wearing = uid ? shownTags(uid, profileTag()).map((d) => d.id) : [];
   const owned = ownedTags(uid);
-  const extra = filter === 'locked' ? [] : owned.filter((t) => !TAG_ITEMS.some((x) => x.tag === t));
+  // ガチャのタグでも、ガチャで引かずに配られたもの（K を配ったときなど）はここに出す
+  const extra =
+    filter === 'locked'
+      ? []
+      : owned.filter((t) => {
+          const item = TAG_ITEMS.find((x) => x.tag === t);
+          return !item || !isOwned(item.id);
+        });
   const tiles = extra
     .map((t) => {
       const def = tagById(t);

@@ -120,6 +120,13 @@ export const TAGS: TagDef[] = [
   // 2026-12-01 に足したガチャのタグ（名前はユーザー、レア度は Claude が決めた）
   { id: 'tamtam', name: 'タムタム', look: 'r-tamtam' },
   { id: 'schumpeter', name: 'シュンペーター', look: 'sr-schumpeter' },
+  // 2026-12-08（ユーザーの指示。レア度は任せる）：★1 re・李、★2 体育会系、★3 二重人格、★4 ジーニアス・全国5位
+  { id: 're', name: 're', look: 'n-re' },
+  { id: 'ri', name: '李', look: 'n-ri' },
+  { id: 'taiikukai', name: '体育会系', look: 'r-taiiku' },
+  { id: 'nijuu', name: '二重人格', look: 'sr-nijuu' },
+  { id: 'jiinius', name: 'ジーニアス', look: 'ssr-jiinius' },
+  { id: 'zenkoku5', name: '全国5位', look: 'ssr-zenkoku5' },
   // 期間限定ガチャのタグ（チャプター1 シーズン1「虚空劫灰のプラーナ」）
   { id: 'kaijin', name: 'チル', look: 'lim-ash' },
   { id: 'kokuu', name: '女体化マルフォイ', look: 'lim-void' },

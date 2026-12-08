@@ -50,7 +50,7 @@ export function maybeFesIntro(): void {
   if (seen().includes(key)) return;
   if (document.visibilityState !== 'visible') return;
   if (!document.getElementById('run')?.hidden) return;
-  if (document.querySelector('.fes-intro, .fes-result, .season-intro, .one-intro, .fullpage, #sheet .sheet-panel, #gacha, .rv-shape, #menu')) return;
+  if (document.querySelector('.fes-intro, .fes-result, .season-intro, .one-intro, .nt-intro, .fullpage, #sheet .sheet-panel, #gacha, .rv-shape, #menu')) return;
   if (fin) {
     markSeen(key);
     playFesResult(f, fin, () => document.dispatchEvent(new CustomEvent(FES_OPEN)));

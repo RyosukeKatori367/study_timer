@@ -18,10 +18,20 @@ function read(): Cache | null {
   }
 }
 
+/**
+ * アプリの中で配るタグ（uid → タグ）。Firebase の grants と同じく、その人だけが持っている扱いになる。
+ * - 2026-12-08（ユーザーの指示）：K（gouun）を kbowfIoMHIP0frZIuADVPf9iSAk2 に
+ */
+const CODE_GRANTS: Record<string, string[]> = {
+  kbowfIoMHIP0frZIuADVPf9iSAk2: ['gouun'],
+};
+
 /** その人に配られたタグ（src/tags.ts の id） */
 export function grantedTags(uid: string | undefined): string[] {
+  if (!uid) return [];
   const c = read();
-  return uid && c?.uid === uid && Array.isArray(c.tags) ? c.tags.filter((t) => typeof t === 'string') : [];
+  const cloud = c?.uid === uid && Array.isArray(c.tags) ? c.tags.filter((t) => typeof t === 'string') : [];
+  return [...new Set([...cloud, ...(CODE_GRANTS[uid] ?? [])])];
 }
 
 export function saveGranted(uid: string, tags: string[]): void {

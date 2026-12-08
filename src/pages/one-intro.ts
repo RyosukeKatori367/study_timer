@@ -35,7 +35,7 @@ export function maybeOneIntro(openStore: () => void): void {
   if (seen() || Date.now() > UNTIL) return;
   if (document.visibilityState !== 'visible') return;
   if (!document.getElementById('run')?.hidden) return;
-  if (document.querySelector('.fes-intro, .season-intro, .one-intro, .fullpage, #sheet .sheet-panel, #gacha, .rv-shape, #menu')) return;
+  if (document.querySelector('.fes-intro, .season-intro, .one-intro, .nt-intro, .fullpage, #sheet .sheet-panel, #gacha, .rv-shape, #menu')) return;
   playOneIntro(openStore);
 }
 

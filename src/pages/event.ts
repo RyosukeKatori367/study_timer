@@ -10,7 +10,8 @@ import { TOP_RANK, daysLeftIn, md, type Season } from '../seasons';
 import { emblemSvg, introUnseen, playSeasonIntro } from './season-intro';
 import { dateKey } from '../cloud/model';
 import { GUMI_CHANGE, STUDY_BLOCK, balance, STUDY_BONUS, fmtGumi, nextStudyBonusIn } from '../gumi';
-import { NEWS, isNewNews, markNewsSeen } from '../news';
+import { NEWS, isNewNews } from '../news';
+import { openNewsPage } from './news-page';
 import { SUNDAY_BONUS, claimQuest, claimSunday, dailyAllClear, dailyQuests, sundayBonus, weekInfo, weeklyQuests, type Quest } from '../quests';
 import { getSessions, saveSettings, settings } from '../store';
 import { summarize } from '../summary';
@@ -19,7 +20,6 @@ import { bindPlanRows, planRow } from './calendar';
 import { openCalendarAt } from './stats';
 import { SHOW_VIEW } from './group';
 import { HANDLE, bindDrag } from '../ui/drag';
-import { html } from '../ui/dom';
 import type { RankEntry } from '../cloud/events';
 import { tagById, tagHtml, tagsHtml } from '../tags';
 import { setTag } from './style';
@@ -437,38 +437,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       </section>`;
   };
 
-  const newsHtml = (): string =>
-    NEWS.map(
-      (n) => `
-      <section class="sns-card news-card">
-        <div class="news-head">${isNewNews(n.id) ? '<span class="news-new">NEW</span>' : ''}<span class="news-date">${esc(n.date.replaceAll('-', '/'))}</span></div>
-        <div class="news-title">${esc(n.title)}</div>
-        <ul class="news-items">${n.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      </section>`,
-    ).join('');
-
-  /** お知らせの一覧（全画面） */
-  const openNews = () => {
-    document.getElementById('news-page')?.remove();
-    const root = html(`
-      <div id="news-page" class="fullpage" role="dialog" aria-modal="true" aria-label="お知らせ">
-        <div class="sns">
-          <div class="sns-head">
-            <button type="button" class="sns-back" data-close aria-label="閉じる">×</button>
-            <div class="sns-head-title">お知らせ</div>
-            <span class="sns-head-side"></span>
-          </div>
-          ${newsHtml()}
-        </div>
-      </div>`);
-    document.getElementById('app')!.append(root);
-    root.querySelector<HTMLElement>('[data-close]')!.onclick = () => {
-      root.remove();
-      render();
-    };
-    markNewsSeen();
-    document.dispatchEvent(new CustomEvent(GUMI_CHANGE));
-  };
+  /** お知らせの一覧（全画面。src/pages/news-page.ts） */
+  const openNews = () => openNewsPage(render);
 
   const widgetHtml = (id: WidgetId): string => {
     switch (id) {

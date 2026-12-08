@@ -28,3 +28,11 @@ describe('プレゼント（2026-12-08）', () => {
     expect(presents(new Date(2027, 0, 2, 12).getTime()).filter((p) => p.key.startsWith('gift:'))).toHaveLength(0);
   });
 });
+
+describe('アプリの中で配るタグ（2026-12-08）', () => {
+  it('K を kbowf… に。ほかの人には出ない', async () => {
+    const { grantedTags } = await import('./grants');
+    expect(grantedTags('kbowfIoMHIP0frZIuADVPf9iSAk2')).toContain('gouun');
+    expect(grantedTags('someoneelse')).not.toContain('gouun');
+  });
+});
