@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ALL_ITEMS, GACHA_ITEMS, REFUND, TAG_ITEMS, THEMES, UNIQUE_ITEMS, currentRates, isUniqueItem, pickRarity, pickReward, setUniqueGate } from './styles';
 
 const ids = (r: string) => GACHA_ITEMS.filter((x) => x.rarity === r).map((x) => x.id);
@@ -8,13 +8,17 @@ import { tagById } from './tags';
 const none = () => false;
 
 describe('グミガチャ', () => {
-  it('レア度は書いてある確率で決まる（乱数 0 → ★1、0.999 → ★5、0.9996 → ★6 特典）', () => {
+  // ふだん（ログインしていて、空いている★6 のタグがある）。★6 は世界で1人だけのタグだけ（2026-12-08 から特典はタグに付く）
+  beforeEach(() => setUniqueGate(() => true));
+  it('レア度は書いてある確率で決まる（乱数 0 → ★1、0.999 → ★5、0.9996 → ★6 のタグ）', () => {
     expect(pickRarity(() => 0)).toBe('N');
     expect(pickRarity(() => 0.5)).toBe('R');
     expect(pickRarity(() => 0.999)).toBe('UR');
     expect(pickReward(none, () => 0.999).item.rarity).toBe('UR');
     expect(pickRarity(() => 0.9996)).toBe('LEGEND');
-    expect(pickReward(none, () => 0.9996).item.name).toBe('名前の文字色・フォント');
+    expect(pickReward(none, () => 0.9996).item.id.startsWith('g:one-')).toBe(true);
+    // 名前の文字色・フォントは、もうガチャに出ない
+    expect(GACHA_ITEMS.some((x) => x.kind === 'perk')).toBe(false);
   });
   it('そのレア度のまだ持っていないものから選ぶ', () => {
     const ownedN = new Set(GACHA_ITEMS.filter((x) => x.rarity === 'N').slice(1).map((x) => x.id));
@@ -71,7 +75,7 @@ describe('グミガチャ', () => {
   it('全部で203種類（2026-12-08 にタグ8を足した。★6 owe を含む）、ベースカラー12・★5 11（四字熟語10と、ガチャから外した K）・★6 は特典と世界で1人だけのタグ6', () => {
     expect(ALL_ITEMS.length).toBe(203);
     expect(GACHA_ITEMS.some((x) => x.id === 'g:gouun')).toBe(false);
-    expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND' && !isUniqueItem(x)).map((x) => x.name)).toEqual(['名前の文字色・フォント']);
+    expect(ALL_ITEMS.filter((x) => x.rarity === 'LEGEND' && !isUniqueItem(x)).map((x) => x.name)).toEqual(['名前の文字色・フォント']); // 前に手に入れた人の分だけ残す
     expect(UNIQUE_ITEMS.length).toBe(7);
     expect(UNIQUE_ITEMS.every((x) => x.rarity === 'LEGEND' && x.kind === 'tag')).toBe(true);
     // 集めた数・コンプリートには数えない
@@ -108,7 +112,8 @@ describe('グミガチャ', () => {
     expect(r.dupe).toBeCloseTo(99.65, 6);
     expect(r.rarity.UR).toBeCloseTo(0.3, 6);
     expect(pickReward((id) => low.has(id), () => 0.999).dupe).toBe(false);
-    // 全部そろったら ★1〜★4 のかぶりだけ
+    // 全部そろったら ★1〜★4 のかぶりだけ（★6 のタグも全部持ち主がいる）
+    setUniqueGate(() => false);
     const all = new Set(GACHA_ITEMS.map((x) => x.id));
     for (const v of [0.999, 0.9999]) {
       const d = pickReward((id) => all.has(id), () => v);

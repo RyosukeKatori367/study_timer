@@ -1,9 +1,9 @@
-// ★6 の特典「名前の文字色・フォント」を選ぶページ（全画面）。ロッカーと、ガチャで当たったときの「設定する」から開く。
+// ★6 の特典「名前の文字色・フォント」を選ぶページ（全画面）。ロッカーと、ガチャで★6 のタグが当たったときから開く。
 
 import { api } from '../cloud/api';
-import { NAME_COLORS, NAME_FONTS, NAME_PERK, myNameStyle } from '../namestyle';
+import { NAME_COLORS, NAME_FONTS, hasNamePerk, myNameStyle } from '../namestyle';
 import { saveSettings, settings } from '../store';
-import { currentPattern, currentTheme, isOwned } from '../styles';
+import { currentPattern, currentTheme } from '../styles';
 import { shownTags, tagHtml } from '../tags';
 import { avatar } from './group/ui';
 import { esc, html } from '../ui/dom';
@@ -11,7 +11,7 @@ import { toast } from '../ui/toast';
 import { bannerHtml, paintBanners } from './banner';
 
 export function openNameStyle(): void {
-  if (!isOwned(NAME_PERK)) return toast('★6「名前の文字色・フォント」を手に入れると使えます（ガチャか、かけら◆2000で交換）');
+  if (!hasNamePerk()) return toast('★6 の世界で1人だけのタグを手に入れると、名前の文字色・フォントも変えられます');
   document.getElementById('namestyle-page')?.remove();
   const root = html(`
     <div id="namestyle-page" class="fullpage" role="dialog" aria-modal="true" aria-label="名前の文字色・フォント">
@@ -33,7 +33,7 @@ export function openNameStyle(): void {
     const tags = uid ? shownTags(uid, p?.tag) : [];
     const style = { t: currentTheme().id, p: currentPattern().id, ...myNameStyle() };
     body.innerHTML = `
-      <p class="sns-lead">★6 の特典。グループのランキング・メンバー一覧・人の統計・マイページの帯に出る、あなたの名前の色と字体を変えられます。グループの人にも同じように見えます</p>
+      <p class="sns-lead">★6 のタグの特典。グループのランキング・メンバー一覧・人の統計・マイページの帯に出る、あなたの名前の色と字体を変えられます。グループの人にも同じように見えます</p>
       <div class="sns-card ns-preview">
         <div class="sns-row has-tb">
           ${bannerHtml(style)}

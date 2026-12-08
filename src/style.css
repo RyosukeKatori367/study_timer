@@ -13284,3 +13284,16 @@ html.lm .lk-tile::after {
     animation: none;
   }
 }
+
+/* ★6 のタグを引いたとき：名前の文字色・フォントも使えるようになったこと（2026-12-08） */
+.rv-perk {
+  margin: 0 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  font-size: 13px;
+  color: #ffd36a;
+  text-align: center;
+}

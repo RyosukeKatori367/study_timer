@@ -36,3 +36,16 @@ describe('アプリの中で配るタグ（2026-12-08）', () => {
     expect(grantedTags('someoneelse')).not.toContain('gouun');
   });
 });
+
+describe('名前の文字色・フォントは ★6 のタグに付く（2026-12-08）', () => {
+  it('★6 のタグを持っていれば使える。前に特典を手に入れた人もそのまま', async () => {
+    const { hasNamePerk } = await import('./namestyle');
+    settings.unlocked = [];
+    expect(hasNamePerk()).toBe(false);
+    settings.unlocked = ['g:one-owe'];
+    expect(hasNamePerk()).toBe(true);
+    settings.unlocked = ['k:namestyle'];
+    expect(hasNamePerk()).toBe(true);
+    settings.unlocked = [];
+  });
+});

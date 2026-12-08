@@ -73,12 +73,19 @@ export function openGacha(results: DrawResult[], setTag: SetTag, onDone: () => v
         return;
       }
       const { item, dupe } = results[0];
+      // ★6 のタグ（世界で1人だけ）には、名前の文字色・フォントが付く（2026-12-08）
+      const perk = !dupe && item.kind === 'tag' && item.rarity === 'LEGEND';
       foot.innerHTML = `
+        ${perk ? '<p class="rv-perk">名前の文字色・フォントも変えられるようになりました<button type="button" class="head-link" data-ns>設定する ›</button></p>' : ''}
         <div class="rv-buttons">
           <button type="button" class="btn ghost" data-close>閉じる</button>
           ${dupe ? '' : `<button type="button" class="btn primary" data-use>${item.kind === 'tag' ? '付けてみる' : item.kind === 'perk' ? '設定する' : '使ってみる'}</button>`}
         </div>`;
       foot.querySelector<HTMLElement>('[data-close]')!.onclick = close;
+      foot.querySelector<HTMLElement>('[data-ns]')?.addEventListener('click', () => {
+        close();
+        openNameStyle();
+      });
       const use = foot.querySelector<HTMLElement>('[data-use]');
       if (use)
         use.onclick = () => {
@@ -142,7 +149,7 @@ const RARITY_NOTE: Record<string, string> = {
   SR: 'あざやかなグラデーション・動物や理科の模様',
   SSR: '特別なグラデーション・文字や宇宙の模様',
   UR: '名前の横に出る、光が流れる四字熟語のタグ',
-  LEGEND: '特典「名前の文字色・フォント」と、世界で1人だけのタグ',
+  LEGEND: '世界で1人だけのタグ（名前の文字色・フォントも変えられるようになる）',
 };
 
 const pct = (p: number): string => (p === 0 ? '0%' : p < 0.1 ? `${p.toFixed(2)}%` : p < 1 ? `${p.toFixed(2)}%` : `${p.toFixed(1)}%`);
@@ -195,7 +202,7 @@ export function openRates(): void {
         <p>★1〜★4 は、残りの確率を「もとの確率 × まだ持っていない数の割合」で分けます。集めた星ほど出にくくなり、そろった星は出なくなります（そのぶん、ほかの星が出やすくなります）。星が決まったら、その星のまだ持っていないものから同じ確率で1つ。★1〜★4 が全部そろったあとだけ「かぶり」になり、グミが返ってきます（★1 ${REFUND.N}・★2 ${REFUND.R}・★3 ${REFUND.SR}・★4 ${REFUND.SSR}）。ベースカラーは、はじめから使えるのでガチャには出ません。</p>
         <p><b>天井：</b>★5以上が出ないまま ${PITY}回目を引くと、必ず★5以上（まだ持っていない★5・★6から）が出ます。★5以上が出たら数え直し。今は<b>あと${Math.max(1, PITY - pityCount())}回</b>です（期間限定・ピックアップは数えません）。</p>
         <p><b>世界で1人だけのタグ（★6）：</b>${UNIQUE_ITEMS.length}種あり、それぞれ世界で1人しか持てません。ガチャでいちばん最初に引いた人のものになり、そのあとはだれのガチャにも出ません。かけらでは交換できません。ログインしていて、つながっているときだけ出ます。ほぼ同時にほかの人が引いていたら、かけら ◆${KAKERA_UR_PRICE.toLocaleString()} が返ってきます。</p>
-        <p><b>かけら：</b>かぶるたびに、グミのお返しといっしょにかけら ◆${KAKERA_PER_DUPE}。◆${KAKERA_UR_PRICE.toLocaleString()} で、交換所で好きな★5・★6と交換できます。</p>
+        <p><b>かけら：</b>かぶるたびに、グミのお返しといっしょにかけら ◆${KAKERA_PER_DUPE}。◆${KAKERA_UR_PRICE.toLocaleString()} で、交換所で好きな★5と交換できます。</p>
       </div>
       <table class="rate-table">
         <thead><tr><th>星</th><th>もと</th><th>残り</th><th>今の確率</th></tr></thead>

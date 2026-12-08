@@ -79,7 +79,8 @@ export interface PerkItem {
 export type StyleItem = ThemeItem | PatternItem | TagItem | PerkItem;
 
 /** 特典（2026-12-01、ユーザーの指示：K は ★5 にして、★6 は「名前の文字色とフォントを変えられる」。動画の背景もあとで ★6 に足す予定） */
-export const PERKS: PerkItem[] = [{ kind: 'perk', id: 'k:namestyle', name: '名前の文字色・フォント', rarity: 'LEGEND', perk: 'namestyle' }];
+// 2026-12-08（ユーザーの指示）：★6 のタグに付くようにしたので、ガチャ・交換所からは外した（x- ＝終わったもの。持っている人だけ一覧に出る）
+export const PERKS: PerkItem[] = [{ kind: 'perk', id: 'k:namestyle', name: '名前の文字色・フォント', rarity: 'LEGEND', perk: 'namestyle', limited: 'x-retired' }];
 
 /** ガチャで出るタグ */
 const GACHA_TAGS: [string, Rarity][] = [
