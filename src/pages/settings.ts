@@ -13,7 +13,7 @@ import {
   settings,
   type Settings,
 } from '../store';
-import { MATERIAL_CHANGE, materialThumb, openMaterialEdit } from './material';
+import { MATERIAL_CHANGE, MATERIAL_VIEWS, materialThumb, openMaterialEdit } from './material';
 import { HOUR, MIN, fmtHM, fmtTimeOfDay, type DurationStyle } from '../time';
 import { $, esc, html, setText } from '../ui/dom';
 import { pickDrums, pickOption } from '../ui/sheet';
@@ -418,6 +418,11 @@ export function initSettingsPage(view: HTMLElement, onDataChange: () => void): v
   const renderMaterials = () => {
     const list = activeMaterials();
     materialCard.innerHTML = `
+      <button type="button" class="row" data-material-view>
+        <span class="row-label">並べ方</span>
+        <span class="row-value"><span>${esc(MATERIAL_VIEWS.find((o) => o.value === (settings.materialView ?? 'list'))!.short)}</span><span class="chevron" aria-hidden="true">›</span></span>
+      </button>
+      <div class="row-note">教材を選ぶ・管理するページの並べ方。リストは種類ごとにたためます。タイルは上のチップで絞れます。フォルダは種類ごとにまとまります</div>
       ${list
         .map(
           (m) => `
@@ -436,6 +441,9 @@ export function initSettingsPage(view: HTMLElement, onDataChange: () => void): v
       b.onclick = () => openMaterialEdit(b.dataset.material!);
     });
     $('[data-material-add]', materialCard).onclick = () => openMaterialEdit(null);
+    $('[data-material-view]', materialCard).onclick = async () => {
+      if (await choose('教材の並べ方', 'materialView', MATERIAL_VIEWS)) renderMaterials();
+    };
   };
   document.addEventListener(MATERIAL_CHANGE, renderMaterials);
   // 計測が終わると「次は何番」が変わるので、設定を開くたびに作り直す

@@ -3872,6 +3872,298 @@ button.vc-col {
   }
 }
 
+/* 教材の並べ方：はじめのお知らせ（× で閉じるカード）・タイル・フォルダ（2026-12-08） */
+.mview-intro {
+  position: relative;
+  padding: 14px 16px 14px;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 139, 216, 0.16), transparent 60%),
+    var(--card);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mview-intro-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 34px;
+  font-size: 15px;
+}
+
+.mview-new {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffd36a, #ff8bd8);
+  color: #1a0a14;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+.mview-intro p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #cfcfcf;
+}
+
+.mview-intro-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #2c2c2c;
+  color: #ddd;
+  font-size: 18px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mview-seg {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #151515;
+}
+
+.mview-seg button {
+  height: 38px;
+  font-size: 14px;
+}
+
+.mchips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -22px;
+  padding: 0 22px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mchips::-webkit-scrollbar {
+  display: none;
+}
+
+.mchips .chip {
+  flex: none;
+}
+
+.mtiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mtile {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 6px 10px;
+  border-radius: 16px;
+  background: var(--card);
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mtile:active {
+  transform: scale(0.96);
+}
+
+.mtile.selected {
+  box-shadow: inset 0 0 0 2px var(--light);
+}
+
+.mtile-name {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mtile-sub {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.mtile-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--light);
+  color: #000;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mtile.add {
+  justify-content: center;
+  background: transparent;
+  border: 1.5px dashed #444;
+}
+
+.mtile-plus {
+  font-size: 24px;
+  color: var(--muted);
+}
+
+.mnone-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--card);
+  font-size: 14px;
+  text-align: left;
+}
+
+.mnone-tile.selected {
+  box-shadow: inset 0 0 0 2px var(--light);
+}
+
+.mnone-tile .mtile-check {
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+}
+
+.mfolders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.mfolder {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.mfolder-box {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 14px;
+  border-radius: 26px;
+  background: var(--card);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: 8px;
+}
+
+.mfolder-box .mthumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  font-size: 13px;
+}
+
+.mfolder.has-cur .mfolder-box {
+  box-shadow: inset 0 0 0 2px var(--light);
+}
+
+.mfolder:active .mfolder-box {
+  transform: scale(0.96);
+}
+
+.mfolder-name {
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mpop {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.mpop[hidden] {
+  display: none;
+}
+
+.mpop-panel {
+  width: 100%;
+  max-width: 440px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 28px;
+  background: #262626;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mpop.in .mpop-panel {
+  animation: mpop-in 0.3s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+}
+
+@keyframes mpop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.mpop-head {
+  position: relative;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+}
+
+.mpop-head .mview-intro-x {
+  top: 0;
+  right: 0;
+}
+
+.mpop-panel .mtile {
+  background: #323232;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mpop.in .mpop-panel {
+    animation: none;
+  }
+}
+
 .medit-top {
   display: flex;
   align-items: center;
@@ -13397,6 +13689,23 @@ html.lm .lk-tile::after {
   align-items: center;
   gap: 12px;
   animation: nt-pop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.nt-card {
+  position: relative;
+}
+
+.nt-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ddd;
+  font-size: 18px;
+  line-height: 1;
 }
 
 .nt-kicker {

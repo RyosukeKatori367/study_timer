@@ -83,6 +83,8 @@ export interface Settings {
 
   /** 今選んでいる教材の id。null なら教材なし */
   materialId: string | null;
+  /** 教材のページの並べ方（2026-12-08）：リスト（種類ごとにたたむ）・タイル・フォルダ */
+  materialView: 'list' | 'tiles' | 'folders';
   /** 見た目のテーマと模様（スタイルタブ）。id は 't:soda' のような形 */
   theme: string;
   pattern: string;
@@ -176,6 +178,7 @@ const DEFAULTS: Settings = {
   weekStartsOn: 1,
   dailyGoalMs: 0,
   materialId: null,
+  materialView: 'list',
   theme: 't:default',
   pattern: 'p:none',
   unlocked: [],

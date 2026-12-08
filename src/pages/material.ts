@@ -10,6 +10,8 @@ import {
   activeMaterials,
   addMaterial,
   getSessions,
+  settings,
+  type Settings,
   archiveMaterial,
   assignUntagged,
   currentMaterialId,
@@ -139,7 +141,247 @@ export function recentMaterials(n = 4): Material[] {
 const PENCIL =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
 
+// ---- 並べ方（2026-12-08、ユーザーの指示）：リスト・タイル・フォルダ。設定の「教材」と、はじめのお知らせで選ぶ ----
+
+export const MATERIAL_VIEWS: { label: string; short: string; value: Settings['materialView'] }[] = [
+  { label: 'リスト（種類ごとにたたむ）', short: 'リスト', value: 'list' },
+  { label: 'タイル（チップで絞る）', short: 'タイル', value: 'tiles' },
+  { label: 'フォルダ（種類ごと）', short: 'フォルダ', value: 'folders' },
+];
+
+const INTRO_KEY = 'studytimer:materialViewIntro';
+const introSeen = (): boolean => {
+  try {
+    return localStorage.getItem(INTRO_KEY) === '1';
+  } catch {
+    return true;
+  }
+};
+
+/** はじめのお知らせ（全画面ではなく、ページの上に × で閉じるカード。まちがえて閉じないように） */
+function introHtml(): string {
+  if (introSeen()) return '';
+  const v = settings.materialView ?? 'list';
+  return `
+    <div class="mview-intro" role="note">
+      <button type="button" class="mview-intro-x" data-intro-x aria-label="お知らせを閉じる">×</button>
+      <div class="mview-intro-head"><span class="mview-new">NEW</span><b>教材の並べ方を選べるようになりました</b></div>
+      <p>リスト・タイル・フォルダから選べます。押すとすぐ変わるので、試してみてください。あとから設定の「教材」でも変えられます</p>
+      <div class="seg mview-seg" role="group">${MATERIAL_VIEWS.map(
+        (o) => `<button type="button" data-view-pick="${o.value}" aria-pressed="${o.value === v}">${o.short}</button>`,
+      ).join('')}</div>
+    </div>`;
+}
+
+function bindIntro(root: HTMLElement, mode: Mode): void {
+  root.querySelector<HTMLElement>('[data-intro-x]')?.addEventListener('click', () => {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch {
+      /* 覚えられなければ、次もまた出る */
+    }
+    root.querySelector('.mview-intro')?.remove();
+  });
+  root.querySelectorAll<HTMLElement>('[data-view-pick]').forEach((b) => {
+    b.onclick = () => {
+      saveSettings({ materialView: b.dataset.viewPick as Settings['materialView'] });
+      listView(root, mode);
+    };
+  });
+}
+
+/** 長押し（指が動いたらやめる）。長押しのあとのクリックは、el.dataset.long で見分ける */
+function bindLongPress(box: HTMLElement, sel: string, fn: (el: HTMLElement) => void): void {
+  let timer = 0;
+  let sx = 0;
+  let sy = 0;
+  box.addEventListener('pointerdown', (e) => {
+    const el = (e.target as Element).closest<HTMLElement>(sel);
+    if (!el) return;
+    sx = e.clientX;
+    sy = e.clientY;
+    timer = window.setTimeout(() => {
+      el.dataset.long = '1';
+      fn(el);
+    }, 500);
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) clearTimeout(timer);
+  });
+  box.addEventListener('pointerup', () => clearTimeout(timer));
+  box.addEventListener('pointercancel', () => clearTimeout(timer));
+  box.addEventListener('contextmenu', (e) => {
+    if ((e.target as Element).closest(sel)) e.preventDefault();
+  });
+}
+
+/** タイルで今絞っているもの（'recent'・'all'・ジャンル・''＝ジャンルなし）。アプリを開いているあいだ覚える */
+let tileFilter: string | null = null;
+
+function tileHtml(m: Material | null, current: string | null, choosing: boolean, size = 50): string {
+  const id = m?.id ?? '';
+  const sel = choosing && (m?.id ?? null) === current;
+  return `<button type="button" class="mtile${sel ? ' selected' : ''}${m ? '' : ' none'}" data-tile="${esc(id)}" aria-label="${esc(m ? m.name : '教材なし')}">
+    ${materialThumb(m?.id ?? null, size)}
+    <span class="mtile-name">${esc(m ? m.name : '教材なし')}</span>
+    <span class="mtile-sub">次は${nth(nextLapNumber(m?.id ?? null), unitFor(m?.id ?? null))}</span>
+    ${sel ? '<span class="mtile-check" aria-hidden="true">✓</span>' : ''}
+  </button>`;
+}
+
+function pageHead(mode: Mode, count: number): string {
+  return `
+      <div class="sns-head wide">
+        <button type="button" class="sns-back" data-close aria-label="閉じる">×</button>
+        <div class="sns-head-title">${esc(mode === 'pick' ? (picking?.title ?? '教材') : mode === 'manage' ? '教材の管理' : '教材')}</div>
+        ${count >= 2 && mode !== 'pick' ? '<button type="button" class="head-text-btn" data-sort>並べ替え</button>' : '<span class="sns-head-side"></span>'}
+      </div>
+      ${mode === 'pick' && picking?.lead ? `<p class="sns-lead">${esc(picking.lead)}</p>` : ''}`;
+}
+
+/** 選んだとき（manage なら編集を開く） */
+function chooser(root: HTMLElement, mode: Mode): (id: string | null) => void {
+  return (id) => {
+    if (mode === 'manage') {
+      if (id) editView(root, id, mode);
+      return;
+    }
+    if (mode === 'pick') {
+      const p = picking;
+      picking = null;
+      closeHost();
+      p?.done(id);
+      return;
+    }
+    saveSettings({ materialId: id });
+    notifyChange();
+    closeHost();
+  };
+}
+
+/** タイル：上のチップ（最近・すべて・種類）で絞って、3列のタイル */
+function tilesView(root: HTMLElement, mode: Mode): void {
+  const current = mode === 'pick' ? (picking?.current ?? null) : currentMaterialId();
+  const choosing = mode !== 'manage';
+  const list = activeMaterials();
+  const genres = materialGenres();
+  const noGenre = list.filter((m) => !m.genre);
+  const recents = choosing ? recentMaterials(6) : [];
+  const keys = [...(recents.length ? ['recent'] : []), 'all', ...genres, ...(genres.length && noGenre.length ? [''] : [])];
+  if (tileFilter === null || !keys.includes(tileFilter)) tileFilter = recents.length ? 'recent' : 'all';
+  const f = tileFilter;
+  const shown = f === 'recent' ? recents : f === 'all' ? list : list.filter((m) => (m.genre ?? '') === f);
+  const label = (k: string) => (k === 'recent' ? '最近' : k === 'all' ? 'すべて' : k === '' ? 'ジャンルなし' : k);
+  root.innerHTML = `
+    <div class="sns mview">
+      ${pageHead(mode, list.length)}
+      ${introHtml()}
+      ${keys.length > 1 ? `<div class="mchips">${keys.map((k) => `<button type="button" class="chip" data-f="${esc(k)}" aria-pressed="${k === f}">${esc(label(k))}</button>`).join('')}</div>` : ''}
+      <div class="mtiles">
+        ${choosing && f === 'all' ? tileHtml(null, current, choosing) : ''}
+        ${shown.map((m) => tileHtml(m, current, choosing)).join('')}
+        <button type="button" class="mtile add" data-add><span class="mtile-plus">＋</span><span class="mtile-name">教材を追加</span></button>
+      </div>
+      <p class="sns-lead">${choosing ? 'タップで選びます。長押しで編集します' : 'タップで編集します'}</p>
+    </div>`;
+  bindPage(root, mode);
+  const box = $('.mview', root);
+  const choose = chooser(root, mode);
+  box.addEventListener('click', (e) => {
+    const t = e.target as Element;
+    const chip = t.closest<HTMLElement>('[data-f]');
+    if (chip) {
+      tileFilter = chip.dataset.f!;
+      return tilesView(root, mode);
+    }
+    const tile = t.closest<HTMLElement>('[data-tile]');
+    if (!tile) return;
+    if (tile.dataset.long) return void delete tile.dataset.long;
+    choose(tile.dataset.tile || null);
+  });
+  if (choosing) bindLongPress(box, '[data-tile]:not(.none)', (el) => editView(root, el.dataset.tile!, mode));
+}
+
+/** フォルダ：種類ごとのフォルダ。押すとその場で開いて、タイルから選ぶ */
+function foldersView(root: HTMLElement, mode: Mode): void {
+  const current = mode === 'pick' ? (picking?.current ?? null) : currentMaterialId();
+  const choosing = mode !== 'manage';
+  const list = activeMaterials();
+  const genres = materialGenres();
+  const noGenre = list.filter((m) => !m.genre);
+  const folders: [string, Material[]][] = genres.map((g) => [g, list.filter((m) => m.genre === g)]);
+  if (noGenre.length) folders.push([genres.length ? 'ジャンルなし' : 'すべて', noGenre]);
+  const recents = choosing && list.length >= 5 ? recentMaterials(4) : [];
+  root.innerHTML = `
+    <div class="sns mview">
+      ${pageHead(mode, list.length)}
+      ${introHtml()}
+      ${
+        recents.length
+          ? `<section class="mrecent"><div class="mgroup-head">最近</div><div class="mrecent-row">${recents
+              .map((m) => `<button type="button" class="mrecent-btn${m.id === current ? ' selected' : ''}" data-tile="${esc(m.id)}">${materialThumb(m.id, 44)}<span>${esc(m.name)}</span></button>`)
+              .join('')}</div></section>`
+          : ''
+      }
+      ${choosing ? `<button type="button" class="mnone-tile${current === null ? ' selected' : ''}" data-tile="">${materialThumb(null, 30)}<span>教材なし</span>${current === null ? '<span class="mtile-check" aria-hidden="true">✓</span>' : ''}</button>` : ''}
+      <div class="mfolders">${folders
+        .map(
+          ([g, items], i) => `
+        <button type="button" class="mfolder${choosing && items.some((m) => m.id === current) ? ' has-cur' : ''}" data-folder="${i}" aria-label="${esc(g)}（${items.length}）">
+          <span class="mfolder-box">${items
+            .slice(0, 9)
+            .map((m) => materialThumb(m.id, 26))
+            .join('')}</span>
+          <span class="mfolder-name">${esc(g)}</span>
+          <span class="mtile-sub">${items.length}つ${choosing && items.some((m) => m.id === current) ? '・選択中' : ''}</span>
+        </button>`,
+        )
+        .join('')}</div>
+      <button type="button" class="btn dark" data-add>＋ 教材を追加</button>
+      <p class="sns-lead">${choosing ? 'フォルダを押すと開きます。タップで選んで、長押しで編集します' : 'フォルダを押すと開きます。タップで編集します'}</p>
+      <div class="mpop" hidden></div>
+    </div>`;
+  bindPage(root, mode);
+  const box = $('.mview', root);
+  const pop = $('.mpop', root);
+  const choose = chooser(root, mode);
+  const openFolder = (i: number) => {
+    const [g, items] = folders[i];
+    pop.innerHTML = `
+      <div class="mpop-panel" role="dialog" aria-label="${esc(g)}">
+        <div class="mpop-head"><b>${esc(g)}</b><button type="button" class="mview-intro-x" data-pop-x aria-label="閉じる">×</button></div>
+        <div class="mtiles">${items.map((m) => tileHtml(m, current, choosing, 46)).join('')}</div>
+      </div>`;
+    pop.hidden = false;
+    pop.classList.remove('in');
+    void pop.offsetWidth;
+    pop.classList.add('in');
+  };
+  box.addEventListener('click', (e) => {
+    const t = e.target as Element;
+    if (t === pop || t.closest('[data-pop-x]')) return void (pop.hidden = true);
+    const f = t.closest<HTMLElement>('[data-folder]');
+    if (f) return openFolder(Number(f.dataset.folder));
+    const tile = t.closest<HTMLElement>('[data-tile]');
+    if (!tile) return;
+    if (tile.dataset.long) return void delete tile.dataset.long;
+    choose(tile.dataset.tile || null);
+  });
+  if (choosing) bindLongPress(box, '[data-tile]:not([data-tile=""])', (el) => editView(root, el.dataset.tile!, mode));
+}
+
+/** どの並べ方でも同じところ（閉じる・並べ替え・追加・お知らせ） */
+function bindPage(root: HTMLElement, mode: Mode): void {
+  $('[data-close]', root).onclick = closeHost;
+  root.querySelector<HTMLElement>('[data-sort]')?.addEventListener('click', () => sortView(root, mode));
+  root.querySelectorAll<HTMLElement>('[data-add]').forEach((b) => (b.onclick = () => editView(root, null, mode)));
+  bindIntro(root, mode);
+}
+
 function listView(root: HTMLElement, mode: Mode): void {
+  const view = settings.materialView ?? 'list';
+  if (view === 'tiles') return tilesView(root, mode);
+  if (view === 'folders') return foldersView(root, mode);
   const current = mode === 'pick' ? (picking?.current ?? null) : currentMaterialId();
   const choosing = mode !== 'manage';
   const list = activeMaterials();
@@ -191,12 +433,8 @@ function listView(root: HTMLElement, mode: Mode): void {
   const recents = choosing && list.length >= 5 ? recentMaterials(4) : [];
   root.innerHTML = `
     <div class="sns">
-      <div class="sns-head wide">
-        <button type="button" class="sns-back" data-close aria-label="閉じる">×</button>
-        <div class="sns-head-title">${esc(mode === 'pick' ? (picking?.title ?? '教材') : mode === 'manage' ? '教材の管理' : '教材')}</div>
-        ${list.length >= 2 && mode !== 'pick' ? '<button type="button" class="head-text-btn" data-sort>並べ替え</button>' : '<span class="sns-head-side"></span>'}
-      </div>
-      ${mode === 'pick' && picking?.lead ? `<p class="sns-lead">${esc(picking.lead)}</p>` : ''}
+      ${pageHead(mode, list.length)}
+      ${introHtml()}
       ${
         recents.length
           ? `<section class="mrecent"><div class="mgroup-head">最近</div><div class="mrecent-row">${recents
@@ -225,25 +463,8 @@ function listView(root: HTMLElement, mode: Mode): void {
       }
     </div>`;
 
-  const choose = (id: string | null) => {
-    if (mode === 'manage') {
-      if (id) editView(root, id, mode);
-      return;
-    }
-    if (mode === 'pick') {
-      const p = picking;
-      picking = null;
-      closeHost();
-      p?.done(id);
-      return;
-    }
-    saveSettings({ materialId: id });
-    notifyChange();
-    closeHost();
-  };
-  $('[data-close]', root).onclick = closeHost;
-  root.querySelector<HTMLElement>('[data-sort]')?.addEventListener('click', () => sortView(root, mode));
-  $('[data-add]', root).onclick = () => editView(root, null, mode);
+  const choose = chooser(root, mode);
+  bindPage(root, mode);
   root.querySelectorAll<HTMLElement>('.mrow').forEach((r) => {
     const id = r.dataset.id || null;
     $('[data-pick]', r).onclick = () => choose(id);

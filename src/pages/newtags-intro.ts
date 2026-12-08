@@ -70,6 +70,7 @@ export function playNewTagsIntro(): void {
   const host = html(`
     <div class="nt-intro" role="dialog" aria-modal="true" aria-label="新しいタグ">
       <div class="nt-card">
+        <button type="button" class="nt-x" aria-label="閉じる">×</button>
         <div class="nt-kicker">NEW</div>
         <div class="nt-head">新しいタグが ${tags.length}種類</div>
         <div class="nt-list">${rows}</div>
@@ -85,6 +86,7 @@ export function playNewTagsIntro(): void {
   };
   host.addEventListener('click', (e) => {
     const t = e.target as Element;
-    if (t === host || t.closest('.nt-ok')) close();
+    // まわりを押しても閉じない（まちがえて閉じる人が多かった。2026-12-08）。OK か × だけ
+    if (t.closest('.nt-ok, .nt-x')) close();
   });
 }
