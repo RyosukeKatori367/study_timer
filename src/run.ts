@@ -26,7 +26,7 @@ import {
 } from './engine';
 import { addSession, clearRun, currentMaterialId, getSessions, loadRun, materialName, saveRun, setNextLap, settings } from './store';
 import { studyDayStart } from './summary';
-import { getTilt, onTiltChange } from './tilt';
+import { getTilt, onTiltChange, tiltOnStart } from './tilt';
 import { HOUR, fmtElapsed, fmtHM, fmtLap, fmtRemain, pad2 } from './time';
 import { $, html, setText } from './ui/dom';
 import { type Ring } from './ui/ring';
@@ -273,6 +273,7 @@ function cameBack(): void {
 }
 
 export function startRun(r: Run): void {
+  tiltOnStart(); // 傾きセンサーの許可（iPhone は start のタップの中で求める）
   demo = false;
   // next を使わない設定なら、ラップを数えない計測にする（ラップで終わる終了条件もなし）
   if (!settings.lapOn && r.mode !== 'pomoCycle') {

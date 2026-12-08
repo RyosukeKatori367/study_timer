@@ -76,13 +76,21 @@ export function disableTilt(): void {
 
 /**
  * 起動時に呼ぶ。設定がオンなら、センサーを使えるようにしておく。
- * iPhone は起動のたびに許可が要るので、最初のタップのときに求める。
+ * iPhone は起動のたびに許可が要る（iOS の決まりで、アプリからは覚えておけない）。
+ * 2026-12-08 から、許可を求めるのは計測を始めるときだけ（前は起動して最初にどこかを押したとき＝計測しない日も出ていた）。
  */
 export function armTilt(): void {
   if (!settings.tilt) return;
-  if (typeof requester()?.requestPermission === 'function') {
-    document.addEventListener('click', () => void enableTilt(), { once: true, capture: true });
-  } else {
-    void enableTilt();
-  }
+  if (typeof requester()?.requestPermission !== 'function') return void enableTilt();
+  // 計測画面の中を押したとき（start の直後に許可を出せなかったときの予備）
+  const onTap = (e: Event) => {
+    if (!settings.tilt || listening) return document.removeEventListener('click', onTap, true);
+    if ((e.target as Element | null)?.closest?.('#run')) void enableTilt();
+  };
+  document.addEventListener('click', onTap, true);
+}
+
+/** 計測を始めるとき（start を押した流れの中で）に呼ぶ。iPhone ではここで許可を求める */
+export function tiltOnStart(): void {
+  if (settings.tilt && !listening) void enableTilt();
 }

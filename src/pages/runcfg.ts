@@ -166,6 +166,7 @@ export function initRunCfgPage(view: HTMLElement, back: () => void, { embedded =
         <button type="button" class="row" role="switch" data-toggle="tilt" aria-checked="${settings.tilt}">
           <span class="row-label">計測中、傾けたら横向きにする</span><span class="switch" aria-hidden="true"></span>
         </button>
+        <div class="row-note">画面の向きをロックしていても横向きにできます。そのかわり iPhone では、アプリを開くたびに「動作と方向」の許可を聞かれます（iPhone の決まりで、アプリからは覚えておけません）。聞かれるのは計測を始めたときだけです。<br>許可を出したくなければ、これをオフにして、コントロールセンターで画面の向きのロックを外してください。本体を横にすると、許可なしで横向きになります</div>
       </div>
       <p class="settings-foot">横向きのときは、ボタンの並びにかかわらず横向きの形になります。${
         embedded ? '' : 'ここは、設定の「計測画面」のタブと同じです'
