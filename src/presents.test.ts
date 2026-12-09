@@ -80,3 +80,19 @@ describe('教材のピン留め（2026-12-08）', () => {
     expect('pinned' in materialById(m.id)!).toBe(false);
   });
 });
+
+describe('天井でも★6は0.05%（2026-12-09）', () => {
+  it('天井のとき、★6 は 0.05% だけ・ほかは★5', async () => {
+    const { pickFixed, setUniqueGate, RARITY_RATE } = await import('./styles');
+    setUniqueGate(() => true);
+    const none = () => false;
+    // 1回目の乱数が 0.05% 未満なら★6、それ以外は★5
+    expect(pickFixed(none, () => (RARITY_RATE.LEGEND / 100) * 0.99)!.item.rarity).toBe('LEGEND');
+    expect(pickFixed(none, () => (RARITY_RATE.LEGEND / 100) * 1.01)!.item.rarity).toBe('UR');
+    expect(pickFixed(none, () => 0.5)!.item.rarity).toBe('UR');
+    // ★5を全部持っていたら、★6 が出なければふつうに引く
+    const urOwned = (id: string) => !id.startsWith('g:one-');
+    expect(pickFixed(urOwned, () => 0.5)).toBeNull();
+    setUniqueGate(() => false);
+  });
+});

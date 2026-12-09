@@ -500,22 +500,18 @@ const drawable = (x: StyleItem): boolean => !isUniqueItem(x) || uniqueOpen((x as
 
 const gachaPool = (r: GachaRarity) => [...GACHA_ITEMS, ...UNIQUE_ITEMS].filter((x) => x.rarity === r && drawable(x));
 
-/** 天井で★5以上を出す（★5・★6 のまだ持っていないものから、もとの確率の割合で）。全部持っていたら null */
+/**
+ * 天井で★5以上を出す（まだ持っていないものから）。
+ * 2026-12-09（ユーザーの指示）：★6 はふだんと同じ 0.05% のまま。残り（99.95%）が★5。
+ * （前は★5と★6をもとの確率の割合で分けていたので、天井だと★6が約14%出ていた）
+ * ★5を全部持っていたら、★6 が 0.05% で出なければ null（ふつうに引く）
+ */
 export function pickFixed(owned: (id: string) => boolean, rand: () => number = Math.random): DrawResult | null {
-  const cands = FIXED_RARITIES.map((r) => ({ r, items: gachaPool(r).filter((x) => !owned(x.id)) })).filter((x) => x.items.length);
-  if (!cands.length) return null;
-  const total = cands.reduce((t, x) => t + RARITY_RATE[x.r], 0);
-  let roll = rand() * total;
-  let pick = cands.at(-1)!;
-  for (const x of cands) {
-    roll -= RARITY_RATE[x.r];
-    if (roll < 0) {
-      pick = x;
-      break;
-    }
-  }
-  const item = pick.items[Math.min(pick.items.length - 1, Math.floor(rand() * pick.items.length))];
-  return { item, dupe: false, refund: 0, pity: true };
+  const legend = gachaPool('LEGEND').filter((x) => !owned(x.id));
+  const ur = gachaPool('UR').filter((x) => !owned(x.id));
+  const one = (items: StyleItem[]): DrawResult => ({ item: items[Math.min(items.length - 1, Math.floor(rand() * items.length))], dupe: false, refund: 0, pity: true });
+  if (legend.length && rand() * 100 < RARITY_RATE.LEGEND) return one(legend);
+  return ur.length ? one(ur) : null;
 }
 
 /** ★5 以上か（天井が戻る） */
