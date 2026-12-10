@@ -233,7 +233,7 @@ function slideViews(from: ViewName, to: ViewName): void {
   if (outEl) {
     outEl.classList.add('leaving');
     const out = outEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-dir * 20}px,0,0)`, opacity: 0 }], {
-      duration: 140,
+      duration: 90,
       easing: 'ease-in',
       fill: 'forwards',
     });
@@ -244,13 +244,24 @@ function slideViews(from: ViewName, to: ViewName): void {
     };
   }
   if (inEl) {
-    inEl.animate([{ transform: `translate3d(${dir * 34}px,0,0)` }, { transform: 'none' }], { duration: 340, easing: ease });
-    inEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 70, easing: 'linear', fill: 'backwards' });
+    inEl.animate([{ transform: `translate3d(${dir * 30}px,0,0)` }, { transform: 'none' }], { duration: 240, easing: ease });
+    inEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay: 30, easing: 'ease-out', fill: 'backwards' });
   }
 }
 
 function showView(name: ViewName): void {
-  if (name !== current) slideViews(current, name);
+  if (name !== current) {
+    const from = document.querySelector<HTMLElement>(`.view[data-view="${current}"]`);
+    if (document.querySelector('nav.pill-sweep')) {
+      // 下のメニューをなぞっている途中：時間のアニメーションはしない（濃さは丸の位置で決まる）。今の濃さを次のページに引きつぐ
+      const to = document.querySelector<HTMLElement>(`.view[data-view="${name}"]`);
+      if (from && to) {
+        to.getAnimations().forEach((x) => x.cancel());
+        to.style.opacity = from.style.opacity;
+        from.style.opacity = '';
+      }
+    } else slideViews(current, name);
+  }
   current = name;
   if (TABS.includes(name)) lastTab = name;
   updateBadges(); // 左上のメニューの赤い点なども、開くたびに見直す
@@ -273,7 +284,18 @@ function showView(name: ViewName): void {
 }
 document.addEventListener(SHOW_VIEW, (e) => showView((e as CustomEvent<ViewName>).detail));
 // 下のメニューの丸：指でなぞって選べる・速さで伸びてぷよっと揺れる（2026-12-10。src/ui/navpill.ts）
-attachNavPill($('nav'), (b) => b.click(), undefined, haptic);
+// なぞっているあいだは、ページの濃さを丸の位置で変える（項目のまん中で 1、隣との境目で 0.25。Claude のアプリのように）
+attachNavPill($('nav'), (b) => b.click(), undefined, haptic, (off) => {
+  const v = document.querySelector<HTMLElement>('.view.active');
+  if (!v) return;
+  if (off !== null) {
+    v.style.opacity = (1 - 0.75 * off).toFixed(3);
+    return;
+  }
+  const from = Number(v.style.opacity || 1);
+  v.style.opacity = '';
+  if (from < 0.99 && typeof v.animate === 'function') v.animate([{ opacity: from }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+});
 navButtons.forEach((b) => {
   b.onclick = () => {
     const to = b.dataset.view as ViewName;

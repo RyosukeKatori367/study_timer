@@ -112,6 +112,11 @@ export function attachNavPill(
   params = readPillParams(),
   /** タブが変わったとき、指を離した瞬間に呼ぶ（振動用。iPhone は指を離したときのイベントの中でしかふるえない） */
   tick: () => void = () => {},
+  /**
+   * なぞっているあいだ毎フレーム：丸が項目のまん中からどれだけ離れているか（0＝まん中、1＝隣との境目）。
+   * 指を離したら null。ページの濃さを丸の位置で変えるのに使う（2026-12-10）
+   */
+  sweep: (off: number | null) => void = () => {},
 ): NavPill {
   let P = params;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -233,9 +238,9 @@ export function attachNavPill(
   };
   /**
    * なぞっている途中でも、丸のいちばん近い項目（隣とのまん中が境目）にしばらくいたら、そのタブを開く。
-   * 一気に横切ったときの途中のタブは開かない（DWELL ミリ秒そこにいたら開く。重い切り替えが重ならないように）
+   * 2026-12-10：待たずに、境目をこえたらすぐ開く（ページは丸の位置で薄くなっているので、切り替わりが目立たない）
    */
-  const DWELL = 60;
+  const DWELL = 0;
   let over = -1;
   let overSince = 0;
   const openIfOver = (t: number) => {
@@ -266,6 +271,7 @@ export function attachNavPill(
     // 項目と項目のあいだでは、丸を薄く（まん中で 1、境目で 0.45）
     const off = Math.min(1, Math.abs(state.x - cs[nearest(state.x)]) / (gap / 2));
     pill.style.opacity = (1 - 0.55 * off * off).toFixed(3);
+    if (down?.moved) sweep(off);
     openIfOver(t);
     if (dragging) raf = requestAnimationFrame(frame);
   };
@@ -330,7 +336,10 @@ export function attachNavPill(
   };
   const onMove = (e: PointerEvent) => {
     if (!down || e.pointerId !== down.id) return;
-    if (Math.abs(e.clientX - down.x0) > 8) down.moved = true;
+    if (!down.moved && Math.abs(e.clientX - down.x0) > 8) {
+      down.moved = true;
+      nav.classList.add('pill-sweep');
+    }
     aim(e.clientX - navLeft);
   };
   const onUp = (e: PointerEvent) => {
@@ -340,7 +349,8 @@ export function attachNavPill(
     dragging = false;
     lastPointerAt = performance.now();
     cancelAnimationFrame(raf);
-    nav.classList.remove('pill-drag');
+    nav.classList.remove('pill-drag', 'pill-sweep');
+    if (d.moved) sweep(null);
     btns[near]?.classList.remove('pill-near');
     near = -1;
     const i = nearest(e.clientX - navLeft);
