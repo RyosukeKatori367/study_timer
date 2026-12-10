@@ -305,11 +305,25 @@ export function attachNavPill(
   };
 
   let down: { id: number; x0: number; moved: boolean; was: number } | null = null;
-  let hapticPending = false;
-  const onTouchEnd = () => {
-    if (!hapticPending) return;
-    hapticPending = false;
-    tick();
+  /**
+   * 振動（2026-12-10 直し）：iPhone では touchend の中でないとふるえない。
+   * ところが iPhone は touchend が pointerup より先に来ることがあり、前は pointerup で「ふるわせる」と決めてから
+   * touchend を待っていたので、一度もふるえなかった。どちらが先でも、touchend の中で決めてふるわせる
+   */
+  let hapticPending = false; // pointerup が先に来て、タブが変わると決まった
+  let hapticDone = false; // touchend が先に来て、もうふるわせた
+  const releaseIndex = (d: NonNullable<typeof down>, clientX: number) =>
+    nearest(d.moved ? fling(clientX - navLeft, fingerSpeed(performance.now()), P.inertia, gap) : clientX - navLeft);
+  const onTouchEnd = (e: TouchEvent) => {
+    if (hapticPending) {
+      hapticPending = false;
+      tick();
+      return;
+    }
+    const t = e.changedTouches[0];
+    if (!down || !t || e.type !== 'touchend') return;
+    hapticDone = true;
+    if (releaseIndex(down, t.clientX) !== down.was) tick();
   };
   let lastPointerAt = 0;
   /** 丸をその場でフェードで出す（ほかの項目からなぞり始めたとき。飛んでいかずに、触ったところに出る） */
@@ -336,6 +350,8 @@ export function attachNavPill(
     const was = currentIndex();
     const i = nearest(px);
     down = { id: e.pointerId, x0: e.clientX, moved: false, was };
+    hapticPending = false;
+    hapticDone = false;
     trail = [{ t: performance.now(), x: e.clientX }];
     dragging = true;
     opened = was;
@@ -398,16 +414,16 @@ export function attachNavPill(
     btns[near]?.classList.remove('pill-near');
     near = -1;
     // はじいたら、勢いのぶん先の項目へ滑っていく（丸は指の速さのまま、ばねで止まる）
-    const at = d.moved ? fling(e.clientX - navLeft, fingerSpeed(performance.now()), P.inertia, gap) : e.clientX - navLeft;
-    const i = nearest(at);
+    const i = releaseIndex(d, e.clientX);
     const btn = btns[i];
     playTo(cs[i]);
     pill.style.opacity = '1';
     // タブが変わったら、指を離した瞬間にふるわせる（iPhone は touchend の中で）
-    if (i !== d.was) {
+    if (i !== d.was && !hapticDone) {
       if (e.pointerType === 'touch') hapticPending = true;
       else tick();
     }
+    hapticDone = false;
     if (!btn) return;
     if (btn.getAttribute('aria-current') !== 'page') {
       if (i !== opened) {

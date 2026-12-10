@@ -2,7 +2,7 @@
 // ここで動かした値はこの端末に保存されて、アプリを開き直すと下のメニューに入る。
 
 import { esc } from '../ui/dom';
-import { haptic } from '../ui/haptic';
+import { haptic, hapticWay, setHapticWay, type HapticWay } from '../ui/haptic';
 import { PILL_DEFAULTS, attachNavPill, readPillParams, savePillParams, type NavPill, type PillParams } from '../ui/navpill';
 
 const ICONS = [
@@ -39,7 +39,15 @@ export function navLabHtml(): string {
         <span class="lab-nav-ends"><small>${esc(x.low)}</small><small>${esc(x.high)}</small></span>
       </label>`,
     ).join('')}</div>
-    <button type="button" class="btn dark" data-pill-reset>はじめの値に戻す</button>`;
+    <button type="button" class="btn dark" data-pill-reset>はじめの値に戻す</button>
+    <div class="lab-haptic">
+      <p class="lab-haptic-title">振動のテスト（iPhone）</p>
+      <p class="lab-haptic-note">押してふるえたほうを使います。どちらもふるえないときは、設定アプリの「サウンドと触覚」→「システムの触覚」がオンか確かめてください</p>
+      <div class="lab-haptic-row">
+        <button type="button" class="btn dark" data-haptic="a">やり方A</button>
+        <button type="button" class="btn dark" data-haptic="b">やり方B</button>
+      </div>
+    </div>`;
 }
 
 export function bindNavLab(app: HTMLElement): void {
@@ -62,6 +70,17 @@ export function bindNavLab(app: HTMLElement): void {
       const p = params();
       pill?.setParams(p);
       savePillParams(p);
+    };
+  });
+  const markWay = () =>
+    app.querySelectorAll<HTMLElement>('[data-haptic]').forEach((b) => b.classList.toggle('on', b.dataset.haptic === hapticWay()));
+  markWay();
+  app.querySelectorAll<HTMLElement>('[data-haptic]').forEach((b) => {
+    b.onclick = () => {
+      const w = b.dataset.haptic as HapticWay;
+      haptic(w);
+      setHapticWay(w);
+      markWay();
     };
   });
   app.querySelector<HTMLElement>('[data-pill-reset]')!.onclick = () => {

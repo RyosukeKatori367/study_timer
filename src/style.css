@@ -14718,3 +14718,32 @@ nav button svg {
 ::view-transition-new(root) {
   animation-duration: 0.25s;
 }
+
+/* ラボ・メニュー：振動のテスト（src/pages/lab-nav.ts） */
+.lab-haptic {
+  margin-top: 16px;
+}
+
+.lab-haptic-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lab-haptic-note {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.lab-haptic-row {
+  display: flex;
+  gap: 8px;
+}
+
+.lab-haptic-row .btn {
+  flex: 1;
+}
+
+.lab-haptic-row .btn.on {
+  outline: 2px solid var(--accent, #fff);
+}
