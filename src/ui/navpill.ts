@@ -20,8 +20,8 @@ export interface PillParams {
   inertia: number;
 }
 
-// 2026-12-10：ユーザーがラボで決めた値（磁力22・伸び13・ぷよぷよ0・ばねの速さ0）
-export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0.13, wobble: 0, speed: 0, inertia: 0.4 };
+// 2026-12-10：ユーザーがラボで決めた値（磁力22・伸び13・ぷよぷよ0・ばねの速さ0・慣性6）
+export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0.13, wobble: 0, speed: 0, inertia: 0.06 };
 const KEY = 'studytimer:navPill';
 
 export function readPillParams(): PillParams {
