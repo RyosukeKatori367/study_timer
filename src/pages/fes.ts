@@ -497,46 +497,42 @@ function mineHtml(f: Fes): string {
     </section>`;
 }
 
-/** 陣営のメンバー（全員の名前。勉強時間が出るのは上から3人だけ。2026-12-03、ユーザーの指示） */
+/**
+ * 陣営のメンバー。2026-12-10（ユーザーの指示）から、全員の勉強時間を順位つきで出す（前は上から3人だけ）。
+ * 長くならないように、上から5人のあとは「ほか N人」を押すと開く
+ */
+const ROSTER_TOP = 5;
 function rosterHtml(f: Fes): string {
   if (!members?.length) return '';
   const list = withMe(f, members);
   const uid = api.user()?.uid;
   const face = (m: FesMember) => (m.icon ? avatar(m.icon, 24) : '<span class="av guest" style="--s:24px" aria-hidden="true"><span>？</span></span>');
   const name = (m: FesMember) => `${esc(m.name ?? 'ひみつの参加者')}${m.uid === uid ? '<small>あなた</small>' : ''}`;
+  const row = (m: FesMember, i: number) => `<div class="fes-roster-row${m.uid === uid ? ' me' : ''}">
+                  <span class="fes-rank">${i + 1}</span>
+                  ${face(m)}
+                  <span class="fes-roster-name">${name(m)}</span>
+                  <b>${hoursText(m.ms)}</b>
+                </div>`;
   return `
     <h2 class="group-head">陣営のメンバー（参加 ${list.length}人）</h2>
     <div class="fes-roster">
       ${f.teams
         .map((t) => {
           const all = list.filter((m) => m.team === t.id).sort((x, y) => y.ms - x.ms);
-          const top = all.slice(0, 3);
-          // 4人目からは順位が分からないように名前の順
-          const rest = all.slice(3).sort((x, y) => (x.name ?? '￿').localeCompare(y.name ?? '￿', 'ja'));
+          const top = all.slice(0, ROSTER_TOP);
+          const rest = all.slice(ROSTER_TOP);
+          // 自分が「ほか」に入っていたら、はじめから開いておく
+          const meInRest = rest.some((m) => m.uid === uid);
           return `<section class="sns-card" style="--c:${t.color}">
-            <div class="fes-roster-head">${esc(t.name)}<span>${all.length}人</span></div>
+            <div class="fes-roster-head">${esc(t.name)}<span>${all.length}人・合計 ${hoursText(all.reduce((n, m) => n + m.ms, 0))}</span></div>
             ${
               all.length
-                ? top
-                    .map(
-                      (m, i) => `<div class="fes-roster-row${m.uid === uid ? ' me' : ''}">
-                  <span class="fes-rank">${i + 1}</span>
-                  ${face(m)}
-                  <span class="fes-roster-name">${name(m)}</span>
-                  <b>${hoursText(m.ms)}</b>
-                </div>`,
-                    )
-                    .join('') +
+                ? top.map(row).join('') +
                   (rest.length
-                    ? `<div class="fes-roster-rest">${rest
-                        .map(
-                          (m) => `<div class="fes-roster-row${m.uid === uid ? ' me' : ''}">
-                  <span class="fes-rank"></span>
-                  ${face(m)}
-                  <span class="fes-roster-name">${name(m)}</span>
-                </div>`,
-                        )
-                        .join('')}</div>`
+                    ? `<details class="fes-roster-more"${meInRest ? ' open' : ''}><summary>ほか ${rest.length}人を見る</summary>${rest
+                        .map((m, i) => row(m, i + ROSTER_TOP))
+                        .join('')}</details>`
                     : '')
                 : '<p class="fes-note">まだいません</p>'
             }
@@ -544,7 +540,7 @@ function rosterHtml(f: Fes): string {
         })
         .join('')}
     </div>
-    <p class="fes-note">勉強時間が出るのは、陣営ごとに上から3人だけです</p>`;
+    <p class="fes-note">フェス中の勉強時間の順です（数分ごとに新しくなります）</p>`;
 }
 
 function rewardsHtml(f: Fes, s: FesScore | null): string {

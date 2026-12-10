@@ -14427,3 +14427,21 @@ html.lm .lk-tile::after {
 .rcp.noring .ring-wrap > .ring {
   visibility: hidden;
 }
+
+/* フェス：陣営のメンバーの「ほか N人を見る」（2026-12-10） */
+.fes-roster-more summary {
+  list-style: none;
+  padding: 10px 0 4px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.fes-roster-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.fes-roster-more[open] summary {
+  display: none;
+}
