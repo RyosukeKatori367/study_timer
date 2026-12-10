@@ -1,6 +1,7 @@
 // 下のメニューの「今いるところ」の丸（2026-12-10、ユーザーの希望）。
 // - ほかの項目に指を置いたら、丸はそこにフェードで出て（飛んでいかない）、そのまま指についてくる。項目のまん中では少し吸い付く（磁力）
-// - なぞっている途中でも、丸がその項目（隣とのまん中が境目）に少しいたらタブを開く。押しただけなら、指を置いた瞬間に開く。項目をまたぐたびに振動
+// - なぞっている途中でも、丸がその項目（隣とのまん中が境目）に少しいたらタブを開く。押しただけなら、指を置いた瞬間に開く。
+//   項目のあいだでは丸が薄くなる。タブが変わったら、指を離した瞬間に振動
 // - 速く動くほど横に伸びて縦に縮み、止まるとぷよっと揺れる
 // 軽くするために：指についていくとき以外の動き（離したあと・押して切り替えたとき・ページのスワイプ）は、
 // ばねの動きを先に計算して Web Animations で流す（画面の切り替えで JS が重くなっても、丸はカクつかない）。
@@ -109,7 +110,7 @@ export function attachNavPill(
   nav: HTMLElement,
   select: (btn: HTMLElement) => void,
   params = readPillParams(),
-  /** 指の下の項目が変わったとき（指で触っている流れの中で呼ぶ。振動用） */
+  /** タブが変わったとき、指を離した瞬間に呼ぶ（振動用。iPhone は指を離したときのイベントの中でしかふるえない） */
   tick: () => void = () => {},
 ): NavPill {
   let P = params;
@@ -227,7 +228,6 @@ export function attachNavPill(
     if (i !== near) {
       btns[near]?.classList.remove('pill-near');
       btns[i]?.classList.add('pill-near');
-      if (near >= 0 && dragging) tick(); // 項目をまたいだら「ぽこっ」
       near = i;
     }
   };
@@ -263,11 +263,20 @@ export function attachNavPill(
     state.x = nx;
     stepShape(state, dt, P);
     pill.style.transform = tf(state);
+    // 項目と項目のあいだでは、丸を薄く（まん中で 1、境目で 0.45）
+    const off = Math.min(1, Math.abs(state.x - cs[nearest(state.x)]) / (gap / 2));
+    pill.style.opacity = (1 - 0.55 * off * off).toFixed(3);
     openIfOver(t);
     if (dragging) raf = requestAnimationFrame(frame);
   };
 
   let down: { id: number; x0: number; moved: boolean; was: number } | null = null;
+  let hapticPending = false;
+  const onTouchEnd = () => {
+    if (!hapticPending) return;
+    hapticPending = false;
+    tick();
+  };
   let lastPointerAt = 0;
   /** 丸をその場でフェードで出す（ほかの項目からなぞり始めたとき。飛んでいかずに、触ったところに出る） */
   const fadeInAt = (x: number) => {
@@ -307,7 +316,6 @@ export function attachNavPill(
     aim(px);
     if (i !== was) {
       fadeInAt(finger);
-      tick();
       // 押したところのタブは、すぐ開く（丸を出してから）
       opened = i;
       const btn = btns[i];
@@ -338,6 +346,12 @@ export function attachNavPill(
     const i = nearest(e.clientX - navLeft);
     const btn = btns[i];
     playTo(cs[i]);
+    pill.style.opacity = '1';
+    // タブが変わったら、指を離した瞬間にふるわせる（iPhone は touchend の中で）
+    if (i !== d.was) {
+      if (e.pointerType === 'touch') hapticPending = true;
+      else tick();
+    }
     if (!btn) return;
     if (btn.getAttribute('aria-current') !== 'page') {
       if (i !== opened) {
@@ -360,6 +374,8 @@ export function attachNavPill(
   nav.addEventListener('pointerup', onUp);
   nav.addEventListener('pointercancel', onUp);
   nav.addEventListener('click', onClick, true);
+  nav.addEventListener('touchend', onTouchEnd);
+  nav.addEventListener('touchcancel', onTouchEnd);
 
   // タブが変わったら（キーボード・ページのスワイプ・プログラムから）丸を動かす
   const mo = new MutationObserver(() => {
@@ -387,6 +403,8 @@ export function attachNavPill(
       nav.removeEventListener('pointerup', onUp);
       nav.removeEventListener('pointercancel', onUp);
       nav.removeEventListener('click', onClick, true);
+      nav.removeEventListener('touchend', onTouchEnd);
+      nav.removeEventListener('touchcancel', onTouchEnd);
       pill.remove();
       nav.classList.remove('has-pill');
     },

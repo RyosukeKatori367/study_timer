@@ -226,12 +226,26 @@ function slideViews(from: ViewName, to: ViewName): void {
   const dir = b > a ? 1 : -1;
   const inEl = document.querySelector<HTMLElement>(`.view[data-view="${to}"]`);
   const outEl = document.querySelector<HTMLElement>(`.view[data-view="${from}"]`);
-  const opt = { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
-  inEl?.animate([{ transform: `translate3d(${dir * 26}px,0,0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], opt);
+  // 前のページが先に消えはじめて、少し遅れて次のページがはっきりフェードインする（重ねて同時だとフェードが見えない）
+  const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  // すばやく続けて切り替えたときは、前の切り替えの動きを止めてから
+  for (const el of [inEl, outEl]) el?.getAnimations().forEach((x) => x.cancel());
   if (outEl) {
     outEl.classList.add('leaving');
-    const out = outEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-dir * 26}px,0,0)`, opacity: 0 }], { ...opt, duration: 160 });
-    out.onfinish = out.oncancel = () => outEl.classList.remove('leaving');
+    const out = outEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-dir * 20}px,0,0)`, opacity: 0 }], {
+      duration: 140,
+      easing: 'ease-in',
+      fill: 'forwards',
+    });
+    out.onfinish = out.oncancel = () => {
+      out.onfinish = out.oncancel = null;
+      outEl.classList.remove('leaving');
+      out.cancel();
+    };
+  }
+  if (inEl) {
+    inEl.animate([{ transform: `translate3d(${dir * 34}px,0,0)` }, { transform: 'none' }], { duration: 340, easing: ease });
+    inEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 70, easing: 'linear', fill: 'backwards' });
   }
 }
 

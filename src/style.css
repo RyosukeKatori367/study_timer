@@ -14496,7 +14496,8 @@ nav.has-pill button[aria-current='page'] svg {
   transition: opacity 0.2s ease;
 }
 
-.nav-pill-ghost {
+.nav-pill-ghost,
+nav.pill-drag .nav-pill {
   transition: none;
 }
 
