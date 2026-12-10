@@ -7,7 +7,7 @@ import { $, html } from '../ui/dom';
 import { createDrum } from '../ui/drum';
 import { toast } from '../ui/toast';
 import { createStartRow, lastLapAverage } from './lapinfo';
-import { createEndRow, lapEndCondition, lapEndError } from './lapend';
+import { LAPEND_CHANGE, RUNCFG_CHANGE, createEndRow, lapEndCondition, lapEndError, untilEndMs } from './lapend';
 import { createMaterialChip } from './material';
 
 const LONG_PRESS_MS = 550;
@@ -93,6 +93,18 @@ export function initTimerPage(page: HTMLElement): () => void {
 
   const renderPresets = () => {
     presets.replaceChildren();
+    // ラップを使わないときは、いちばん上に「終了条件まで」（時刻ならその時刻まで・合計時間ならその時間。2026-12-10、ユーザーの指示）
+    const until = untilEndMs();
+    if (until !== null && until >= SEC) {
+      const b = html<HTMLButtonElement>(`<button type="button" class="preset pinned until"><small>終了条件まで</small>${fmtRemain(until)}</button>`);
+      // 時刻のときは、押したときの残りで入れる
+      b.onclick = () => {
+        const ms = untilEndMs();
+        if (ms === null || ms < SEC) return toast('終了条件の時刻を過ぎています');
+        setTime(ms);
+      };
+      presets.append(b);
+    }
     // 前回の平均ラップ時間を一番上に固定する
     const avg = lastLapAverage();
     if (avg !== null && avg >= SEC) presets.append(presetButton(Math.round(avg / SEC) * SEC, '前回平均'));
@@ -144,6 +156,12 @@ export function initTimerPage(page: HTMLElement): () => void {
   page.append(html(`<h1>タイマー</h1>`), kinds, main, picks, row.el);
   renderKind();
   renderPresets();
+  // 終了条件・ラップのオンオフが変わったら「終了条件まで」を出し直す。時刻のときは残りが減るので30秒ごとにも
+  document.addEventListener(LAPEND_CHANGE, renderPresets);
+  document.addEventListener(RUNCFG_CHANGE, renderPresets);
+  window.setInterval(() => {
+    if (!document.hidden && untilEndMs() !== null && settings.lapEndKind === 'clock') renderPresets();
+  }, 30 * SEC);
 
   return () => {
     row.refresh();

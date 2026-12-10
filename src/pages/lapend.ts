@@ -50,6 +50,23 @@ export function lapEndCondition(now: number): EndCondition {
   }
 }
 
+/**
+ * ラップを使わないとき、終了条件までの時間（タイマーの「終了条件まで」のボタン用。2026-12-10）。
+ * 時刻なら今からその時刻まで（秒は切り捨て）、合計時間ならその時間。条件がない・使えないときは null
+ */
+export function untilEndMs(now = Date.now()): number | null {
+  if (settings.lapOn) return null;
+  const k = kindNow();
+  if (k === 'total') return settings.lapEndTotalMs > 0 ? settings.lapEndTotalMs : null;
+  if (k === 'clock') {
+    const ms = Math.floor((clockToTimestamp(settings.lapEndClockMin, now) - now) / 1000) * 1000;
+    return ms > 0 ? Math.min(ms, 9 * HOUR + 59 * MIN + 59 * 1000) : null;
+  }
+  return null;
+}
+/** 終了条件が変わったとき（ほかの画面に知らせる） */
+export const LAPEND_CHANGE = CHANGE;
+
 /** 今の終了条件では始められないとき、その理由。始められるなら null。 */
 export function lapEndError(): string | null {
   if (kindNow() === 'lapNo') {
