@@ -9147,6 +9147,7 @@ button.ev-season {
   grid-auto-columns: minmax(0, 1fr);
 }
 .lab .lab-tabs.lab-top-tabs button {
+  white-space: nowrap;
   font-size: 13px;
   padding: 0 2px;
 }
@@ -14444,4 +14445,81 @@ html.lm .lk-tile::after {
 
 .fes-roster-more[open] summary {
   display: none;
+}
+
+/* ===== 下のメニューの丸（指でなぞる・磁力・ぷよっと。src/ui/navpill.ts。2026-12-10） ===== */
+nav.has-pill {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+nav.has-pill button[aria-current='page'] {
+  background: transparent;
+}
+
+nav.has-pill button {
+  z-index: 1;
+  transition: transform 0.18s ease;
+}
+
+.nav-pill {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: 52px;
+  border-radius: 26px;
+  background: var(--nav-on);
+  transform-origin: 50% 50%;
+  will-change: transform;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+/* なぞっているあいだ、丸の下の項目を少し大きく */
+nav.pill-drag button.pill-near {
+  transform: scale(1.12);
+}
+
+/* ラボ：メニューの丸を試す（src/pages/lab-nav.ts） */
+.lab-nav-stage {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0;
+}
+
+.lab-nav-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.lab-nav-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lab-nav-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.lab-nav-row output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-nav-slider input[type='range'] {
+  width: 100%;
+}
+
+.lab-nav-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
 }

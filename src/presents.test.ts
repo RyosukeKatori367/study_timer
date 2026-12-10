@@ -96,3 +96,14 @@ describe('天井でも★6は0.05%（2026-12-09）', () => {
     setUniqueGate(() => false);
   });
 });
+
+describe('下のメニューの丸の磁力（2026-12-10）', () => {
+  it('まん中と境目は動かさず、磁力が強いほどまん中に吸い付く', async () => {
+    const { magnetize } = await import('./ui/navpill');
+    expect(magnetize(0, 0.8)).toBe(0);
+    expect(magnetize(1, 0.8)).toBe(1);
+    expect(magnetize(-1, 0.8)).toBe(-1);
+    expect(magnetize(0.5, 0)).toBeCloseTo(0.5);
+    expect(Math.abs(magnetize(0.5, 0.8))).toBeLessThan(0.2);
+  });
+});

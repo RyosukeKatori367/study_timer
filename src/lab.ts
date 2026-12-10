@@ -17,10 +17,11 @@ import { playFesResult } from './pages/fes-result';
 import * as sfx from './sfx';
 import { HOLD_MS, LAB_HOLD, holdMs, installHold } from './ui/hold';
 import { bindMatLab, matLabHtml } from './pages/lab-materials';
+import { bindNavLab, navLabHtml } from './pages/lab-nav';
 
 const app = document.getElementById('app')!;
 const fxThemes = THEMES.filter((t) => fxOf(t.id));
-let tab: 'bg' | 'band' | 'show' | 'snd' | 'mat' = 'bg';
+let tab: 'bg' | 'band' | 'show' | 'snd' | 'mat' | 'nav' = 'bg';
 let cueGroup: sfx.CueGroup = 'comet';
 let cur = fxThemes[0];
 let cards = true;
@@ -117,11 +118,12 @@ function render(): void {
           <button type="button" data-tab="bg" aria-pressed="${tab === 'bg'}">背景</button>
           <button type="button" data-tab="band" aria-pressed="${tab === 'band'}">帯</button>
           <button type="button" data-tab="show" aria-pressed="${tab === 'show'}">演出</button>
-          <button type="button" data-tab="snd" aria-pressed="${tab === 'snd'}">音の時刻</button>
-          <button type="button" data-tab="mat" aria-pressed="${tab === 'mat'}">教材UI</button>
+          <button type="button" data-tab="snd" aria-pressed="${tab === 'snd'}">音</button>
+          <button type="button" data-tab="mat" aria-pressed="${tab === 'mat'}">教材</button>
+          <button type="button" data-tab="nav" aria-pressed="${tab === 'nav'}">メニュー</button>
         </div>
       </div>
-      <div class="lab-body">${tab === 'bg' ? bgHtml() : tab === 'band' ? bandHtml() : tab === 'snd' ? cueHtml() : tab === 'mat' ? matLabHtml() : showHtml()}</div>
+      <div class="lab-body">${tab === 'bg' ? bgHtml() : tab === 'band' ? bandHtml() : tab === 'snd' ? cueHtml() : tab === 'mat' ? matLabHtml() : tab === 'nav' ? navLabHtml() : showHtml()}</div>
     </div>`;
   app.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => {
     b.onclick = () => {
@@ -134,6 +136,7 @@ function render(): void {
   if (tab === 'show') bindShow();
   if (tab === 'snd') bindCues();
   if (tab === 'mat') bindMatLab(app);
+  if (tab === 'nav') bindNavLab(app);
 }
 
 function bgHtml(): string {

@@ -44,6 +44,7 @@ import { claimableQuests } from './quests';
 import { applyStyle } from './styles';
 import { onStoreChange, requestPersistence } from './store';
 import { armTilt } from './tilt';
+import { attachNavPill } from './ui/navpill';
 import { $, html } from './ui/dom';
 import { toast } from './ui/toast';
 
@@ -233,6 +234,8 @@ function showView(name: ViewName): void {
   updateBadges();
 }
 document.addEventListener(SHOW_VIEW, (e) => showView((e as CustomEvent<ViewName>).detail));
+// 下のメニューの丸：指でなぞって選べる・速さで伸びてぷよっと揺れる（2026-12-10。src/ui/navpill.ts）
+attachNavPill($('nav'), (b) => b.click());
 navButtons.forEach((b) => {
   b.onclick = () => {
     const to = b.dataset.view as ViewName;
