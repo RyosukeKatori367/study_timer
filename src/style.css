@@ -14450,9 +14450,11 @@ html.lm .lk-tile::after {
 /* ===== 下のメニューの丸（指でなぞる・磁力・ぷよっと。src/ui/navpill.ts。2026-12-10） ===== */
 nav.has-pill {
   position: relative;
+  overflow: hidden;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 nav.has-pill button[aria-current='page'] {
@@ -14467,17 +14469,26 @@ nav.has-pill button {
     color 0.15s ease;
 }
 
+nav.has-pill button svg {
+  transition: transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
 nav.has-pill button[aria-current='page'],
 nav.pill-drag button.pill-near {
   color: #111;
 }
 
+/* 選んでいるアイコンは少し上に */
+nav.has-pill button[aria-current='page'] svg {
+  transform: translateY(-2px);
+}
+
 .nav-pill {
   position: absolute;
-  top: 6px;
+  top: 4px;
   left: 0;
-  height: 52px;
-  border-radius: 26px;
+  height: 44px;
+  border-radius: 22px;
   background: var(--nav-on);
   transform-origin: 50% 50%;
   will-change: transform;
@@ -14485,9 +14496,46 @@ nav.pill-drag button.pill-near {
   transition: opacity 0.2s ease;
 }
 
+.nav-pill-ghost {
+  transition: none;
+}
+
 /* なぞっているあいだ、丸の下の項目を少し大きく */
 nav.pill-drag button.pill-near {
-  transform: scale(1.12);
+  transform: scale(1.1);
+}
+
+/* 下のメニューを薄く・下に（2026-12-10、ユーザーの希望。Claude のアプリくらい） */
+nav {
+  padding: 4px;
+  border-radius: 26px;
+}
+
+nav button {
+  height: 44px;
+  border-radius: 22px;
+}
+
+nav button svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* 画面のいちばん下からの距離：iPhone（下に余白がある機種）は余白より4px下（だいたい30px）、ない機種は12px */
+#chrome {
+  gap: 10px;
+  margin-bottom: calc(-1 * env(safe-area-inset-bottom));
+  padding-bottom: max(12px, calc(env(safe-area-inset-bottom) - 4px));
+}
+
+.nav-dot {
+  top: 6px;
+}
+
+/* ページの切り替え：出ていくページは、フェードが終わるまで見せておく */
+.view.leaving {
+  visibility: visible;
+  pointer-events: none;
 }
 
 /* ラボ：メニューの丸を試す（src/pages/lab-nav.ts） */

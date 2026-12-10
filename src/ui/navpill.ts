@@ -1,6 +1,6 @@
 // 下のメニューの「今いるところ」の丸（2026-12-10、ユーザーの希望）。
-// - 指を置いたところへすぐ丸が来て、そのまま指についてくる（ほかのタブからなぞり始めても）。項目のまん中では少し吸い付く（磁力）
-// - 丸がアイコンの上で少し止まったら、なぞっている途中でもそのタブを開く。押しただけなら、指を置いた瞬間に開く
+// - ほかの項目に指を置いたら、丸はそこにフェードで出て（飛んでいかない）、そのまま指についてくる。項目のまん中では少し吸い付く（磁力）
+// - なぞっている途中でも、丸がその項目（隣とのまん中が境目）に少しいたらタブを開く。押しただけなら、指を置いた瞬間に開く。項目をまたぐたびに振動
 // - 速く動くほど横に伸びて縦に縮み、止まるとぷよっと揺れる
 // 軽くするために：指についていくとき以外の動き（離したあと・押して切り替えたとき・ページのスワイプ）は、
 // ばねの動きを先に計算して Web Animations で流す（画面の切り替えで JS が重くなっても、丸はカクつかない）。
@@ -105,7 +105,13 @@ export interface NavPill {
  * nav（ボタンが横に並んだもの）に丸を付ける。
  * select：その項目を開く（ふつうはボタンの click。開いているタブをもう一度押したときも呼ぶ）
  */
-export function attachNavPill(nav: HTMLElement, select: (btn: HTMLElement) => void, params = readPillParams()): NavPill {
+export function attachNavPill(
+  nav: HTMLElement,
+  select: (btn: HTMLElement) => void,
+  params = readPillParams(),
+  /** 指の下の項目が変わったとき（指で触っている流れの中で呼ぶ。振動用） */
+  tick: () => void = () => {},
+): NavPill {
   let P = params;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const pill = document.createElement('span');
@@ -120,7 +126,9 @@ export function attachNavPill(nav: HTMLElement, select: (btn: HTMLElement) => vo
   let w = 52;
   let gap = 60;
   let navLeft = 0;
+  let navW = 360;
   const measure = () => {
+    navW = nav.clientWidth;
     btns = [...nav.querySelectorAll<HTMLElement>(':scope > button')];
     cs = btns.map((b) => b.offsetLeft + b.offsetWidth / 2);
     w = btns[0]?.offsetWidth ?? 52;
@@ -136,7 +144,9 @@ export function attachNavPill(nav: HTMLElement, select: (btn: HTMLElement) => vo
   };
 
   const tf = (st: State) => {
-    const sx = reduce ? 1 : Math.max(0.7, Math.min(1.7, st.s));
+    // 伸びても、メニューの外にははみ出さない
+    const room = (2 * Math.min(st.x, navW - st.x) - 8) / w;
+    const sx = reduce ? 1 : Math.max(0.7, Math.min(1.7, st.s, Math.max(1, room)));
     const sy = reduce ? 1 : Math.max(0.75, Math.min(1.25, 1 / Math.sqrt(sx)));
     return `translate3d(${(st.x - w / 2).toFixed(2)}px,0,0) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
   };
@@ -217,23 +227,19 @@ export function attachNavPill(nav: HTMLElement, select: (btn: HTMLElement) => vo
     if (i !== near) {
       btns[near]?.classList.remove('pill-near');
       btns[i]?.classList.add('pill-near');
+      if (near >= 0 && dragging) tick(); // 項目をまたいだら「ぽこっ」
       near = i;
     }
   };
   /**
-   * 丸がアイコンの上に来たら、なぞっている途中でもそのタブを開く。
-   * ただし一気に横切ったときの途中のタブは開かない（DWELL ミリ秒そこにいたら開く）。
-   * 途中のタブを全部開くと、画面の切り替えが重なってカクつくのと、はじめてのお知らせなどが出てしまうため
+   * なぞっている途中でも、丸のいちばん近い項目（隣とのまん中が境目）にしばらくいたら、そのタブを開く。
+   * 一気に横切ったときの途中のタブは開かない（DWELL ミリ秒そこにいたら開く。重い切り替えが重ならないように）
    */
-  const DWELL = 90;
+  const DWELL = 60;
   let over = -1;
   let overSince = 0;
   const openIfOver = (t: number) => {
     const i = nearest(state.x);
-    if (Math.abs(state.x - cs[i]) > gap * 0.22) {
-      over = -1;
-      return;
-    }
     if (i !== over) {
       over = i;
       overSince = t;
@@ -263,14 +269,34 @@ export function attachNavPill(nav: HTMLElement, select: (btn: HTMLElement) => vo
 
   let down: { id: number; x0: number; moved: boolean; was: number } | null = null;
   let lastPointerAt = 0;
+  /** 丸をその場でフェードで出す（ほかの項目からなぞり始めたとき。飛んでいかずに、触ったところに出る） */
+  const fadeInAt = (x: number) => {
+    if (!reduce && typeof pill.animate === 'function') {
+      // 前の丸は、その場で消える
+      const ghost = pill.cloneNode() as HTMLElement;
+      ghost.classList.add('nav-pill-ghost');
+      ghost.style.transform = tf(state);
+      nav.prepend(ghost);
+      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-out' }).onfinish = () => ghost.remove();
+    }
+    state = { x, v: 0, s: 1, sv: 0 };
+    pill.style.transform = tf(state);
+    if (!reduce && typeof pill.animate === 'function')
+      pill.animate([{ opacity: 0, scale: '0.86' }, { opacity: 1, scale: '1' }], { duration: 110, easing: 'ease-out' });
+  };
+
   const onDown = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     measure();
     stopAnim();
-    down = { id: e.pointerId, x0: e.clientX, moved: false, was: currentIndex() };
+    const px = e.clientX - navLeft;
+    const was = currentIndex();
+    const i = nearest(px);
+    down = { id: e.pointerId, x0: e.clientX, moved: false, was };
     dragging = true;
-    opened = down.was;
+    opened = was;
     over = -1;
+    near = -1;
     show(true);
     nav.classList.add('pill-drag');
     try {
@@ -278,13 +304,11 @@ export function attachNavPill(nav: HTMLElement, select: (btn: HTMLElement) => vo
     } catch {
       /* 取れなくても動く */
     }
-    aim(e.clientX - navLeft);
-    last = performance.now();
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(frame);
-    // 押したところのタブは、すぐ開く（丸が1フレーム動いてから）
-    const i = nearest(e.clientX - navLeft);
-    if (i !== down.was) {
+    aim(px);
+    if (i !== was) {
+      fadeInAt(finger);
+      tick();
+      // 押したところのタブは、すぐ開く（丸を出してから）
       opened = i;
       const btn = btns[i];
       requestAnimationFrame(() => {
@@ -292,6 +316,9 @@ export function attachNavPill(nav: HTMLElement, select: (btn: HTMLElement) => vo
         openTimer = window.setTimeout(() => btn && btn.getAttribute('aria-current') !== 'page' && select(btn), 0);
       });
     }
+    last = performance.now();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
   };
   const onMove = (e: PointerEvent) => {
     if (!down || e.pointerId !== down.id) return;

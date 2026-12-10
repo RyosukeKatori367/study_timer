@@ -45,6 +45,7 @@ import { applyStyle } from './styles';
 import { onStoreChange, requestPersistence } from './store';
 import { armTilt } from './tilt';
 import { attachNavPill } from './ui/navpill';
+import { haptic } from './ui/haptic';
 import { $, html } from './ui/dom';
 import { toast } from './ui/toast';
 
@@ -212,7 +213,30 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 // ---- 下のメニュー ----
 
+/**
+ * 下のメニューのタブどうしを切り替えたとき、横にすべりながらフェードで入れ替える（2026-12-10、ユーザーの希望）。
+ * Web Animations で動かすので、開いたページの描画が重くてもカクつかない
+ */
+const TAB_ORDER = [...navButtons].map((b) => b.dataset.view as ViewName);
+const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+function slideViews(from: ViewName, to: ViewName): void {
+  const a = TAB_ORDER.indexOf(litOf(from) as ViewName);
+  const b = TAB_ORDER.indexOf(litOf(to) as ViewName);
+  if (reduceMotion || a < 0 || b < 0 || a === b || typeof document.body.animate !== 'function') return;
+  const dir = b > a ? 1 : -1;
+  const inEl = document.querySelector<HTMLElement>(`.view[data-view="${to}"]`);
+  const outEl = document.querySelector<HTMLElement>(`.view[data-view="${from}"]`);
+  const opt = { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
+  inEl?.animate([{ transform: `translate3d(${dir * 26}px,0,0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], opt);
+  if (outEl) {
+    outEl.classList.add('leaving');
+    const out = outEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-dir * 26}px,0,0)`, opacity: 0 }], { ...opt, duration: 160 });
+    out.onfinish = out.oncancel = () => outEl.classList.remove('leaving');
+  }
+}
+
 function showView(name: ViewName): void {
+  if (name !== current) slideViews(current, name);
   current = name;
   if (TABS.includes(name)) lastTab = name;
   updateBadges(); // 左上のメニューの赤い点なども、開くたびに見直す
@@ -235,7 +259,7 @@ function showView(name: ViewName): void {
 }
 document.addEventListener(SHOW_VIEW, (e) => showView((e as CustomEvent<ViewName>).detail));
 // 下のメニューの丸：指でなぞって選べる・速さで伸びてぷよっと揺れる（2026-12-10。src/ui/navpill.ts）
-attachNavPill($('nav'), (b) => b.click());
+attachNavPill($('nav'), (b) => b.click(), undefined, haptic);
 navButtons.forEach((b) => {
   b.onclick = () => {
     const to = b.dataset.view as ViewName;
