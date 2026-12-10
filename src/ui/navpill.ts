@@ -113,10 +113,11 @@ export function attachNavPill(
   /** タブが変わったとき、指を離した瞬間に呼ぶ（振動用。iPhone は指を離したときのイベントの中でしかふるえない） */
   tick: () => void = () => {},
   /**
-   * なぞっているあいだ毎フレーム：丸が項目のまん中からどれだけ離れているか（0＝まん中、1＝隣との境目）。
-   * 指を離したら null。ページの濃さを丸の位置で変えるのに使う（2026-12-10）
+   * なぞっているあいだ毎フレーム：指が、今開いている項目のまん中からどれだけずれているか
+   * （-1〜1。±1 が隣との境目。右が＋。磁力はかけない＝指の動きそのまま）。
+   * 指を離したら null。ページの濃さと横のずれを指の位置で変えるのに使う（2026-12-10）
    */
-  sweep: (off: number | null) => void = () => {},
+  sweep: (d: number | null) => void = () => {},
 ): NavPill {
   let P = params;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -225,7 +226,11 @@ export function attachNavPill(
     playTo(cs[i]);
   };
 
+  let raw = 0; // 指の位置（磁力なし）
+  let sweepAt = 0; // なぞり始めた時刻（ページを薄くし始めた）
+  let fx = 0; // 指の位置を、丸と同じなめらかさで追ったもの
   const aim = (px: number) => {
+    raw = px;
     const i = nearest(px);
     if (px < cs[0]) finger = cs[0] - Math.min(gap * 0.2, (cs[0] - px) * 0.3); // 端より外は少しだけ（ゴムのように）
     else if (px > cs[cs.length - 1]) finger = cs[cs.length - 1] + Math.min(gap * 0.2, (px - cs[cs.length - 1]) * 0.3);
@@ -264,6 +269,7 @@ export function attachNavPill(
     // 指の位置へすぐ近づく（14ms で 6 割。遠くに指を置いても、飛ばずに一瞬で来る）
     const k = 1 - Math.exp(-dt / 0.014);
     const nx = state.x + (finger - state.x) * k;
+    fx += (raw - fx) * k;
     state.v = (nx - state.x) / dt;
     state.x = nx;
     stepShape(state, dt, P);
@@ -271,7 +277,13 @@ export function attachNavPill(
     // 項目と項目のあいだでは、丸を薄く（まん中で 1、境目で 0.45）
     const off = Math.min(1, Math.abs(state.x - cs[nearest(state.x)]) / (gap / 2));
     pill.style.opacity = (1 - 0.55 * off * off).toFixed(3);
-    if (down?.moved) sweep(off);
+    if (down?.moved) {
+      // なぞり始めは 0.1 秒かけて効かせる（指を項目のまん中以外に置いたときに、ページがいきなり薄くならないように）
+      if (!sweepAt) sweepAt = t;
+      const ramp = Math.min(1, (t - sweepAt) / 100);
+      const cur = currentIndex();
+      if (cur >= 0) sweep(Math.max(-1, Math.min(1, (fx - cs[cur]) / (gap / 2))) * ramp);
+    }
     openIfOver(t);
     if (dragging) raf = requestAnimationFrame(frame);
   };
@@ -320,6 +332,8 @@ export function attachNavPill(
       /* 取れなくても動く */
     }
     aim(px);
+    fx = px;
+    sweepAt = 0;
     if (i !== was) {
       fadeInAt(finger);
       // 押したところのタブは、すぐ開く（丸を出してから）

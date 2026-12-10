@@ -253,12 +253,17 @@ function showView(name: ViewName): void {
   if (name !== current) {
     const from = document.querySelector<HTMLElement>(`.view[data-view="${current}"]`);
     if (document.querySelector('nav.pill-sweep')) {
-      // 下のメニューをなぞっている途中：時間のアニメーションはしない（濃さは丸の位置で決まる）。今の濃さを次のページに引きつぐ
+      // 下のメニューをなぞっている途中：時間のアニメーションはしない（濃さとずれは指の位置で決まる）
       const to = document.querySelector<HTMLElement>(`.view[data-view="${name}"]`);
       if (from && to) {
         to.getAnimations().forEach((x) => x.cancel());
+        // 境目をこえたところ：次のページは反対側（ずれの向きが逆）から、同じ薄さで入る
+        const m = /translate3d\((-?[\d.]+)px/.exec(from.style.transform);
+        const shift = m ? Number(m[1]) : 0;
         to.style.opacity = from.style.opacity;
+        to.style.transform = `translate3d(${-shift}px,0,0)`;
         from.style.opacity = '';
+        from.style.transform = '';
       }
     } else slideViews(current, name);
   }
@@ -284,17 +289,24 @@ function showView(name: ViewName): void {
 }
 document.addEventListener(SHOW_VIEW, (e) => showView((e as CustomEvent<ViewName>).detail));
 // 下のメニューの丸：指でなぞって選べる・速さで伸びてぷよっと揺れる（2026-12-10。src/ui/navpill.ts）
-// なぞっているあいだは、ページの濃さを丸の位置で変える（項目のまん中で 1、隣との境目で 0.25。Claude のアプリのように）
-attachNavPill($('nav'), (b) => b.click(), undefined, haptic, (off) => {
+// なぞっているあいだは、指の位置でページを薄くして横にずらす（2026-12-10、ユーザーの指示）。
+// 項目のまん中で濃さ 1・ずれ 0、隣との境目で濃さ 0.1・ずれ 画面の 25%。指の動きにそのまま（ゆるい直線）
+const SWEEP_MIN = 0.1;
+const SWEEP_SHIFT = 0.25;
+function sweepStyle(v: HTMLElement, d: number): void {
+  v.style.opacity = (1 - (1 - SWEEP_MIN) * Math.abs(d)).toFixed(3);
+  v.style.transform = `translate3d(${(-d * SWEEP_SHIFT * v.clientWidth).toFixed(1)}px,0,0)`;
+}
+attachNavPill($('nav'), (b) => b.click(), undefined, haptic, (d) => {
   const v = document.querySelector<HTMLElement>('.view.active');
   if (!v) return;
-  if (off !== null) {
-    v.style.opacity = (1 - 0.75 * off).toFixed(3);
-    return;
-  }
-  const from = Number(v.style.opacity || 1);
+  if (d !== null) return sweepStyle(v, d);
+  // 指を離したら、なめらかに元へ
+  const from = { opacity: v.style.opacity || '1', transform: v.style.transform || 'none' };
   v.style.opacity = '';
-  if (from < 0.99 && typeof v.animate === 'function') v.animate([{ opacity: from }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+  v.style.transform = '';
+  if (typeof v.animate === 'function' && (from.opacity !== '1' || from.transform !== 'none'))
+    v.animate([from, { opacity: '1', transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
 });
 navButtons.forEach((b) => {
   b.onclick = () => {
