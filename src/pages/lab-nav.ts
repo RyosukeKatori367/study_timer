@@ -18,6 +18,7 @@ const SLIDERS: { key: keyof PillParams; name: string; low: string; high: string 
   { key: 'stretch', name: '伸び', low: '伸びない', high: '速いとよく伸びる' },
   { key: 'wobble', name: 'ぷよぷよ', low: 'ぴたっと止まる', high: 'よく揺れる' },
   { key: 'speed', name: 'ばねの速さ', low: 'ゆっくり', high: 'きびきび' },
+  { key: 'inertia', name: '慣性', low: '離したところで止まる', high: 'はじくと遠くまで滑る' },
 ];
 
 let pill: NavPill | null = null;

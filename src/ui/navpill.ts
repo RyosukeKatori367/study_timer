@@ -16,10 +16,12 @@ export interface PillParams {
   wobble: number;
   /** ばねの速さ 0〜1（離したあと、どれだけ速く戻るか） */
   speed: number;
+  /** 慣性 0〜1（はじいて離したとき、その勢いでどれだけ先の項目まで滑るか） */
+  inertia: number;
 }
 
 // 2026-12-10：ユーザーがラボで決めた値（磁力22・伸び13・ぷよぷよ0・ばねの速さ0）
-export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0.13, wobble: 0, speed: 0 };
+export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0.13, wobble: 0, speed: 0, inertia: 0.4 };
 const KEY = 'studytimer:navPill';
 
 export function readPillParams(): PillParams {
@@ -31,6 +33,7 @@ export function readPillParams(): PillParams {
       stretch: n(v.stretch, PILL_DEFAULTS.stretch),
       wobble: n(v.wobble, PILL_DEFAULTS.wobble),
       speed: n(v.speed, PILL_DEFAULTS.speed),
+      inertia: n(v.inertia, PILL_DEFAULTS.inertia),
     };
   } catch {
     return { ...PILL_DEFAULTS };
@@ -94,6 +97,16 @@ export function simulate(from: State, target: number, P: PillParams): State[] {
   }
   out.push({ x: target, v: 0, s: 1, sv: 0 });
   return out;
+}
+
+/**
+ * 慣性：指を離したところ px と、そのときの指の速さ v（px/秒）から、丸が滑っていく先を決める。
+ * ゆっくり離したら（速さが小さい）そのまま。はじいたら、勢いのぶん先へ（最大で項目2つぶん）
+ */
+export function fling(px: number, v: number, inertia: number, gap: number): number {
+  if (Math.abs(v) < 250 || inertia <= 0) return px;
+  const go = v * inertia * 0.2;
+  return px + Math.max(-gap * 2, Math.min(gap * 2, go));
 }
 
 export interface NavPill {
@@ -323,6 +336,7 @@ export function attachNavPill(
     const was = currentIndex();
     const i = nearest(px);
     down = { id: e.pointerId, x0: e.clientX, moved: false, was };
+    trail = [{ t: performance.now(), x: e.clientX }];
     dragging = true;
     opened = was;
     over = -1;
@@ -351,8 +365,21 @@ export function attachNavPill(
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(frame);
   };
+  /** 指の位置の記録（離したときの速さを出す。直近 0.1 秒ぶん） */
+  let trail: { t: number; x: number }[] = [];
+  const fingerSpeed = (t: number): number => {
+    const recent = trail.filter((p) => t - p.t < 100);
+    if (recent.length < 2) return 0;
+    const a = recent[0];
+    const b = recent[recent.length - 1];
+    if (t - b.t > 60 || b.t - a.t < 8) return 0; // 止めてから離した
+    return ((b.x - a.x) / (b.t - a.t)) * 1000;
+  };
   const onMove = (e: PointerEvent) => {
     if (!down || e.pointerId !== down.id) return;
+    const t = performance.now();
+    trail.push({ t, x: e.clientX });
+    if (trail.length > 12) trail.shift();
     if (!down.moved && Math.abs(e.clientX - down.x0) > 8) {
       down.moved = true;
       nav.classList.add('pill-sweep');
@@ -370,7 +397,9 @@ export function attachNavPill(
     if (d.moved) sweep(null);
     btns[near]?.classList.remove('pill-near');
     near = -1;
-    const i = nearest(e.clientX - navLeft);
+    // はじいたら、勢いのぶん先の項目へ滑っていく（丸は指の速さのまま、ばねで止まる）
+    const at = d.moved ? fling(e.clientX - navLeft, fingerSpeed(performance.now()), P.inertia, gap) : e.clientX - navLeft;
+    const i = nearest(at);
     const btn = btns[i];
     playTo(cs[i]);
     pill.style.opacity = '1';
