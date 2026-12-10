@@ -18,7 +18,8 @@ export interface PillParams {
   speed: number;
 }
 
-export const PILL_DEFAULTS: PillParams = { magnet: 0.55, stretch: 0.5, wobble: 0.5, speed: 0.5 };
+// 2026-12-10：ユーザーがラボで決めた値（磁力22・伸び13・ぷよぷよ0・ばねの速さ0）
+export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0.13, wobble: 0, speed: 0 };
 const KEY = 'studytimer:navPill';
 
 export function readPillParams(): PillParams {
