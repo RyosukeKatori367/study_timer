@@ -717,6 +717,8 @@ export function installSfx(): void {
       const el = (e.target as Element | null)?.closest<HTMLElement>('button, [role="button"], summary, input[type="checkbox"], select');
       if (!el || (el as HTMLButtonElement).disabled) return;
       if (el.closest('#run, #reveal, .fes-intro, .season-intro, [data-sfx="none"]')) return;
+      // 下のメニューを指で押したときは、丸（src/ui/navpill.ts）がタブを開くときに鳴らす（2回鳴らない）
+      if (e.isTrusted && (e as MouseEvent).detail > 0 && el.closest('nav.has-pill')) return;
       const kind = (el.dataset.sfx as UiSound | undefined) ?? (el.closest('nav') ? 'tab' : el.matches('input[type="checkbox"]') ? 'toggle' : 'tap');
       ui(kind);
     },

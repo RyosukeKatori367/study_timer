@@ -768,7 +768,7 @@ export function bindFesLateReward(root: HTMLElement, rerender: () => void): void
 // ---- いちばん上を流れる帯と、下のメニュー ----
 
 const FLAG_SVG =
-  '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4" /><path d="M5 4.5c2.5-1.5 5 1.5 7.5 0s5-1.5 6.5 0v8c-1.5-1.5-4-1.5-6.5 0s-5-1.5-7.5 0" /></svg>';
+  '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M5.2 21.2V4.4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" /><path d="M6.2 4.7c2.9-1.6 5.3-.3 7.5.5 2 .7 3.7 1 5.6-.3.5-.3 1.1 0 1.1.6v8.2c0 .4-.2.8-.6 1-2.4 1.5-4.5 1.2-6.6.4-2.1-.8-4.1-1.9-7 -.4Z" /></svg>';
 let homeSvg: string | null = null;
 
 function tickerText(f: Fes): string {

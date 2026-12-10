@@ -24,7 +24,7 @@ let pill: NavPill | null = null;
 export function navLabHtml(): string {
   const p = readPillParams();
   return `
-    <p class="lab-note">下のメニューを指で横になぞってみてください。丸が指についてきて、項目のまん中で少し吸い付きます。離すと近い項目に戻ります。押して切り替えても、速さで伸びてぷよっと揺れます。<br>ここで変えた値はこの端末に保存されて、アプリを開き直すと下のメニューに入ります</p>
+    <p class="lab-note">下のメニューを指で横になぞってみてください。指を置いたところへすぐ丸が来て、そのままついてきます。項目のまん中では少し吸い付いて、アイコンの上で少し止まるとそのタブが開きます。離すと近い項目に戻ります。押して切り替えても、速さで伸びてぷよっと揺れます。<br>ここで変えた値はこの端末に保存されて、アプリを開き直すと下のメニューに入ります</p>
     <div class="lab-nav-stage"><nav class="lab-nav" aria-label="ためしのメニュー">${ICONS.map(
       (d, i) =>
         `<button type="button" data-i="${i}"${i === 1 ? ' aria-current="page"' : ''} aria-label="${i + 1}つ目"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg></button>`,

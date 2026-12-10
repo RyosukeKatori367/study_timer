@@ -14461,7 +14461,15 @@ nav.has-pill button[aria-current='page'] {
 
 nav.has-pill button {
   z-index: 1;
-  transition: transform 0.18s ease;
+  color: #5c5c5c;
+  transition:
+    transform 0.18s ease,
+    color 0.15s ease;
+}
+
+nav.has-pill button[aria-current='page'],
+nav.pill-drag button.pill-near {
+  color: #111;
 }
 
 .nav-pill {
