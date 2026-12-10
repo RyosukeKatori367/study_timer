@@ -113,11 +113,10 @@ export function attachNavPill(
   /** タブが変わったとき、指を離した瞬間に呼ぶ（振動用。iPhone は指を離したときのイベントの中でしかふるえない） */
   tick: () => void = () => {},
   /**
-   * なぞっているあいだ毎フレーム：指が、今開いている項目のまん中からどれだけずれているか
-   * （-1〜1。±1 が隣との境目。右が＋。磁力はかけない＝指の動きそのまま）。
-   * 指を離したら null。ページの濃さと横のずれを指の位置で変えるのに使う（2026-12-10）
+   * なぞっているあいだ毎フレーム：指が今どの項目の位置にいるか（0＝いちばん左の項目のまん中、1＝その隣…。小数。
+   * 磁力はかけない＝指の動きそのまま）。指を離したら null。ページの濃さと横のずれを指の位置で変えるのに使う（2026-12-10）
    */
-  sweep: (d: number | null) => void = () => {},
+  sweep: (p: number | null) => void = () => {},
 ): NavPill {
   let P = params;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -282,7 +281,10 @@ export function attachNavPill(
       if (!sweepAt) sweepAt = t;
       const ramp = Math.min(1, (t - sweepAt) / 100);
       const cur = currentIndex();
-      if (cur >= 0) sweep(Math.max(-1, Math.min(1, (fx - cs[cur]) / (gap / 2))) * ramp);
+      if (cur >= 0) {
+        const p = Math.max(-0.4, Math.min(cs.length - 0.6, (fx - cs[0]) / gap));
+        sweep(cur + (p - cur) * ramp);
+      }
     }
     openIfOver(t);
     if (dragging) raf = requestAnimationFrame(frame);

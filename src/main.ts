@@ -253,17 +253,19 @@ function showView(name: ViewName): void {
   if (name !== current) {
     const from = document.querySelector<HTMLElement>(`.view[data-view="${current}"]`);
     if (document.querySelector('nav.pill-sweep')) {
-      // 下のメニューをなぞっている途中：時間のアニメーションはしない（濃さとずれは指の位置で決まる）
+      // 下のメニューをなぞっている途中：時間のアニメーションはしない（濃さとずれは指の位置で決まる）。
+      // 前のページは、境目の少し先までかすかに残す
       const to = document.querySelector<HTMLElement>(`.view[data-view="${name}"]`);
-      if (from && to) {
-        to.getAnimations().forEach((x) => x.cancel());
-        // 境目をこえたところ：次のページは反対側（ずれの向きが逆）から、同じ薄さで入る
-        const m = /translate3d\((-?[\d.]+)px/.exec(from.style.transform);
-        const shift = m ? Number(m[1]) : 0;
-        to.style.opacity = from.style.opacity;
-        to.style.transform = `translate3d(${-shift}px,0,0)`;
-        from.style.opacity = '';
-        from.style.transform = '';
+      to?.getAnimations().forEach((x) => x.cancel());
+      if (sweepGhost && sweepGhost.v === to) sweepGhost = null;
+      else releaseGhost();
+      if (from && from !== to) {
+        from.classList.add('leaving');
+        sweepGhost = { v: from, i: tabIndexOf(current) };
+      }
+      if (to) {
+        to.classList.remove('leaving');
+        to.style.opacity = '0';
       }
     } else slideViews(current, name);
   }
@@ -290,23 +292,67 @@ function showView(name: ViewName): void {
 document.addEventListener(SHOW_VIEW, (e) => showView((e as CustomEvent<ViewName>).detail));
 // 下のメニューの丸：指でなぞって選べる・速さで伸びてぷよっと揺れる（2026-12-10。src/ui/navpill.ts）
 // なぞっているあいだは、指の位置でページを薄くして横にずらす（2026-12-10、ユーザーの指示）。
-// 項目のまん中で濃さ 1・ずれ 0、隣との境目で濃さ 0.1・ずれ 画面の 25%。指の動きにそのまま（ゆるい直線）
-const SWEEP_MIN = 0.1;
-const SWEEP_SHIFT = 0.25;
-function sweepStyle(v: HTMLElement, d: number): void {
-  v.style.opacity = (1 - (1 - SWEEP_MIN) * Math.abs(d)).toFixed(3);
-  v.style.transform = `translate3d(${(-d * SWEEP_SHIFT * v.clientWidth).toFixed(1)}px,0,0)`;
+// - ずれ：項目のまん中で 0、隣との境目で画面の 12%（前のページは反対側へ、次のページは進む側から）
+// - 濃さ：ページのまん中からの距離 e（項目いくつぶん）で決める。境目（e＝0.5）をこえた少し先（e＝0.68）まで前のページがかすかに残り、
+//   その先で消える。次のページは境目から出てくる。濃さの変わり方は、入りが短く抜けが長いゆるいイーズ
+const SWEEP_SHIFT = 0.12;
+const SWEEP_FADE = 0.68;
+/** 3次ベジェのイーズ（CSS の cubic-bezier と同じ）。x → y */
+function bezier(x1: number, y1: number, x2: number, y2: number): (x: number) => number {
+  const bx = (t: number) => 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3;
+  const by = (t: number) => 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0;
+    let hi = 1;
+    for (let k = 0; k < 18; k++) {
+      const m = (lo + hi) / 2;
+      if (bx(m) < x) lo = m;
+      else hi = m;
+    }
+    return by((lo + hi) / 2);
+  };
 }
-attachNavPill($('nav'), (b) => b.click(), undefined, haptic, (d) => {
+const sweepEase = bezier(0.3, 0, 0.4, 1);
+/** その項目のページを、指の位置 p にあわせて描く。見えなくなったら false */
+function sweepPaint(v: HTMLElement, i: number, p: number): boolean {
+  const e = Math.abs(p - i);
+  const op = 1 - sweepEase(e / SWEEP_FADE);
+  v.style.opacity = op.toFixed(3);
+  v.style.transform = `translate3d(${(-(p - i) * 2 * SWEEP_SHIFT * v.clientWidth).toFixed(1)}px,0,0)`;
+  return op > 0.001;
+}
+/** なぞっている途中で切り替えたときの、前のページ（かすかに残す） */
+let sweepGhost: { v: HTMLElement; i: number } | null = null;
+function releaseGhost(fade = false): void {
+  const g = sweepGhost;
+  sweepGhost = null;
+  if (!g) return;
+  const done = () => {
+    g.v.classList.remove('leaving');
+    g.v.style.opacity = '';
+    g.v.style.transform = '';
+  };
+  if (!fade || typeof g.v.animate !== 'function') return done();
+  g.v.animate([{ opacity: g.v.style.opacity || '0' }, { opacity: '0' }], { duration: 120, easing: 'ease-out' }).onfinish = done;
+}
+const tabIndexOf = (name: ViewName) => TAB_ORDER.indexOf(litOf(name) as ViewName);
+attachNavPill($('nav'), (b) => b.click(), undefined, haptic, (p) => {
   const v = document.querySelector<HTMLElement>('.view.active');
   if (!v) return;
-  if (d !== null) return sweepStyle(v, d);
-  // 指を離したら、なめらかに元へ
+  if (p !== null) {
+    sweepPaint(v, tabIndexOf(current), p);
+    if (sweepGhost && !sweepPaint(sweepGhost.v, sweepGhost.i, p)) releaseGhost();
+    return;
+  }
+  // 指を離したら、なめらかに元へ（前のページは消す）
+  releaseGhost(true);
   const from = { opacity: v.style.opacity || '1', transform: v.style.transform || 'none' };
   v.style.opacity = '';
   v.style.transform = '';
   if (typeof v.animate === 'function' && (from.opacity !== '1' || from.transform !== 'none'))
-    v.animate([from, { opacity: '1', transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    v.animate([from, { opacity: '1', transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
 });
 navButtons.forEach((b) => {
   b.onclick = () => {
