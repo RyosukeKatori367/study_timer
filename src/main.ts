@@ -261,11 +261,12 @@ function showView(name: ViewName): void {
       else releaseGhost();
       if (from && from !== to) {
         from.classList.add('leaving');
-        sweepGhost = { v: from, i: tabIndexOf(current) };
+        sweepGhost = { v: from, i: tabIndexOf(current), cap: sweepCap(from) };
       }
       if (to) {
         to.classList.remove('leaving');
         to.style.opacity = '0';
+        sweepBorn = { v: to, t: performance.now() };
       }
     } else slideViews(current, name);
   }
@@ -315,16 +316,27 @@ function bezier(x1: number, y1: number, x2: number, y2: number): (x: number) => 
   };
 }
 const sweepEase = bezier(0.3, 0, 0.4, 1);
+/**
+ * なぞっている途中で開いたページは、開いてから 0.1 秒かけて濃くなれる上限をつける（2026-12-10、ユーザーの希望）。
+ * 端から端まで一気になぞったとき、通りすぎるだけのページがパッと濃く出てチカチカしないように
+ */
+const SWEEP_RISE = 100;
+let sweepBorn: { v: HTMLElement; t: number } | null = null;
+const sweepCap = (v: HTMLElement): number => {
+  if (!sweepBorn || sweepBorn.v !== v) return 1;
+  const k = Math.min(1, (performance.now() - sweepBorn.t) / SWEEP_RISE);
+  return 1 - (1 - k) * (1 - k); // はじめは速く、最後はゆっくり上限が上がる
+};
 /** その項目のページを、指の位置 p にあわせて描く。見えなくなったら false */
-function sweepPaint(v: HTMLElement, i: number, p: number): boolean {
+function sweepPaint(v: HTMLElement, i: number, p: number, cap = sweepCap(v)): boolean {
   const e = Math.abs(p - i);
-  const op = 1 - sweepEase(e / SWEEP_FADE);
+  const op = Math.min(1 - sweepEase(e / SWEEP_FADE), cap);
   v.style.opacity = op.toFixed(3);
   v.style.transform = `translate3d(${(-(p - i) * 2 * SWEEP_SHIFT * v.clientWidth).toFixed(1)}px,0,0)`;
   return op > 0.001;
 }
 /** なぞっている途中で切り替えたときの、前のページ（かすかに残す） */
-let sweepGhost: { v: HTMLElement; i: number } | null = null;
+let sweepGhost: { v: HTMLElement; i: number; cap: number } | null = null;
 function releaseGhost(fade = false): void {
   const g = sweepGhost;
   sweepGhost = null;
@@ -343,10 +355,11 @@ attachNavPill($('nav'), (b) => b.click(), undefined, haptic, (p) => {
   if (!v) return;
   if (p !== null) {
     sweepPaint(v, tabIndexOf(current), p);
-    if (sweepGhost && !sweepPaint(sweepGhost.v, sweepGhost.i, p)) releaseGhost();
+    if (sweepGhost && !sweepPaint(sweepGhost.v, sweepGhost.i, p, sweepGhost.cap)) releaseGhost();
     return;
   }
   // 指を離したら、なめらかに元へ（前のページは消す）
+  sweepBorn = null;
   releaseGhost(true);
   const from = { opacity: v.style.opacity || '1', transform: v.style.transform || 'none' };
   v.style.opacity = '';
