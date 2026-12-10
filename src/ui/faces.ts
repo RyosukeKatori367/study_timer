@@ -165,16 +165,32 @@ export function createFace(id: FaceId): Ring {
   }
 }
 
-/** 数字の見た目：デジタルは消えている部分（8）をうっすら、フリップは1文字ずつカードに */
+/** 数字の見た目：デジタルは消えている部分（8）をうっすら、フリップは「:」で区切った2桁ずつを1枚のカードに */
 export function bigHtml(face: FaceId, text: string, prev: string): string | null {
   if (face !== 'flip') return null;
-  return [...text]
-    .map((ch, i) => {
-      if (!/\d/.test(ch)) return `<span class="fsep">${ch}</span>`;
-      const changed = prev.length === text.length && prev[i] !== ch;
-      return `<span class="fcard${changed ? ' flip' : ''}">${ch}</span>`;
+  const now = flipGroups(text);
+  const old = flipGroups(prev);
+  const same = old.length === now.length;
+  const sign = text.startsWith('-') ? '<span class="fsign">−</span>' : '';
+  return sign + now
+    .map((g, i) => {
+      const o = same ? old[i] : g;
+      if (o === g) return `<span class="fcard"><b>${g}</b></span>`;
+      // めくれる：上半分（前の数字）が倒れて、下半分（新しい数字）が降りてくる
+      return (
+        `<span class="fcard"><b>${g}</b>` +
+        `<b class="fo">${o}</b><b class="ft">${o}</b><b class="fb">${g}</b></span>`
+      );
     })
     .join('');
+}
+
+/** "0:25:38" → ["00", "25", "38"]（1桁は 0 をつけて2桁に） */
+export function flipGroups(text: string): string[] {
+  return text
+    .split(/[^\d]+/)
+    .filter(Boolean)
+    .map((g) => g.padStart(2, '0'));
 }
 
 /** 見本（スタイルのページ）。25:00 で 3/4 くらい光らせる */

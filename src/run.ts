@@ -109,12 +109,27 @@ export function previewRun(mode: 'stopwatch' | 'timer'): void {
  * 「時間だけ」の計測画面（設定の計測画面。2026-12-10、ユーザーの希望）：ふだんは時間だけ大きく出して、
  * 画面をタップするとメニュー（見出し・情報・ボタン）が出る。4秒さわらなければ消える。止めているあいだは出しっぱなし
  */
+/** 時間だけの見た目（.zen）にするか：時間だけの設定で、メニューを出していない・止めていない。
+ *  切り替えは View Transition で、時間がまん中の大きい場所と、ふだんの場所のあいだをなめらかに動く */
+function syncZen(animate = true): void {
+  const zen = root.classList.contains('focus') && !root.classList.contains('menu') && !root.classList.contains('paused');
+  if (zen === root.classList.contains('zen')) return;
+  const go = () => root.classList.toggle('zen', zen);
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (animate && doc.startViewTransition && !root.hidden && !still) doc.startViewTransition(go);
+  else go();
+}
+
 function bindFocusMenu(): void {
   let timer = 0;
   let swallow = false;
   const hideLater = () => {
     clearTimeout(timer);
-    timer = window.setTimeout(() => root.classList.remove('menu'), 4000);
+    timer = window.setTimeout(() => {
+      root.classList.remove('menu');
+      syncZen();
+    }, 4000);
   };
   root.addEventListener(
     'pointerdown',
@@ -124,6 +139,7 @@ function bindFocusMenu(): void {
       if (!shown) {
         // 1回目のタップはメニューを出すだけ（下にあるボタンを押さない）
         root.classList.add('menu');
+        syncZen();
         hideLater();
         swallow = true;
         e.stopPropagation();
@@ -134,6 +150,7 @@ function bindFocusMenu(): void {
       if (onUi) return hideLater();
       if (root.classList.contains('paused')) return;
       root.classList.remove('menu');
+      syncZen();
       swallow = true;
     },
     true,
@@ -362,6 +379,7 @@ function show(): void {
   root.classList.toggle('noring', settings.faceRing === false);
   root.classList.toggle('focus', !!settings.runFocus);
   root.classList.remove('menu');
+  syncZen(false);
   root.style.setProperty('--face-scale', String(Math.min(1.8, Math.max(0.8, settings.faceScale || 1))));
   root.style.setProperty('--lap-rows', String(noNext || settings.lapRows <= 0 ? 0 : settings.lapRows));
   // 大きさを決めるときに引く高さ（終了条件の表・ポモドーロの教材）
@@ -580,6 +598,7 @@ function render(): void {
   setText(el.btnStop, running ? 'stop' : 'start');
   const ended = run.mode === 'timer' && !run.overrun && run.rang;
   root.classList.toggle('paused', !running && !ended);
+  syncZen();
   if (run.mode !== 'pomoCycle') renderLaps(run);
   el.lapTotal.classList.toggle('long', (el.lapTotal.textContent ?? '').length >= 8);
 }

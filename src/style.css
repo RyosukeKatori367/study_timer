@@ -6919,12 +6919,16 @@ button.ev-season {
   background: var(--red);
 }
 
-/* フリップ：1文字ずつカードがめくれる */
+/* フリップ：「:」で区切った2桁ずつを1枚のカードに（iPhone の時計のフリップのような見た目。src/ui/faces.ts の bigHtml） */
 [data-face='flip'] .big {
   display: flex;
   align-items: center;
-  gap: calc(var(--ring) * 0.012);
+  justify-content: center;
+  gap: 0.14em;
+  font-family: 'DIN Alternate', Bahnschrift, 'Roboto Condensed', system-ui, sans-serif;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 [data-face='flip'] .big,
@@ -6934,45 +6938,84 @@ button.ev-season {
 
 .fcard {
   position: relative;
-  display: inline-block;
-  min-width: 0.72em;
-  padding: 0.12em 0.06em;
-  border-radius: 0.12em;
-  background: linear-gradient(#262626 49.5%, #151515 50.5%);
-  box-shadow: 0 2px 0 #000, inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  text-align: center;
-  line-height: 1.1;
+  display: grid;
+  border-radius: 0.17em;
+  background: #1c1c1c;
+  color: #c8c8c8;
+  line-height: 1;
 }
 
+/* 数字の層（ふだんは1枚。めくれるときは、前の数字の下半分・上半分、新しい数字の下半分を重ねる） */
+.fcard > b {
+  grid-area: 1 / 1;
+  display: block;
+  padding: 0.17em 0.2em 0.13em;
+  border-radius: inherit;
+  font-weight: inherit;
+  text-align: center;
+}
+
+/* まん中の割れ目 */
 .fcard::after {
   content: '';
   position: absolute;
+  z-index: 1;
   left: 0;
   right: 0;
   top: 50%;
-  height: 1px;
-  background: rgba(0, 0, 0, 0.8);
+  height: max(1.5px, 0.025em);
+  transform: translateY(-50%);
+  background: #000;
 }
 
-.fcard.flip {
-  animation: fcard-flip 0.32s ease-out;
+.fcard > .fo,
+.fcard > .ft,
+.fcard > .fb {
+  background: #1c1c1c;
 }
 
-@keyframes fcard-flip {
-  0% {
-    transform: perspective(200px) rotateX(70deg);
-    filter: brightness(1.6);
+.fcard > .fo,
+.fcard > .fb {
+  clip-path: inset(50% 0 0 0);
+}
+
+.fcard > .ft {
+  clip-path: inset(0 0 50% 0);
+  transform-origin: 50% 50%;
+  animation: fcard-top 0.15s ease-in both;
+}
+
+.fcard > .fb {
+  transform-origin: 50% 50%;
+  animation: fcard-bottom 0.15s 0.15s ease-out both;
+}
+
+@keyframes fcard-top {
+  from {
+    transform: perspective(5em) rotateX(0deg);
   }
-  100% {
-    transform: none;
+  to {
+    transform: perspective(5em) rotateX(-90deg);
+    filter: brightness(0.5);
   }
 }
 
-.fsep {
-  opacity: 0.7;
+@keyframes fcard-bottom {
+  from {
+    transform: perspective(5em) rotateX(90deg);
+    filter: brightness(1.5);
+  }
+  to {
+    transform: perspective(5em) rotateX(0deg);
+  }
 }
 
-[data-face='flip'] .big.over .fcard {
+.fsign {
+  color: #c8c8c8;
+}
+
+[data-face='flip'] .big.over .fcard,
+[data-face='flip'] .big.over .fsign {
   color: var(--red);
 }
 
@@ -6992,8 +7035,13 @@ button.ev-season {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fcard.flip {
+  .fcard > .ft,
+  .fcard > .fb {
     animation: none;
+  }
+
+  .fcard > .ft {
+    visibility: hidden;
   }
 }
 
@@ -14581,16 +14629,21 @@ nav button svg {
   color: var(--muted);
 }
 
-/* ===== 計測画面：時間だけ（タップでメニュー。src/run.ts の bindFocusMenu。2026-12-10） ===== */
-/* 時間は画面のまん中に大きく。メニュー（ほかの部品）はその上に出たり消えたりする（時間の場所は動かない） */
-#run.focus {
+/* ===== 計測画面：時間だけ（タップでメニュー。src/run.ts の bindFocusMenu・syncZen。2026-12-10） ===== */
+/* .zen（メニューを出していない・止めていない）のときだけ、時間を画面のまん中に大きく。 */
+/* メニューを出すと、ふだんの並びにもどる（情報と時間が重ならない）。切り替えは View Transition で時間がなめらかに動く */
+#run.focus .ring-wrap {
+  view-transition-name: run-clock;
+}
+
+#run.zen {
   /* 時計の大きさ：画面の幅か高さの 62% の小さいほう × 大きさの設定 */
   --dig: calc(min(100cqw - 24px, 62cqh) * var(--face-scale, 1));
   --ring: min(var(--dig), calc(100cqw - 16px));
 }
 
 /* id を2回書いて、並びごとの .ring-wrap（grid-area・margin）より強くする */
-#run#run.focus .ring-wrap {
+#run#run.zen .ring-wrap {
   position: absolute;
   grid-area: auto;
   inset: 0;
@@ -14602,17 +14655,40 @@ nav button svg {
   justify-content: center;
   width: var(--ring);
   height: var(--ring);
-  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* 円を出さないときは、数字をもっと大きく */
 /* （大きさを上げても、画面の幅からはみ出さないところまで） */
-#run.focus.noring .big {
+#run.zen.noring .big {
   font-size: min(calc(var(--dig) * 0.32), calc((100cqw - 16px) / 2.8));
 }
 
-#run.focus.noring .big.long {
+#run.zen.noring .big.long {
   font-size: min(calc(var(--dig) * 0.25), calc((100cqw - 16px) / 3.8));
+}
+
+/* フリップ・縦の画面：カードを縦に積む（iPhone の時計のように） */
+#run#run.zen:not(.land)[data-face='flip'] .ring-wrap {
+  width: 100%;
+  height: 100%;
+}
+
+#run.zen:not(.land)[data-face='flip'] .ring-wrap > .ring {
+  display: none;
+}
+
+#run.zen:not(.land)[data-face='flip'] .big {
+  flex-direction: column;
+  gap: 0.2em;
+  font-size: min(calc((100cqw - 48px) * 0.3 * var(--face-scale, 1)), calc((100cqw - 32px) / 1.8), calc(80cqh / 3.4));
+}
+
+#run.zen:not(.land)[data-face='flip'] .big.long {
+  font-size: min(calc((100cqw - 48px) * 0.3 * var(--face-scale, 1)), calc((100cqw - 32px) / 1.8), calc(80cqh / 5));
+}
+
+#run.zen:not(.land)[data-face='flip'] .fcard > b {
+  padding: 0.2em 0.26em 0.16em;
 }
 
 /* 消すもの：見出し・情報・ボタン・ラップ・ポモドーロの教材・×（並びによっては箱が display: contents なので、中身も） */
@@ -14622,19 +14698,23 @@ nav button svg {
   transition: opacity 0.25s ease;
 }
 
-#run.focus:not(.menu):not(.paused) > :not(.ring-wrap):not(.awake-hint),
-#run.focus:not(.menu):not(.paused) .run-btns > *,
-#run.focus:not(.menu):not(.paused) .run-laps > * {
+#run.zen > :not(.ring-wrap):not(.awake-hint),
+#run.zen .run-btns > *,
+#run.zen .run-laps > * {
   opacity: 0;
   pointer-events: none;
 }
 
-/* メニューが出ているあいだは、時間を少し小さくして重ならないように */
-#run#run.focus.menu .ring-wrap,
-#run#run.focus.paused .ring-wrap {
-  transform: scale(0.8);
+#run.zen .sub {
+  opacity: 0.6;
 }
 
-#run.focus:not(.menu):not(.paused) .sub {
-  opacity: 0.6;
+::view-transition-group(run-clock) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
 }
