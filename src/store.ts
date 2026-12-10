@@ -57,6 +57,8 @@ export interface Settings {
   lapEstimate: 'average' | 'timer';
   /** finish は長押しで終わる（オフなら1回タップ） */
   finishHold: boolean;
+  /** 計測中は時間だけ出して、タップでメニュー（ボタン・情報）を出す（2026-12-10） */
+  runFocus: boolean;
   /** 計測画面の時計のまわりの円（文字盤によってはバー）を出すか（2026-12-08） */
   faceRing: boolean;
   /** lap を押したときに短い音を鳴らす */
@@ -167,6 +169,7 @@ const DEFAULTS: Settings = {
   lapAdvance: true,
   lapEstimate: 'average',
   finishHold: true,
+  runFocus: false,
   faceRing: true,
   lapSound: false,
   sfx: true,

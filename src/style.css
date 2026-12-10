@@ -14580,3 +14580,61 @@ nav button svg {
   font-size: 11px;
   color: var(--muted);
 }
+
+/* ===== 計測画面：時間だけ（タップでメニュー。src/run.ts の bindFocusMenu。2026-12-10） ===== */
+/* 時間は画面のまん中に大きく。メニュー（ほかの部品）はその上に出たり消えたりする（時間の場所は動かない） */
+#run.focus {
+  /* 時計の大きさ：画面の幅か高さの 62% の小さいほう × 大きさの設定 */
+  --dig: calc(min(100cqw - 24px, 62cqh) * var(--face-scale, 1));
+  --ring: min(var(--dig), calc(100cqw - 16px));
+}
+
+/* id を2回書いて、並びごとの .ring-wrap（grid-area・margin）より強くする */
+#run#run.focus .ring-wrap {
+  position: absolute;
+  grid-area: auto;
+  inset: 0;
+  margin: auto;
+  z-index: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ring);
+  height: var(--ring);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 円を出さないときは、数字をもっと大きく */
+/* （大きさを上げても、画面の幅からはみ出さないところまで） */
+#run.focus.noring .big {
+  font-size: min(calc(var(--dig) * 0.32), calc((100cqw - 16px) / 2.8));
+}
+
+#run.focus.noring .big.long {
+  font-size: min(calc(var(--dig) * 0.25), calc((100cqw - 16px) / 3.8));
+}
+
+/* 消すもの：見出し・情報・ボタン・ラップ・ポモドーロの教材・×（並びによっては箱が display: contents なので、中身も） */
+#run.focus > :not(.ring-wrap):not(.awake-hint),
+#run.focus .run-btns > *,
+#run.focus .run-laps > * {
+  transition: opacity 0.25s ease;
+}
+
+#run.focus:not(.menu):not(.paused) > :not(.ring-wrap):not(.awake-hint),
+#run.focus:not(.menu):not(.paused) .run-btns > *,
+#run.focus:not(.menu):not(.paused) .run-laps > * {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* メニューが出ているあいだは、時間を少し小さくして重ならないように */
+#run#run.focus.menu .ring-wrap,
+#run#run.focus.paused .ring-wrap {
+  transform: scale(0.8);
+}
+
+#run.focus:not(.menu):not(.paused) .sub {
+  opacity: 0.6;
+}

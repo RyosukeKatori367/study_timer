@@ -113,13 +113,17 @@ export function initRunCfgPage(view: HTMLElement, back: () => void, { embedded =
       ).join('')}</div>
 
       <div class="group-card rc-card">
+        <button type="button" class="row" role="switch" data-toggle="runFocus" aria-checked="${!!settings.runFocus}">
+          <span class="row-label">時間だけにする（タップでメニュー）</span><span class="switch" aria-hidden="true"></span>
+        </button>
+        <div class="row-note">計測中は時間だけを大きく出します。画面をタップすると、ボタンや残り時間が出てきて、4秒さわらなければ消えます（止めているあいだは出たまま）</div>
         <button type="button" class="row" role="switch" data-toggle="faceRing" aria-checked="${settings.faceRing !== false}">
           <span class="row-label">まわりの円・バーを出す</span><span class="switch" aria-hidden="true"></span>
         </button>
         <div class="row-note">オフにすると、時計の数字だけになります（残り時間や進み具合の円・バーを出しません）</div>
         <div class="row rc-scale">
           <span class="row-label">大きさ</span>
-          <span class="rc-range"><small>小</small><input type="range" min="80" max="140" step="5" value="${scale}" aria-label="文字盤の大きさ"><small>大</small><b>${scale}%</b></span>
+          <span class="rc-range"><small>小</small><input type="range" min="80" max="180" step="5" value="${scale}" aria-label="文字盤の大きさ"><small>大</small><b>${scale}%</b></span>
         </div>
       </div>
 
@@ -218,7 +222,7 @@ export function initRunCfgPage(view: HTMLElement, back: () => void, { embedded =
     });
     view.querySelectorAll<HTMLElement>('[data-toggle]').forEach((b) => {
       b.onclick = async () => {
-        const key = b.dataset.toggle as 'finishHold' | 'keepAwake' | 'tilt' | 'faceRing';
+        const key = b.dataset.toggle as 'finishHold' | 'keepAwake' | 'tilt' | 'faceRing' | 'runFocus';
         const on = !(settings[key] ?? true);
         if (key === 'tilt') {
           if (on && !(await enableTilt())) return toast('モーションセンサーを使えませんでした');

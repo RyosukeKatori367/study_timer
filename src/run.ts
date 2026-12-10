@@ -105,6 +105,51 @@ export function previewRun(mode: 'stopwatch' | 'timer'): void {
   show();
 }
 
+/**
+ * 「時間だけ」の計測画面（設定の計測画面。2026-12-10、ユーザーの希望）：ふだんは時間だけ大きく出して、
+ * 画面をタップするとメニュー（見出し・情報・ボタン）が出る。4秒さわらなければ消える。止めているあいだは出しっぱなし
+ */
+function bindFocusMenu(): void {
+  let timer = 0;
+  let swallow = false;
+  const hideLater = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => root.classList.remove('menu'), 4000);
+  };
+  root.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!root.classList.contains('focus')) return;
+      const shown = root.classList.contains('menu') || root.classList.contains('paused');
+      if (!shown) {
+        // 1回目のタップはメニューを出すだけ（下にあるボタンを押さない）
+        root.classList.add('menu');
+        hideLater();
+        swallow = true;
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
+      const onUi = (e.target as Element).closest('button, .lap-list, .run-info, .run-head, .pomo-mat');
+      if (onUi) return hideLater();
+      if (root.classList.contains('paused')) return;
+      root.classList.remove('menu');
+      swallow = true;
+    },
+    true,
+  );
+  root.addEventListener(
+    'click',
+    (e) => {
+      if (!swallow) return;
+      swallow = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
+}
+
 export function initRun(exit: () => void): void {
   onExit = exit;
   root = $('#run');
@@ -157,6 +202,7 @@ export function initRun(exit: () => void): void {
     // 常時点灯が外れているとき（アプリに戻った・開き直したとき。iOS は画面を触るまでかけ直せない）
     html(`<button type="button" class="awake-hint" hidden>画面が消えます・タップでつけたままに</button>`),
   );
+  bindFocusMenu();
   const awakeHint = root.querySelector<HTMLButtonElement>('.awake-hint')!;
   awakeHint.addEventListener('click', () => retryAwake());
   onAwakeBlocked((b) => {
@@ -314,7 +360,9 @@ function show(): void {
   root.classList.toggle('nolist', settings.lapRows <= 0);
   root.classList.toggle('hold', settings.finishHold);
   root.classList.toggle('noring', settings.faceRing === false);
-  root.style.setProperty('--face-scale', String(Math.min(1.4, Math.max(0.8, settings.faceScale || 1))));
+  root.classList.toggle('focus', !!settings.runFocus);
+  root.classList.remove('menu');
+  root.style.setProperty('--face-scale', String(Math.min(1.8, Math.max(0.8, settings.faceScale || 1))));
   root.style.setProperty('--lap-rows', String(noNext || settings.lapRows <= 0 ? 0 : settings.lapRows));
   // 大きさを決めるときに引く高さ（終了条件の表・ポモドーロの教材）
   root.style.setProperty('--info-h', el.info.hidden ? '0px' : '76px');
