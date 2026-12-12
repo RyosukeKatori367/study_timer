@@ -3,6 +3,7 @@
 import { api } from '../../cloud/api';
 import { openManual } from '../manual';
 import { showPhoto } from '../../ui/photo';
+import { watchGifs } from '../../ui/gifplay';
 import { count, one, range as numRange, unitById, type Unit } from '../../units';
 import { bannerHtml, paintBanners } from '../banner';
 import { rankKeys, type Group, type Member } from '../../cloud/groups';
@@ -117,8 +118,10 @@ export function postHtml(p: Post, ctx: PostCtx, opt: { detail?: boolean } = {}):
       ${p.lapMs?.length ? lapChart(p.lapMs, unitById(p.laps?.u)) : ''}
       ${
         p.photo
-          ? `<button type="button" class="post-photo" data-photo aria-label="写真を大きく見る" style="aspect-ratio:${p.photo.w} / ${p.photo.h}">
-              <img src="${esc(p.photo.t)}" alt="" loading="lazy" decoding="async"></button>`
+          ? `<button type="button" class="post-photo" data-photo aria-label="${p.photo.g ? 'GIF' : '写真'}を大きく見る" style="aspect-ratio:${p.photo.w} / ${p.photo.h}">
+              <img src="${esc(p.photo.t)}" alt="" loading="lazy" decoding="async"${
+                p.photo.g ? ` data-gif="${esc(p.id)}" data-still="${esc(p.photo.t)}"` : ''
+              }>${p.photo.g ? '<span class="gif-badge">GIF</span>' : ''}</button>`
           : ''
       }
       ${opt.detail && likers.length ? `<div class="like-names">♥ ${esc(likeNames(likers))}</div>` : ''}
@@ -127,6 +130,7 @@ export function postHtml(p: Post, ctx: PostCtx, opt: { detail?: boolean } = {}):
 
 /** 投稿のボタン（いいね・返信・メニュー）。どの画面でも同じ動き */
 export function bindPosts(root: HTMLElement, nav: Nav, ctx: PostCtx, find: (pid: string) => Post | undefined): void {
+  watchGifs(root, ctx.gid, (pid) => api.getPostPhoto(ctx.gid, pid));
   root.addEventListener('click', async (e) => {
     const t = e.target as HTMLElement;
     const art = t.closest<HTMLElement>('[data-pid]');

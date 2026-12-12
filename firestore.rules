@@ -287,7 +287,9 @@ service cloud.firestore {
           // 写真（1枚）：タイムラインに出す小さい版。大きい版は photo/full に分けて入れる
           && (!('photo' in request.resource.data)
               || (request.resource.data.photo is map
-                  && request.resource.data.photo.keys().hasOnly(['t', 'w', 'h'])
+                  && request.resource.data.photo.keys().hasOnly(['t', 'w', 'h', 'g'])
+                  // g：GIF のしるし（大きい版が GIF。2026-12-13）
+                  && (!('g' in request.resource.data.photo) || request.resource.data.photo.g == true)
                   && request.resource.data.photo.t is string
                   && request.resource.data.photo.t.size() <= 120000
                   && request.resource.data.photo.t.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
@@ -327,8 +329,11 @@ service cloud.firestore {
             && getAfter(postPath(gid, pid)).data.uid == me()
             && request.resource.data.keys().hasOnly(['d'])
             && request.resource.data.d is string
-            && request.resource.data.d.size() <= 450000
-            && request.resource.data.d.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$');
+            // JPEG は 45万字まで。GIF（2026-12-13）は文書の上限 1MB に収まる 100万字まで
+            && ((request.resource.data.d.size() <= 450000
+                 && request.resource.data.d.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+                || (request.resource.data.d.size() <= 1000000
+                    && request.resource.data.d.matches('^data:image/gif;base64,[A-Za-z0-9+/=]+$')));
           // 投稿と一緒に消す（投稿した本人か、グループの作成者）
           allow delete: if signedIn()
             && (get(postPath(gid, pid)).data.uid == me() || get(groupPath(gid)).data.ownerId == me());

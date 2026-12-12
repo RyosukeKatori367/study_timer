@@ -11,6 +11,8 @@ export interface PhotoData {
   /** 大きい版の幅と高さ */
   w: number;
   h: number;
+  /** GIF（大きい版が GIF、小さい版は最初のこまの JPEG。タイムラインで動く） */
+  gif?: boolean;
 }
 
 export const THUMB_SIDE = 640;
@@ -65,8 +67,14 @@ function encode(img: HTMLImageElement, side: number, max: number): { url: string
 export async function preparePhoto(file: File): Promise<PhotoData> {
   if (!file.type.startsWith('image/')) throw new Error('画像を選んでください');
   const img = await loadImage(file);
-  const full = encode(img, FULL_SIDE, FULL_MAX);
   const thumb = encode(img, THUMB_SIDE, THUMB_MAX);
+  if (file.type === 'image/gif') {
+    const { prepareGif } = await import('./gif');
+    const full = await prepareGif(file);
+    const { w, h } = fitSize(img.naturalWidth, img.naturalHeight, FULL_SIDE);
+    return { thumb: thumb.url, full, w, h, gif: true };
+  }
+  const full = encode(img, FULL_SIDE, FULL_MAX);
   return { thumb: thumb.url, full: full.url, w: full.w, h: full.h };
 }
 

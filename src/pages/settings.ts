@@ -23,7 +23,7 @@ import { RUNCFG_EMBED_SHOW, initRunCfgPage } from './runcfg';
 import { onSwipe } from '../ui/swipetabs';
 import { ui } from '../sfx';
 
-type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence' | 'lightRun' | 'gachaFx';
+type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence' | 'lightRun' | 'gachaFx' | 'gifAuto';
 
 interface ToggleRow {
   kind: 'toggle';
@@ -205,6 +205,7 @@ const GROUPS: Group[] = [
       },
       { kind: 'toggle', key: 'bgAnim', label: '背景のアニメーション（SR以上のテーマなど）' },
       { kind: 'toggle', key: 'gachaFx', label: 'ガチャの動画と演出（オフにするとすぐ結果）' },
+      { kind: 'toggle', key: 'gifAuto', label: 'タイムラインの GIF を自動で再生', note: 'オフにすると、押して大きくしたときだけ動きます' },
     ],
   },
   {

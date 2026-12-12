@@ -125,7 +125,7 @@ function show(s: Session, prefs: PostPrefs, groups: { id: string; name: string; 
         <div class="field">
           <span class="field-label">写真（1枚・なくてもいい）</span>
           <div class="compose-photo" data-photo-box>
-            <button type="button" class="btn dark small" data-photo-add>＋ 写真を添える</button>
+            <button type="button" class="btn dark small" data-photo-add>＋ 写真・GIF を添える</button>
           </div>
           <input type="file" accept="image/*" hidden data-photo-file>
         </div>
@@ -172,8 +172,8 @@ function show(s: Session, prefs: PostPrefs, groups: { id: string; name: string; 
   const file = $<HTMLInputElement>('[data-photo-file]', host);
   const renderPhoto = () => {
     photoBox.innerHTML = photo
-      ? `<div class="compose-photo-prev"><img src="${photo.thumb}" alt="添える写真"><button type="button" class="photo-del" data-photo-del aria-label="写真をやめる">×</button></div>`
-      : `<button type="button" class="btn dark small" data-photo-add>＋ 写真を添える</button>`;
+      ? `<div class="compose-photo-prev"><img src="${photo.gif ? photo.full : photo.thumb}" alt="添える写真"><button type="button" class="photo-del" data-photo-del aria-label="写真をやめる">×</button></div>`
+      : `<button type="button" class="btn dark small" data-photo-add>＋ 写真・GIF を添える</button>`;
     photoBox.querySelector<HTMLElement>('[data-photo-add]')?.addEventListener('click', () => file.click());
     photoBox.querySelector<HTMLElement>('[data-photo-del]')?.addEventListener('click', () => {
       photo = null;

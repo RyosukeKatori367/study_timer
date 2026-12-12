@@ -59,7 +59,7 @@ export async function createPost(
   for (const { ref } of refs) {
     batch.set(ref, {
       ...body,
-      ...(withPhoto ? { photo: { t: photo.thumb, w: photo.w, h: photo.h } } : {}),
+      ...(withPhoto ? { photo: { t: photo.thumb, w: photo.w, h: photo.h, ...(photo.gif ? { g: true } : {}) } } : {}),
       ...(copies ? { copies } : {}),
       uid,
       name: p.name,

@@ -57,6 +57,8 @@ export interface Settings {
   lapEstimate: 'average' | 'timer';
   /** finish は長押しで終わる（オフなら1回タップ） */
   finishHold: boolean;
+  /** タイムラインの GIF を、画面に入ったら自動で再生する（2026-12-13） */
+  gifAuto: boolean;
   /** 計測中は時間だけ出して、タップでメニュー（ボタン・情報）を出す（2026-12-10） */
   runFocus: boolean;
   /** 計測画面の時計のまわりの円（文字盤によってはバー）を出すか（2026-12-08） */
@@ -170,6 +172,7 @@ const DEFAULTS: Settings = {
   lapEstimate: 'average',
   finishHold: true,
   runFocus: false,
+  gifAuto: true,
   faceRing: true,
   lapSound: false,
   sfx: true,
