@@ -46,6 +46,7 @@ import { onStoreChange, requestPersistence } from './store';
 import { armTilt } from './tilt';
 import { attachNavPill } from './ui/navpill';
 import { haptic } from './ui/haptic';
+import { installNavIcons } from './ui/navicons';
 import { $, html } from './ui/dom';
 import { toast } from './ui/toast';
 
@@ -249,27 +250,9 @@ function slideViews(from: ViewName, to: ViewName): void {
   }
 }
 
-function showView(name: ViewName): void {
-  if (name !== current) {
-    const from = document.querySelector<HTMLElement>(`.view[data-view="${current}"]`);
-    if (document.querySelector('nav.pill-sweep')) {
-      // 下のメニューをなぞっている途中：時間のアニメーションはしない（濃さとずれは指の位置で決まる）。
-      // 前のページは、境目の少し先までかすかに残す
-      const to = document.querySelector<HTMLElement>(`.view[data-view="${name}"]`);
-      to?.getAnimations().forEach((x) => x.cancel());
-      if (sweepGhost && sweepGhost.v === to) sweepGhost = null;
-      else releaseGhost();
-      if (from && from !== to) {
-        from.classList.add('leaving');
-        sweepGhost = { v: from, i: tabIndexOf(current), cap: sweepCap(from) };
-      }
-      if (to) {
-        to.classList.remove('leaving');
-        to.style.opacity = '0';
-        sweepBorn = { v: to, t: performance.now() };
-      }
-    } else slideViews(current, name);
-  }
+/** quiet：切り替えのアニメーションをしない（下のメニューをなぞって離したとき。見本から入れかえる動きは呼ぶ側） */
+function showView(name: ViewName, quiet = false): void {
+  if (name !== current && !quiet) slideViews(current, name);
   current = name;
   if (TABS.includes(name)) lastTab = name;
   updateBadges(); // 左上のメニューの赤い点なども、開くたびに見直す
@@ -344,6 +327,12 @@ function releaseGhost(fade = false): void {
   if (!g) return;
   const done = () => {
     g.v.classList.remove('leaving');
+    if (g.v.classList.contains('view-ph')) g.v.classList.remove('on');
+    // 元のページは、なぞっているあいだは隠したまま
+    else if (drag && g.v === drag.originEl) {
+      g.v.style.opacity = '0';
+      return;
+    }
     g.v.style.opacity = '';
     g.v.style.transform = '';
   };
@@ -351,23 +340,102 @@ function releaseGhost(fade = false): void {
   g.v.animate([{ opacity: g.v.style.opacity || '0' }, { opacity: '0' }], { duration: 120, easing: 'ease-out' }).onfinish = done;
 }
 const tabIndexOf = (name: ViewName) => TAB_ORDER.indexOf(litOf(name) as ViewName);
-attachNavPill($('nav'), (b) => b.click(), undefined, haptic, (p) => {
-  const v = document.querySelector<HTMLElement>('.view.active');
-  if (!v) return;
-  if (p !== null) {
-    sweepPaint(v, tabIndexOf(current), p);
-    if (sweepGhost && !sweepPaint(sweepGhost.v, sweepGhost.i, p, sweepGhost.cap)) releaseGhost();
-    return;
+// ---- なぞっているあいだの見本（2026-12-13、ユーザーの希望。Claude のアプリのように） ----
+// なぞり始めたタブ以外は、本物のページを開かずに「アイコンだけの見本」を出す
+// （一気になぞってもチカチカしない・通りすぎるだけの重いページを作らない）。
+// 指を離したところのタブを、そこで本当に開く（見本と同じ濃さ・位置から、本物のページに入れかわる）
+interface Drag {
+  origin: ViewName;
+  originEl: HTMLElement;
+  shown: ViewName;
+  el: HTMLElement;
+}
+let drag: Drag | null = null;
+const placeholders = new Map<ViewName, HTMLElement>();
+function placeholder(name: ViewName): HTMLElement {
+  let el = placeholders.get(name);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'view-ph';
+    el.setAttribute('aria-hidden', 'true');
+    document.querySelector('.views')!.append(el);
+    placeholders.set(name, el);
   }
-  // 指を離したら、なめらかに元へ（前のページは消す）
+  // アイコンはそのときのもの（フェスの旗など）。動きと id は外す
+  const icon = document.querySelector(`nav button[data-view="${name}"] .ni-fill`)?.cloneNode(true) as SVGElement | undefined;
+  const box = document.createElement('span');
+  box.className = 'ph-icon';
+  if (icon) {
+    icon.querySelectorAll('[data-play]').forEach((a) => a.remove());
+    icon.removeAttribute('class');
+    box.append(icon);
+  }
+  el.replaceChildren(box);
+  return el;
+}
+function previewTab(name: ViewName): void {
+  if (!drag || name === drag.shown) return;
+  const el = name === drag.origin ? drag.originEl : placeholder(name);
+  if (sweepGhost && sweepGhost.v === el) sweepGhost = null;
+  else releaseGhost();
+  const prev = drag.el;
+  prev.classList.add('leaving');
+  sweepGhost = { v: prev, i: tabIndexOf(drag.shown), cap: sweepCap(prev) };
+  el.getAnimations().forEach((x) => x.cancel());
+  el.classList.remove('leaving');
+  el.classList.add('on');
+  el.style.opacity = '0';
+  sweepBorn = { v: el, t: performance.now() };
+  drag.shown = name;
+  drag.el = el;
+}
+function finishDrag(): void {
+  const d = drag;
+  drag = null;
   sweepBorn = null;
+  if (!d) return;
   releaseGhost(true);
-  const from = { opacity: v.style.opacity || '1', transform: v.style.transform || 'none' };
+  const from = { opacity: d.el.style.opacity || '1', transform: d.el.style.transform || 'none' };
+  const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  let v: HTMLElement | null = d.originEl;
+  if (d.shown !== d.origin) {
+    // 見本を消して、本物のページをその濃さ・位置から出す
+    d.el.classList.remove('on');
+    d.el.style.opacity = '';
+    d.el.style.transform = '';
+    d.originEl.style.opacity = '';
+    d.originEl.style.transform = '';
+    showView(d.shown, true);
+    v = document.querySelector<HTMLElement>('.view.active');
+  }
+  if (!v) return;
   v.style.opacity = '';
   v.style.transform = '';
   if (typeof v.animate === 'function' && (from.opacity !== '1' || from.transform !== 'none'))
-    v.animate([from, { opacity: '1', transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
-});
+    v.animate([from, { opacity: '1', transform: 'none' }], { duration: 240, easing: ease });
+}
+const navEl = $('nav');
+attachNavPill(
+  navEl,
+  (b) => {
+    // なぞっているあいだは見本だけ。押したとき・離したあとは本物
+    if (drag && navEl.classList.contains('pill-sweep')) previewTab(b.dataset.view as ViewName);
+    else b.click();
+  },
+  undefined,
+  haptic,
+  (p) => {
+    if (p === null) return finishDrag();
+    if (!drag) {
+      const el = document.querySelector<HTMLElement>('.view.active');
+      if (!el) return;
+      drag = { origin: current, originEl: el, shown: current, el };
+    }
+    sweepPaint(drag.el, tabIndexOf(drag.shown), p);
+    if (sweepGhost && !sweepPaint(sweepGhost.v, sweepGhost.i, p, sweepGhost.cap)) releaseGhost();
+  },
+);
+installNavIcons(navEl);
 navButtons.forEach((b) => {
   b.onclick = () => {
     const to = b.dataset.view as ViewName;

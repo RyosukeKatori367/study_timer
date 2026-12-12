@@ -14787,3 +14787,77 @@ nav.has-pill button[aria-current='page'] .ni {
     animation: none;
   }
 }
+
+/* 自分の動きがあるアイコン（時計・グループ・旗。src/ui/navicons.ts）は「ぽん」をしない */
+nav.has-pill button[aria-current='page'] .ni:has([data-play]) {
+  animation: none;
+}
+
+/* 下のメニューをなぞっているあいだの見本（なぞり始めたタブ以外は、アイコンだけ。src/main.ts の previewTab。2026-12-13） */
+.view-ph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.view-ph.on,
+.view-ph.leaving {
+  visibility: visible;
+}
+
+.ph-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #262626;
+  color: #8c8c8c;
+}
+
+.ph-icon svg {
+  width: 32px;
+  height: 32px;
+}
+
+/* なぞっているあいだ、丸の上に出る項目の名前（src/ui/navpill.ts） */
+.nav-tip {
+  position: absolute;
+  left: 0;
+  z-index: 5;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  transition: opacity 0.15s ease;
+}
+
+.nav-tip.on {
+  opacity: 1;
+}
+
+/* なぞっているあいだは、丸の下の項目だけ塗りつぶし（なぞり始めたタブも、丸がいなければ線に） */
+nav.pill-sweep button .ni-fill {
+  opacity: 0;
+}
+
+nav.pill-sweep button .ni-line {
+  opacity: 1;
+}
+
+nav.pill-sweep button.pill-near .ni-fill {
+  opacity: 1;
+}
+
+nav.pill-sweep button.pill-near .ni-line {
+  opacity: 0;
+}

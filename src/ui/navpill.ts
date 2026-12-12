@@ -21,8 +21,8 @@ export interface PillParams {
   speed: number;
 }
 
-// 2026-12-10：ユーザーがラボで決めた値（磁力22・ばねの速さ0）。2026-12-13：伸び・ぷよぷよ・慣性は全員 0（ユーザーの指示）
-export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0, wobble: 0, speed: 0 };
+// 2026-12-10：ユーザーがラボで決めた値（磁力22・ばねの速さ0）。2026-12-13：ぷよぷよ・慣性は全員 0、伸びは 10（ユーザーの指示）
+export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0.1, wobble: 0, speed: 0 };
 
 /**
  * 磁力：項目のまん中からのずれ d（-1〜1、±1 が隣との境目）を、丸の位置のずれに変える。
@@ -204,6 +204,31 @@ export function attachNavPill(
     };
   };
 
+  // ---- なぞっているあいだ、丸の上に今の項目の名前（Claude のアプリのように。2026-12-13） ----
+  const host = nav.parentElement;
+  const tip = document.createElement('span');
+  tip.className = 'nav-tip';
+  tip.setAttribute('aria-hidden', 'true');
+  if (host) {
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.append(tip);
+  }
+  let tipFor = -1;
+  const tipAt = (x: number) => {
+    const i = nearest(x);
+    if (i !== tipFor) {
+      tipFor = i;
+      tip.textContent = (btns[i]?.getAttribute('aria-label') ?? '').replace(/（.*$/, ''); // 「（受け取れるものがあります）」などは出さない
+    }
+    tip.style.top = `${nav.offsetTop - 46}px`;
+    tip.style.transform = `translate3d(${(nav.offsetLeft + x).toFixed(1)}px,0,0) translateX(-50%)`;
+    tip.classList.add('on');
+  };
+  const tipOff = () => {
+    tip.classList.remove('on');
+    tipFor = -1;
+  };
+
   // ---- 指についてくる（なぞっているあいだだけ JS で毎フレーム） ----
   let dragging = false;
   let finger = 0; // 磁力をかけた、丸の行き先
@@ -261,10 +286,12 @@ export function attachNavPill(
     if (i === opened || t - overSince < DWELL) return;
     opened = i;
     const btn = btns[i];
-    if (!btn || btn.getAttribute('aria-current') === 'page') return;
+    // なぞっているあいだは、今のタブ（なぞり始めたタブ）に戻ってきたときも知らせる（main は見本から元のページに戻す）
+    if (!btn || (btn.getAttribute('aria-current') === 'page' && !down?.moved)) return;
     clearTimeout(openTimer);
+    const sweeping = !!down?.moved;
     openTimer = window.setTimeout(() => {
-      if (btn.getAttribute('aria-current') !== 'page') select(btn);
+      if (sweeping || btn.getAttribute('aria-current') !== 'page') select(btn);
     }, 0);
   };
   const frame = (t: number) => {
@@ -281,6 +308,7 @@ export function attachNavPill(
     const off = Math.min(1, Math.abs(state.x - cs[nearest(state.x)]) / (gap / 2));
     pill.style.opacity = (1 - 0.55 * off * off).toFixed(3);
     if (down?.moved) {
+      tipAt(state.x);
       // なぞり始めは 0.1 秒かけて効かせる（指を項目のまん中以外に置いたときに、ページがいきなり薄くならないように）
       if (!sweepAt) sweepAt = t;
       const ramp = Math.min(1, (t - sweepAt) / 100);
@@ -386,13 +414,20 @@ export function attachNavPill(
     dragging = false;
     lastPointerAt = performance.now();
     cancelAnimationFrame(raf);
+    const i = releaseIndex(d, e.clientX);
+    const btn = btns[i];
+    if (d.moved) {
+      // なぞったとき：指を離したところの項目を、なぞっている扱いのまま選んでから終える
+      // （main 側は、なぞっているあいだは「見本」だけ出して、離したときに本物のページを開く。2026-12-13）
+      clearTimeout(openTimer);
+      if (btn && i !== opened) select(btn);
+      opened = i;
+    }
     nav.classList.remove('pill-drag', 'pill-sweep');
+    tipOff();
     if (d.moved) sweep(null);
     btns[near]?.classList.remove('pill-near');
     near = -1;
-    // はじいたら、勢いのぶん先の項目へ滑っていく（丸は指の速さのまま、ばねで止まる）
-    const i = releaseIndex(d, e.clientX);
-    const btn = btns[i];
     playTo(cs[i]);
     pill.style.opacity = '1';
     // タブが変わったら、指を離した瞬間にふるわせる（iPhone は touchend の中で）
@@ -403,7 +438,7 @@ export function attachNavPill(
     hapticDone = false;
     if (!btn) return;
     if (btn.getAttribute('aria-current') !== 'page') {
-      if (i !== opened) {
+      if (!d.moved && i !== opened) {
         clearTimeout(openTimer);
         requestAnimationFrame(() => window.setTimeout(() => btn.getAttribute('aria-current') !== 'page' && select(btn), 0));
       }
@@ -452,6 +487,7 @@ export function attachNavPill(
       nav.removeEventListener('pointerup', onUp);
       nav.removeEventListener('pointercancel', onUp);
       nav.removeEventListener('click', onClick, true);
+      tip.remove();
       nav.removeEventListener('touchend', onTouchEnd);
       nav.removeEventListener('touchcancel', onTouchEnd);
       pill.remove();
