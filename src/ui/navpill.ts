@@ -278,6 +278,7 @@ export function attachNavPill(
   let over = -1;
   let overSince = 0;
   const openIfOver = (t: number) => {
+    if (!down?.moved) return; // 押しただけのあいだは開かない（離したときに開く）
     const i = nearest(state.x);
     if (i !== over) {
       over = i;
@@ -385,16 +386,9 @@ export function attachNavPill(
     fx = px;
     fv = 0;
     sweepAt = 0;
-    if (i !== was) {
-      fadeInAt(finger);
-      // 押したところのタブは、すぐ開く（丸を出してから）
-      opened = i;
-      const btn = btns[i];
-      requestAnimationFrame(() => {
-        clearTimeout(openTimer);
-        openTimer = window.setTimeout(() => btn && btn.getAttribute('aria-current') !== 'page' && select(btn), 0);
-      });
-    }
+    // ほかのタブに指を置いたら、丸だけそこに出す。開くのは指を離したとき（2026-12-13、ユーザーの希望。
+    // 前は押した瞬間に開いていたが、なぞると見本になるので、一瞬だけ本物が開いてしまっていた）
+    if (i !== was) fadeInAt(finger);
     last = performance.now();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(frame);

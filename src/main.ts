@@ -417,15 +417,6 @@ function finishDrag(): void {
     v.animate([from, { opacity: '1', transform: 'none' }], { duration: 240, easing: ease });
 }
 const navEl = $('nav');
-/** 下のメニューに指を置いた瞬間に開いていたページ（なぞったときの「元のタブ」） */
-let downView: ViewName | null = null;
-document.addEventListener(
-  'pointerdown',
-  (e) => {
-    if (navEl.contains(e.target as Node)) downView = current;
-  },
-  true,
-);
 attachNavPill(
   navEl,
   (b) => {
@@ -438,18 +429,10 @@ attachNavPill(
   (p) => {
     if (p === null) return finishDrag();
     if (!drag) {
-      // 元のタブ＝なぞり始めた時点で開いていたタブ（指を置いたタブではなく。2026-12-13、ユーザーの希望）。
-      // ほかのタブに指を置くと、押した瞬間にそのタブを開いているので、なぞり始めたら元のタブに戻して、押したタブは見本にする
-      const origin = downView ?? current;
-      const touched = current;
-      if (touched !== origin) {
-        document.querySelectorAll<HTMLElement>('.view').forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
-        showView(origin, true);
-      }
+      // 元のタブ＝なぞり始めた時点で開いていたタブ（ほかのタブに指を置いても、離すまでは開かないので今のタブ）
       const el = document.querySelector<HTMLElement>('.view.active');
       if (!el) return;
-      drag = { origin, originEl: el, shown: origin, el };
-      if (touched !== origin) previewTab(touched);
+      drag = { origin: current, originEl: el, shown: current, el };
     }
     sweepPaint(drag.el, tabIndexOf(drag.shown), p);
     if (sweepGhost && !sweepPaint(sweepGhost.v, sweepGhost.i, p, sweepGhost.cap)) releaseGhost();
