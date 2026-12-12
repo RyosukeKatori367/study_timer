@@ -304,12 +304,12 @@ const sweepEase = bezier(0.3, 0, 0.4, 1);
  * 2026-12-13 に 0.1 秒 → 0.25 秒、はじめをもっと暗く）。
  * 端から端まで一気になぞったとき、通りすぎるだけのページがパッと濃く出てチカチカしないように
  */
-const SWEEP_RISE = 250;
+const SWEEP_RISE = 60; // 2026-12-13：見本（アイコンだけ）になったので、上限はほぼなし（0.25 秒 → 0.06 秒）
 let sweepBorn: { v: HTMLElement; t: number } | null = null;
 const sweepCap = (v: HTMLElement): number => {
   if (!sweepBorn || sweepBorn.v !== v) return 1;
   const k = Math.min(1, (performance.now() - sweepBorn.t) / SWEEP_RISE);
-  return k * k; // はじめはゆっくり（暗いまま）、あとで上がる。0.1 秒で 16%、0.18 秒で 52%
+  return k;
 };
 /** その項目のページを、指の位置 p にあわせて描く。見えなくなったら false */
 function sweepPaint(v: HTMLElement, i: number, p: number, cap = sweepCap(v)): boolean {

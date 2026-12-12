@@ -14789,7 +14789,7 @@ nav.has-pill button[aria-current='page'] .ni {
 }
 
 /* 自分の動きがあるアイコン（時計・グループ・旗。src/ui/navicons.ts）は「ぽん」をしない */
-nav.has-pill button[aria-current='page'] .ni:has([data-play]) {
+nav.has-pill button[aria-current='page'] .ni:has([data-play], [data-play-js]) {
   animation: none;
 }
 
