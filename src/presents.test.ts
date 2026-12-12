@@ -107,12 +107,16 @@ describe('下のメニューの丸の磁力（2026-12-10）', () => {
     expect(Math.abs(magnetize(0.5, 0.8))).toBeLessThan(0.2);
   });
 
-  it('慣性：ゆっくり離したらそのまま、はじいたら勢いのぶん先へ（最大で項目2つぶん）', async () => {
-    const { fling } = await import('./ui/navpill');
-    expect(fling(100, 100, 0.4, 60)).toBe(100);
-    expect(fling(100, 1000, 0, 60)).toBe(100);
-    expect(fling(100, 1000, 0.4, 60)).toBeCloseTo(180);
-    expect(fling(100, -1000, 0.4, 60)).toBeCloseTo(20);
-    expect(fling(100, 9000, 1, 60)).toBe(220);
+  it('離したあとは減速するだけ：行き先を通りすぎない', async () => {
+    const { simulate, settleVelocity, PILL_DEFAULTS } = await import('./ui/navpill');
+    // 行き先（0）に向かって速くはじいた → 通りすぎない
+    const fast = simulate({ x: 30, v: -3000, s: 1, sv: 0 }, 0, PILL_DEFAULTS);
+    expect(Math.min(...fast.map((f) => f.x))).toBeGreaterThanOrEqual(-0.5);
+    // 行き先から離れる向きに離した → ほとんど流れずに戻る
+    const away = simulate({ x: 30, v: 3000, s: 1, sv: 0 }, 0, PILL_DEFAULTS);
+    expect(Math.max(...away.map((f) => f.x))).toBeLessThan(45);
+    expect(Math.min(...away.map((f) => f.x))).toBeGreaterThanOrEqual(-0.5);
+    // ゆっくりなら、勢いはそのまま
+    expect(settleVelocity(30, -100, PILL_DEFAULTS)).toBe(-100);
   });
 });

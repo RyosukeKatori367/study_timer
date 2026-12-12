@@ -1,9 +1,9 @@
-// ラボ：下のメニューの丸（src/ui/navpill.ts）の強さを試す（2026-12-10）。
-// ここで動かした値はこの端末に保存されて、アプリを開き直すと下のメニューに入る。
+// ラボ：下のメニューの丸（src/ui/navpill.ts）の強さを、見本の中だけで試す（2026-12-10）。
+// 2026-12-13：アプリの丸は全員同じ値（PILL_DEFAULTS）。ここの値は保存しない（ホーム画面のアプリと Safari は保存場所が別で、どのみち届かない）
 
 import { esc } from '../ui/dom';
-import { haptic, hapticWay, setHapticWay, type HapticWay } from '../ui/haptic';
-import { PILL_DEFAULTS, attachNavPill, readPillParams, savePillParams, type NavPill, type PillParams } from '../ui/navpill';
+import { haptic } from '../ui/haptic';
+import { PILL_DEFAULTS, attachNavPill, type NavPill, type PillParams } from '../ui/navpill';
 
 const ICONS = [
   '<path d="M6 20v-5M12 20V9M18 20V4" />',
@@ -18,15 +18,14 @@ const SLIDERS: { key: keyof PillParams; name: string; low: string; high: string 
   { key: 'stretch', name: '伸び', low: '伸びない', high: '速いとよく伸びる' },
   { key: 'wobble', name: 'ぷよぷよ', low: 'ぴたっと止まる', high: 'よく揺れる' },
   { key: 'speed', name: 'ばねの速さ', low: 'ゆっくり', high: 'きびきび' },
-  { key: 'inertia', name: '慣性', low: '離したところで止まる', high: 'はじくと遠くまで滑る' },
 ];
 
 let pill: NavPill | null = null;
 
 export function navLabHtml(): string {
-  const p = readPillParams();
+  const p = PILL_DEFAULTS;
   return `
-    <p class="lab-note">下のメニューを指で横になぞってみてください。ほかの項目に指を置くと丸はそこにフェードで出て、そのままついてきます。項目のまん中では少し吸い付いて、タブが変わったら指を離したときに振動します（iPhone は iOS 18 から）。離すと近い項目に戻ります。押して切り替えても、速さで伸びてぷよっと揺れます。<br>ここで変えた値はこの端末に保存されて、アプリを開き直すと下のメニューに入ります。「はじめの値」は磁力22・伸び13・ぷよぷよ0・ばねの速さ0です</p>
+    <p class="lab-note">下のメニューを指で横になぞってみてください。ほかの項目に指を置くと丸はそこにフェードで出て、そのままついてきます。項目のまん中では少し吸い付いて、タブが変わったら指を離したときに振動します（iPhone は iOS 18 から）。離すと近い項目に戻ります。押して切り替えても、速さで伸びてぷよっと揺れます。<br>ここのスライダーは、この見本の中だけで試すものです（アプリの下のメニューは変わりません）。アプリは 磁力22・伸び0・ぷよぷよ0・ばねの速さ0 です。振動のやり方は、アプリの 設定 →「音」→「振動」で選べます</p>
     <div class="lab-nav-stage"><nav class="lab-nav" aria-label="ためしのメニュー">${ICONS.map(
       (d, i) =>
         `<button type="button" data-i="${i}"${i === 1 ? ' aria-current="page"' : ''} aria-label="${i + 1}つ目"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg></button>`,
@@ -39,15 +38,7 @@ export function navLabHtml(): string {
         <span class="lab-nav-ends"><small>${esc(x.low)}</small><small>${esc(x.high)}</small></span>
       </label>`,
     ).join('')}</div>
-    <button type="button" class="btn dark" data-pill-reset>はじめの値に戻す</button>
-    <div class="lab-haptic">
-      <p class="lab-haptic-title">振動のテスト（iPhone）</p>
-      <p class="lab-haptic-note">押してふるえたほうを使います。どちらもふるえないときは、設定アプリの「サウンドと触覚」→「システムの触覚」がオンか確かめてください</p>
-      <div class="lab-haptic-row">
-        <button type="button" class="btn dark" data-haptic="a">やり方A</button>
-        <button type="button" class="btn dark" data-haptic="b">やり方B</button>
-      </div>
-    </div>`;
+    <button type="button" class="btn dark" data-pill-reset>はじめの値に戻す</button>`;
 }
 
 export function bindNavLab(app: HTMLElement): void {
@@ -69,18 +60,6 @@ export function bindNavLab(app: HTMLElement): void {
       app.querySelector(`[data-out="${r.dataset.k}"]`)!.textContent = r.value;
       const p = params();
       pill?.setParams(p);
-      savePillParams(p);
-    };
-  });
-  const markWay = () =>
-    app.querySelectorAll<HTMLElement>('[data-haptic]').forEach((b) => b.classList.toggle('on', b.dataset.haptic === hapticWay()));
-  markWay();
-  app.querySelectorAll<HTMLElement>('[data-haptic]').forEach((b) => {
-    b.onclick = () => {
-      const w = b.dataset.haptic as HapticWay;
-      haptic(w);
-      setHapticWay(w);
-      markWay();
     };
   });
   app.querySelector<HTMLElement>('[data-pill-reset]')!.onclick = () => {
@@ -89,6 +68,5 @@ export function bindNavLab(app: HTMLElement): void {
       app.querySelector(`[data-out="${r.dataset.k}"]`)!.textContent = r.value;
     });
     pill?.setParams({ ...PILL_DEFAULTS });
-    savePillParams({ ...PILL_DEFAULTS });
   };
 }

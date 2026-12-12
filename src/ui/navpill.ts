@@ -5,7 +5,9 @@
 // - 速く動くほど横に伸びて縦に縮み、止まるとぷよっと揺れる
 // 軽くするために：指についていくとき以外の動き（離したあと・押して切り替えたとき・ページのスワイプ）は、
 // ばねの動きを先に計算して Web Animations で流す（画面の切り替えで JS が重くなっても、丸はカクつかない）。
-// 強さはラボの「メニュー」タブで変えられる（この端末に保存。アプリは開いたときに読む）。
+// 離したあとは「減速するだけ」（2026-12-13、ユーザーが Claude のアプリと比べて。指の勢いで行き先を通りすぎて戻らない）。
+// 強さは全員同じ（PILL_DEFAULTS）。ラボの「メニュー」タブのスライダーは、ラボの見本の中だけで試すもの
+// （ホーム画面のアプリと Safari は保存場所が別なので、ラボで変えてもアプリには届かない）。
 
 export interface PillParams {
   /** 磁力 0〜1（0：指にそのまま、1：項目のまん中にかなり吸い付く） */
@@ -16,37 +18,10 @@ export interface PillParams {
   wobble: number;
   /** ばねの速さ 0〜1（離したあと、どれだけ速く戻るか） */
   speed: number;
-  /** 慣性 0〜1（はじいて離したとき、その勢いでどれだけ先の項目まで滑るか） */
-  inertia: number;
 }
 
-// 2026-12-10：ユーザーがラボで決めた値（磁力22・伸び13・ぷよぷよ0・ばねの速さ0・慣性6）
-export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0.13, wobble: 0, speed: 0, inertia: 0.06 };
-const KEY = 'studytimer:navPill';
-
-export function readPillParams(): PillParams {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<PillParams>;
-    const n = (x: unknown, d: number) => (typeof x === 'number' && x >= 0 && x <= 1 ? x : d);
-    return {
-      magnet: n(v.magnet, PILL_DEFAULTS.magnet),
-      stretch: n(v.stretch, PILL_DEFAULTS.stretch),
-      wobble: n(v.wobble, PILL_DEFAULTS.wobble),
-      speed: n(v.speed, PILL_DEFAULTS.speed),
-      inertia: n(v.inertia, PILL_DEFAULTS.inertia),
-    };
-  } catch {
-    return { ...PILL_DEFAULTS };
-  }
-}
-
-export function savePillParams(p: PillParams): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(p));
-  } catch {
-    /* 覚えられなくても動く */
-  }
-}
+// 2026-12-10：ユーザーがラボで決めた値（磁力22・ばねの速さ0）。2026-12-13：伸び・ぷよぷよ・慣性は全員 0（ユーザーの指示）
+export const PILL_DEFAULTS: PillParams = { magnet: 0.22, stretch: 0, wobble: 0, speed: 0 };
 
 /**
  * 磁力：項目のまん中からのずれ d（-1〜1、±1 が隣との境目）を、丸の位置のずれに変える。
@@ -69,8 +44,8 @@ const springK = (P: PillParams) => 260 + P.speed * 520;
 const springC = (P: PillParams) => 2 * Math.sqrt(springK(P)) * (0.78 + (1 - P.wobble) * 0.22);
 const shapeK = (P: PillParams) => 340 + P.speed * 260;
 const shapeC = (P: PillParams) => 2 * Math.sqrt(shapeK(P)) * (0.12 + (1 - P.wobble) * 0.75); // 小さいほどぷよぷよ
-/** 速さ v のときに向かう伸び */
-const stretchOf = (v: number, P: PillParams) => 1 + Math.min(0.6, (Math.abs(v) / 1400) * (0.2 + P.stretch * 1.6));
+/** 速さ v のときに向かう伸び（伸び 0 なら伸びない） */
+const stretchOf = (v: number, P: PillParams) => 1 + Math.min(0.6, (Math.abs(v) / 1400) * P.stretch * 1.8);
 
 /** 形だけを dt 秒すすめる（位置は外で決める） */
 function stepShape(st: State, dt: number, P: PillParams): void {
@@ -79,9 +54,21 @@ function stepShape(st: State, dt: number, P: PillParams): void {
   st.s += st.sv * dt;
 }
 
+/**
+ * 離したときの勢いを、「行き先に向かって減速するだけ」になるように直す（2026-12-13）。
+ * d＝行き先からのずれ、v＝今の速さ。
+ * - 行き先に向かう勢いは、ばねがちょうど通りすぎない速さ（ω×ずれ）まで。それより速いと行き先を通りすぎて戻ってしまう
+ * - 行き先から離れる勢い（はじいたけど境目の手前で離した）は、ほとんど捨てる（少しだけ流れてから戻る）
+ */
+export function settleVelocity(d: number, v: number, P: PillParams): number {
+  const w = Math.sqrt(springK(P));
+  if (d * v > 0) return v * 0.12;
+  return Math.sign(v) * Math.min(Math.abs(v), w * Math.abs(d));
+}
+
 /** target までのばねの動きを、1/60 秒ごとに先に計算する（止まるまで。最後は target でぴったり） */
 export function simulate(from: State, target: number, P: PillParams): State[] {
-  const st = { ...from };
+  const st = { ...from, v: settleVelocity(from.x - target, from.v, P) };
   const out: State[] = [{ ...st }];
   const sub = 4;
   const dt = 1 / 60 / sub;
@@ -99,16 +86,6 @@ export function simulate(from: State, target: number, P: PillParams): State[] {
   return out;
 }
 
-/**
- * 慣性：指を離したところ px と、そのときの指の速さ v（px/秒）から、丸が滑っていく先を決める。
- * ゆっくり離したら（速さが小さい）そのまま。はじいたら、勢いのぶん先へ（最大で項目2つぶん）
- */
-export function fling(px: number, v: number, inertia: number, gap: number): number {
-  if (Math.abs(v) < 250 || inertia <= 0) return px;
-  const go = v * inertia * 0.2;
-  return px + Math.max(-gap * 2, Math.min(gap * 2, go));
-}
-
 export interface NavPill {
   /** 今いる項目（aria-current）に合わせる。jump なら動かさずにその場所へ */
   sync(jump?: boolean): void;
@@ -123,7 +100,7 @@ export interface NavPill {
 export function attachNavPill(
   nav: HTMLElement,
   select: (btn: HTMLElement) => void,
-  params = readPillParams(),
+  params: PillParams = { ...PILL_DEFAULTS },
   /** タブが変わったとき、指を離した瞬間に呼ぶ（振動用。iPhone は指を離したときのイベントの中でしかふるえない） */
   tick: () => void = () => {},
   /**
@@ -312,8 +289,8 @@ export function attachNavPill(
    */
   let hapticPending = false; // pointerup が先に来て、タブが変わると決まった
   let hapticDone = false; // touchend が先に来て、もうふるわせた
-  const releaseIndex = (d: NonNullable<typeof down>, clientX: number) =>
-    nearest(d.moved ? fling(clientX - navLeft, fingerSpeed(performance.now()), P.inertia, gap) : clientX - navLeft);
+  /** 離したときの行き先：指の位置にいちばん近い項目（慣性なし、2026-12-13） */
+  const releaseIndex = (_d: NonNullable<typeof down>, clientX: number) => nearest(clientX - navLeft);
   const onTouchEnd = (e: TouchEvent) => {
     if (hapticPending) {
       hapticPending = false;
@@ -352,7 +329,6 @@ export function attachNavPill(
     down = { id: e.pointerId, x0: e.clientX, moved: false, was };
     hapticPending = false;
     hapticDone = false;
-    trail = [{ t: performance.now(), x: e.clientX }];
     dragging = true;
     opened = was;
     over = -1;
@@ -381,21 +357,8 @@ export function attachNavPill(
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(frame);
   };
-  /** 指の位置の記録（離したときの速さを出す。直近 0.1 秒ぶん） */
-  let trail: { t: number; x: number }[] = [];
-  const fingerSpeed = (t: number): number => {
-    const recent = trail.filter((p) => t - p.t < 100);
-    if (recent.length < 2) return 0;
-    const a = recent[0];
-    const b = recent[recent.length - 1];
-    if (t - b.t > 60 || b.t - a.t < 8) return 0; // 止めてから離した
-    return ((b.x - a.x) / (b.t - a.t)) * 1000;
-  };
   const onMove = (e: PointerEvent) => {
     if (!down || e.pointerId !== down.id) return;
-    const t = performance.now();
-    trail.push({ t, x: e.clientX });
-    if (trail.length > 12) trail.shift();
     if (!down.moved && Math.abs(e.clientX - down.x0) > 8) {
       down.moved = true;
       nav.classList.add('pill-sweep');

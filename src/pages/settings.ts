@@ -1,6 +1,7 @@
 // 設定画面。ジャンルごとのカードに分けて並べる。
 // 行の種類は3つ: オン／オフのスイッチ、選ぶもの（右に今の値、タップでシート）、操作（書き出しなど）。
 
+import { haptic, hapticWay, setHapticWay, type HapticWay } from '../ui/haptic';
 import { nth, unitFor } from '../units';
 import {
   activeMaterials,
@@ -62,7 +63,7 @@ interface Group {
   icon: string;
   rows: Row[];
   /** 中身をあとから作るグループ（教材の一覧） */
-  dynamic?: 'materials';
+  dynamic?: 'materials' | 'haptic';
 }
 
 /** 選択肢から選んで設定に入れる。値が変わったら true */
@@ -217,6 +218,14 @@ const GROUPS: Group[] = [
       { kind: 'toggle', key: 'lapSound', label: 'lap を押したときに音を鳴らす' },
       { kind: 'toggle', key: 'sfx', label: '効果音（ボタン・ガチャ・演出）' },
     ],
+  },
+  {
+    // 振動のやり方（2026-12-13。前はラボにあったが、ホーム画面のアプリと Safari は保存場所が別で、アプリに届かなかった）
+    tab: 'sound',
+    title: '振動',
+    icon: '<rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M4.5 8v8M19.5 8v8"/>',
+    rows: [],
+    dynamic: 'haptic',
   },
   {
     tab: 'data',
@@ -413,6 +422,31 @@ export function initSettingsPage(view: HTMLElement, onDataChange: () => void): v
     toast('記録を消しました');
     onDataChange();
   };
+
+  // ---- 振動のやり方（押すとその場でふるえる。ふるえたほうを使う） ----
+  const hapticCard = $('[data-dynamic="haptic"]', view);
+  const renderHaptic = () => {
+    const on = hapticWay();
+    hapticCard.innerHTML = `${(['a', 'b'] as const)
+      .map(
+        (w) => `
+      <button type="button" class="row" data-haptic="${w}">
+        <span class="row-label">やり方${w.toUpperCase()}（押してためす）</span>
+        <span class="row-value">${on === w ? '<span>使用中</span>' : ''}</span>
+      </button>`,
+      )
+      .join('')}
+      <div class="row-note">下のメニューでタブを切り替えたときの振動（iPhone）。押してふるえたほうを使います。どちらもふるえないときは、設定アプリの「サウンドと触覚」→「システムの触覚」がオンか確かめてください</div>`;
+    hapticCard.querySelectorAll<HTMLElement>('[data-haptic]').forEach((b) => {
+      b.onclick = () => {
+        const w = b.dataset.haptic as HapticWay;
+        haptic(w);
+        setHapticWay(w);
+        renderHaptic();
+      };
+    });
+  };
+  renderHaptic();
 
   // ---- 教材の一覧 ----
   const materialCard = $('[data-dynamic="materials"]', view);
