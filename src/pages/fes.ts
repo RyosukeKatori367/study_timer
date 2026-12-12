@@ -767,8 +767,10 @@ export function bindFesLateReward(root: HTMLElement, rerender: () => void): void
 
 // ---- いちばん上を流れる帯と、下のメニュー ----
 
+// 下のメニューのアイコン（.ni の中に、線だけ・塗りつぶしの2つ。2026-12-13 から）
 const FLAG_SVG =
-  '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M5.2 21.2V4.4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" /><path d="M6.2 4.7c2.9-1.6 5.3-.3 7.5.5 2 .7 3.7 1 5.6-.3.5-.3 1.1 0 1.1.6v8.2c0 .4-.2.8-.6 1-2.4 1.5-4.5 1.2-6.6.4-2.1-.8-4.1-1.9-7 -.4Z" /></svg>';
+  '<svg class="ni-line" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.4 21V4.6" /><path d="M5.6 5.1c2.9-1.6 5.3-.4 7.5.4 2 .8 3.8 1.1 5.9-.2v8.5c-2.3 1.4-4.4 1.1-6.4.3-2.1-.8-4.2-1.9-7-.4" /></svg>' +
+  '<svg class="ni-fill" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M5.2 21.2V4.4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" /><path d="M6.2 4.7c2.9-1.6 5.3-.3 7.5.5 2 .7 3.7 1 5.6-.3.5-.3 1.1 0 1.1.6v8.2c0 .4-.2.8-.6 1-2.4 1.5-4.5 1.2-6.6.4-2.1-.8-4.1-1.9-7 -.4Z" /></svg>';
 let homeSvg: string | null = null;
 
 function tickerText(f: Fes): string {
@@ -792,12 +794,12 @@ export function applyFesChrome(): void {
   const app = document.getElementById('app')!;
   let bar = document.getElementById('fes-ticker');
   const nav = document.querySelector<HTMLElement>('nav button[data-view="event"]');
-  if (nav && homeSvg === null) homeSvg = nav.querySelector('svg')?.outerHTML ?? '';
+  const icon = nav?.querySelector<HTMLElement>('.ni');
+  if (icon && homeSvg === null) homeSvg = icon.innerHTML;
   if (!f) {
     bar?.remove();
-    if (nav && homeSvg && nav.dataset.fes) {
-      nav.querySelector('svg')?.remove();
-      nav.insertAdjacentHTML('afterbegin', homeSvg);
+    if (nav && icon && homeSvg && nav.dataset.fes) {
+      icon.innerHTML = homeSvg;
       nav.setAttribute('aria-label', 'ホーム');
       delete nav.dataset.fes;
     }
@@ -821,10 +823,9 @@ export function applyFesChrome(): void {
     // 2つ並べて、半分ずつ流す（つなぎ目が見えない）
     bar.innerHTML = `<span class="fes-tk"><span>${text}</span><span aria-hidden="true">${text}</span></span>`;
   }
-  if (nav && !nav.dataset.fes) {
+  if (nav && icon && !nav.dataset.fes) {
     nav.dataset.fes = '1';
-    nav.querySelector('svg')?.remove();
-    nav.insertAdjacentHTML('afterbegin', FLAG_SVG);
+    icon.innerHTML = FLAG_SVG;
     nav.setAttribute('aria-label', 'フェス');
   }
 }

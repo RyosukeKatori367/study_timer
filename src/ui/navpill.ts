@@ -2,7 +2,8 @@
 // - ほかの項目に指を置いたら、丸はそこにフェードで出て（飛んでいかない）、そのまま指についてくる。項目のまん中では少し吸い付く（磁力）
 // - なぞっている途中でも、丸がその項目（隣とのまん中が境目）に少しいたらタブを開く。押しただけなら、指を置いた瞬間に開く。
 //   項目のあいだでは丸が薄くなる。タブが変わったら、指を離した瞬間に振動
-// - 速く動くほど横に伸びて縦に縮み、止まるとぷよっと揺れる
+// - 速く動くほど横に伸びて縦に縮み、止まるとぷよっと揺れる（2026-12-13 から伸び・揺れは 0）
+// - 指は「ちょうど揺れないばね」で追う（follow。速さがなめらかに変わる）
 // 軽くするために：指についていくとき以外の動き（離したあと・押して切り替えたとき・ページのスワイプ）は、
 // ばねの動きを先に計算して Web Animations で流す（画面の切り替えで JS が重くなっても、丸はカクつかない）。
 // 離したあとは「減速するだけ」（2026-12-13、ユーザーが Claude のアプリと比べて。指の勢いで行き先を通りすぎて戻らない）。
@@ -52,6 +53,18 @@ function stepShape(st: State, dt: number, P: PillParams): void {
   const a = -shapeK(P) * (st.s - stretchOf(st.v, P)) - shapeC(P) * st.sv;
   st.sv += a * dt;
   st.s += st.sv * dt;
+}
+
+/**
+ * 指を追うばね（ちょうど揺れない＝臨界減衰）を dt 秒すすめる。行き先 to は dt のあいだ動かないとして、式でぴったり解く
+ * （フレームが飛んでも暴れない）。FOLLOW_W が大きいほど速く追う（34 で、指が止まってから 0.1 秒ほどで追いつく）
+ */
+export const FOLLOW_W = 34;
+export function follow(x: number, v: number, to: number, dt: number, w = FOLLOW_W): [number, number] {
+  const e = x - to;
+  const c = v + w * e;
+  const ex = Math.exp(-w * dt);
+  return [to + (e + c * dt) * ex, (v - w * c * dt) * ex];
 }
 
 /**
@@ -219,6 +232,7 @@ export function attachNavPill(
   let raw = 0; // 指の位置（磁力なし）
   let sweepAt = 0; // なぞり始めた時刻（ページを薄くし始めた）
   let fx = 0; // 指の位置を、丸と同じなめらかさで追ったもの
+  let fv = 0;
   const aim = (px: number) => {
     raw = px;
     const i = nearest(px);
@@ -256,12 +270,11 @@ export function attachNavPill(
   const frame = (t: number) => {
     const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000));
     last = t;
-    // 指の位置へすぐ近づく（14ms で 6 割。遠くに指を置いても、飛ばずに一瞬で来る）
-    const k = 1 - Math.exp(-dt / 0.014);
-    const nx = state.x + (finger - state.x) * k;
-    fx += (raw - fx) * k;
-    state.v = (nx - state.x) / dt;
-    state.x = nx;
+    // 指を追う（2026-12-13、ユーザーの希望「Claude のようななめらかさ」）：
+    // 前は 14ms で一気に近づいていた（遅れはほぼないが、速さが急に変わってカクっとする）。
+    // いまは「ちょうど揺れないばね」で追う。速さがなめらかに上がって、なめらかに減速して止まる。そのぶん少しだけ遅れる
+    [state.x, state.v] = follow(state.x, state.v, finger, dt);
+    [fx, fv] = follow(fx, fv, raw, dt);
     stepShape(state, dt, P);
     pill.style.transform = tf(state);
     // 項目と項目のあいだでは、丸を薄く（まん中で 1、境目で 0.45）
@@ -342,6 +355,7 @@ export function attachNavPill(
     }
     aim(px);
     fx = px;
+    fv = 0;
     sweepAt = 0;
     if (i !== was) {
       fadeInAt(finger);

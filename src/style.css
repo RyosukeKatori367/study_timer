@@ -14737,3 +14737,53 @@ nav button svg {
   letter-spacing: 0.04em;
   pointer-events: none;
 }
+
+/* 下のメニューのアイコン：ふだんは線だけ、選んでいるときは塗りつぶし（フェードで入れかわる）。
+   選んだ瞬間に、アイコンが小さく「ぽん」とはずむ（Claude のアプリのように。2026-12-13、ユーザーの希望） */
+nav .ni {
+  display: grid;
+  place-items: center;
+}
+
+nav .ni > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.2s ease,
+    transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+nav .ni-fill {
+  opacity: 0;
+}
+
+nav button[aria-current='page'] .ni-fill {
+  opacity: 1;
+}
+
+nav button[aria-current='page'] .ni-line {
+  opacity: 0;
+}
+
+nav.has-pill button[aria-current='page'] .ni {
+  animation: ni-pop 0.38s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes ni-pop {
+  0% {
+    transform: scale(0.8);
+  }
+
+  60% {
+    transform: scale(1.08);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  nav.has-pill button[aria-current='page'] .ni {
+    animation: none;
+  }
+}

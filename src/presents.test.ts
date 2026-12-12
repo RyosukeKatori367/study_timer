@@ -107,6 +107,21 @@ describe('下のメニューの丸の磁力（2026-12-10）', () => {
     expect(Math.abs(magnetize(0.5, 0.8))).toBeLessThan(0.2);
   });
 
+  it('指を追うばね：通りすぎずに追いつき、フレームの間隔が変わっても同じところへ', async () => {
+    const { follow } = await import('./ui/navpill');
+    let [x, v] = [0, 0];
+    let maxX = 0;
+    for (let i = 0; i < 60; i++) {
+      [x, v] = follow(x, v, 100, 1 / 60);
+      maxX = Math.max(maxX, x);
+    }
+    expect(maxX).toBeLessThanOrEqual(100.0001);
+    expect(x).toBeGreaterThan(99);
+    let [y, w] = [0, 0];
+    for (let i = 0; i < 30; i++) [y, w] = follow(y, w, 100, 1 / 30);
+    expect(y).toBeCloseTo(x, 3);
+  });
+
   it('離したあとは減速するだけ：行き先を通りすぎない', async () => {
     const { simulate, settleVelocity, PILL_DEFAULTS } = await import('./ui/navpill');
     // 行き先（0）に向かって速くはじいた → 通りすぎない
