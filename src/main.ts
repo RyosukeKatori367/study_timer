@@ -314,7 +314,9 @@ const sweepCap = (v: HTMLElement): number => {
 /** その項目のページを、指の位置 p にあわせて描く。見えなくなったら false */
 function sweepPaint(v: HTMLElement, i: number, p: number, cap = sweepCap(v)): boolean {
   const e = Math.abs(p - i);
-  const op = Math.min(1 - sweepEase(e / SWEEP_FADE), cap);
+  // 見本（アイコンだけ）は、見える幅を 1.5 倍に（2026-12-13、ユーザーの希望。そのぶん横にも長く動く）
+  const fade = v.classList.contains('view-ph') ? SWEEP_FADE * 1.5 : SWEEP_FADE;
+  const op = Math.min(1 - sweepEase(e / fade), cap);
   v.style.opacity = op.toFixed(3);
   v.style.transform = `translate3d(${(-(p - i) * 2 * SWEEP_SHIFT * v.clientWidth).toFixed(1)}px,0,0)`;
   return op > 0.001;
@@ -415,6 +417,15 @@ function finishDrag(): void {
     v.animate([from, { opacity: '1', transform: 'none' }], { duration: 240, easing: ease });
 }
 const navEl = $('nav');
+/** 下のメニューに指を置いた瞬間に開いていたページ（なぞったときの「元のタブ」） */
+let downView: ViewName | null = null;
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (navEl.contains(e.target as Node)) downView = current;
+  },
+  true,
+);
 attachNavPill(
   navEl,
   (b) => {
@@ -427,9 +438,18 @@ attachNavPill(
   (p) => {
     if (p === null) return finishDrag();
     if (!drag) {
+      // 元のタブ＝なぞり始めた時点で開いていたタブ（指を置いたタブではなく。2026-12-13、ユーザーの希望）。
+      // ほかのタブに指を置くと、押した瞬間にそのタブを開いているので、なぞり始めたら元のタブに戻して、押したタブは見本にする
+      const origin = downView ?? current;
+      const touched = current;
+      if (touched !== origin) {
+        document.querySelectorAll<HTMLElement>('.view').forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
+        showView(origin, true);
+      }
       const el = document.querySelector<HTMLElement>('.view.active');
       if (!el) return;
-      drag = { origin: current, originEl: el, shown: current, el };
+      drag = { origin, originEl: el, shown: origin, el };
+      if (touched !== origin) previewTab(touched);
     }
     sweepPaint(drag.el, tabIndexOf(drag.shown), p);
     if (sweepGhost && !sweepPaint(sweepGhost.v, sweepGhost.i, p, sweepGhost.cap)) releaseGhost();
