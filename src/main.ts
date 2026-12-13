@@ -290,9 +290,32 @@ const sweepEase = bezier(0.3, 0, 0.4, 1);
  * だから一気になぞってもチカチカせず、すぐ戻ってきても真っ暗になっていない）。
  * 暗くなるときはゆっくり、明るくなるときは速く（時定数）
  */
-const FADE_DOWN = 170;
+const FADE_DOWN = 110; // 2026-12-13：170 → 110（ユーザー「ちょいゆっくりすぎ」）
 const FADE_UP = 60;
-const shownOp = new WeakMap<HTMLElement, { op: number; t: number }>();
+/**
+ * 横のずれ：見えはじめた・離れたばかりのページは 0.2 秒のあいだ横に動かさない（その場で止める）。
+ * すぐ戻ったり、すぐ次へ行ったりしたときに「横へ行ってから戻る」動きにならないように（2026-12-13、ユーザーの希望）。
+ * 0.2 秒すぎたら指の位置に合わせてずれる（なめらかにつなぐ）
+ */
+const SHIFT_HOLD = 200;
+const SHIFT_TAU = 70;
+interface Paint {
+  op: number;
+  t: number;
+  /** 今の横のずれ（px） */
+  x: number;
+  /** 見えはじめた・離れた時刻と、そのときのずれ */
+  since: number;
+  hold: number;
+}
+const shownOp = new WeakMap<HTMLElement, Paint>();
+/** ページが見えはじめた・離れたときに呼ぶ（fresh：新しく出すページ。濃さ 0・ずれ 0 から） */
+function markPaint(v: HTMLElement, fresh = false): void {
+  const now = performance.now();
+  const was = shownOp.get(v);
+  if (fresh || !was) shownOp.set(v, { op: fresh ? 0 : 1, t: now, x: 0, since: now, hold: 0 });
+  else shownOp.set(v, { ...was, since: now, hold: was.x });
+}
 /** その項目のページを、指の位置 p にあわせて描く。見えなくなったら false */
 function sweepPaint(v: HTMLElement, i: number, p: number): boolean {
   const e = Math.abs(p - i);
@@ -300,11 +323,14 @@ function sweepPaint(v: HTMLElement, i: number, p: number): boolean {
   const fade = v.classList.contains('view-ph') ? SWEEP_FADE * 1.5 : SWEEP_FADE;
   const target = 1 - sweepEase(e / fade);
   const now = performance.now();
-  const was = shownOp.get(v) ?? { op: target, t: now };
-  const op = target + (was.op - target) * Math.exp(-(now - was.t) / (target < was.op ? FADE_DOWN : FADE_UP));
-  shownOp.set(v, { op, t: now });
+  const was = shownOp.get(v) ?? { op: target, t: now, x: 0, since: now, hold: 0 };
+  const dt = now - was.t;
+  const op = target + (was.op - target) * Math.exp(-dt / (target < was.op ? FADE_DOWN : FADE_UP));
+  const aim = now - was.since < SHIFT_HOLD ? was.hold : -(p - i) * 2 * SWEEP_SHIFT * v.clientWidth;
+  const x = aim + (was.x - aim) * Math.exp(-dt / SHIFT_TAU);
+  shownOp.set(v, { ...was, op, t: now, x });
   v.style.opacity = op.toFixed(3);
-  v.style.transform = `translate3d(${(-(p - i) * 2 * SWEEP_SHIFT * v.clientWidth).toFixed(1)}px,0,0)`;
+  v.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
   return target > 0 || op > 0.004;
 }
 /** なぞっている途中で離れたページ（ゆっくり暗くなりながら残る。いくつでも） */
@@ -366,11 +392,18 @@ function previewTab(name: ViewName): void {
   if (back < 0) {
     el.getAnimations().forEach((x) => x.cancel());
     el.style.opacity = '0';
-    shownOp.set(el, { op: 0, t: performance.now() });
-  }
+    markPaint(el, true);
+  } else markPaint(el);
+  // 見本（アイコン）どうしは同じ画面に出さない：前の見本はすぐ消す（2026-12-13、ユーザーの希望）
+  if (el.classList.contains('view-ph'))
+    ghosts = ghosts.filter((g) => !g.v.classList.contains('view-ph') || (hideGhost(g), false));
   const prev = drag.el;
   prev.classList.add('leaving');
-  ghosts.push({ v: prev, i: tabIndexOf(drag.shown) });
+  if (prev.classList.contains('view-ph') && el.classList.contains('view-ph')) hideGhost({ v: prev });
+  else {
+    markPaint(prev);
+    ghosts.push({ v: prev, i: tabIndexOf(drag.shown) });
+  }
   el.classList.remove('leaving');
   el.classList.add('on');
   drag.shown = name;
@@ -418,7 +451,8 @@ attachNavPill(
       const el = document.querySelector<HTMLElement>('.view.active');
       if (!el) return;
       drag = { origin: current, originEl: el, shown: current, el };
-      shownOp.set(el, { op: 1, t: performance.now() });
+      markPaint(el);
+      shownOp.set(el, { ...shownOp.get(el)!, op: 1, x: 0, hold: 0 });
     }
     sweepPaint(drag.el, tabIndexOf(drag.shown), p);
     ghosts = ghosts.filter((g) => sweepPaint(g.v, g.i, p) || (hideGhost(g), false));
