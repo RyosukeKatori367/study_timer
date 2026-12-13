@@ -14808,19 +14808,16 @@ nav.has-pill button[aria-current='page'] .ni:has([data-play], [data-play-js]) {
   visibility: visible;
 }
 
+/* 見本のアイコン：枠なし（2026-12-13、ユーザーの希望） */
 .ph-icon {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-  background: #262626;
   color: #8c8c8c;
 }
 
 .ph-icon svg {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
 }
 
 /* なぞっているあいだ、丸の上に出る項目の名前（src/ui/navpill.ts） */
