@@ -227,27 +227,13 @@ function slideViews(from: ViewName, to: ViewName): void {
   const dir = b > a ? 1 : -1;
   const inEl = document.querySelector<HTMLElement>(`.view[data-view="${to}"]`);
   const outEl = document.querySelector<HTMLElement>(`.view[data-view="${from}"]`);
-  // 前のページが先に消えはじめて、少し遅れて次のページがはっきりフェードインする（重ねて同時だとフェードが見えない）
-  const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
-  // すばやく続けて切り替えたときは、前の切り替えの動きを止めてから
+  // 2026-12-13（ユーザーの指摘「一回黒を通るから騒がしい」）：前のページはすぐ消して、次のページをそのまま出す。
+  // 暗くはせず、次のページを少しだけ横からすべり込ませる
   for (const el of [inEl, outEl]) el?.getAnimations().forEach((x) => x.cancel());
-  if (outEl) {
-    outEl.classList.add('leaving');
-    const out = outEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate3d(${-dir * 20}px,0,0)`, opacity: 0 }], {
-      duration: 90,
-      easing: 'ease-in',
-      fill: 'forwards',
-    });
-    out.onfinish = out.oncancel = () => {
-      out.onfinish = out.oncancel = null;
-      outEl.classList.remove('leaving');
-      out.cancel();
-    };
-  }
-  if (inEl) {
-    inEl.animate([{ transform: `translate3d(${dir * 30}px,0,0)` }, { transform: 'none' }], { duration: 240, easing: ease });
-    inEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay: 30, easing: 'ease-out', fill: 'backwards' });
-  }
+  inEl?.animate([{ transform: `translate3d(${dir * 12}px,0,0)` }, { transform: 'none' }], {
+    duration: 200,
+    easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  });
 }
 
 /** quiet：切り替えのアニメーションをしない（下のメニューをなぞって離したとき。見本から入れかえる動きは呼ぶ側） */
@@ -300,33 +286,30 @@ function bezier(x1: number, y1: number, x2: number, y2: number): (x: number) => 
 }
 const sweepEase = bezier(0.3, 0, 0.4, 1);
 /**
- * なぞっている途中で開いたページは、開いてから 0.25 秒かけて濃くなれる上限をつける（2026-12-10、ユーザーの希望。
- * 2026-12-13 に 0.1 秒 → 0.25 秒、はじめをもっと暗く）。
- * 端から端まで一気になぞったとき、通りすぎるだけのページがパッと濃く出てチカチカしないように
+ * 濃さは、指の位置から決めた値をなめらかに追う（2026-12-13、ユーザーの気づき：Claude のアプリは暗くなるのに時間がかかる。
+ * だから一気になぞってもチカチカせず、すぐ戻ってきても真っ暗になっていない）。
+ * 暗くなるときはゆっくり、明るくなるときは速く（時定数）
  */
-const SWEEP_RISE = 60; // 2026-12-13：見本（アイコンだけ）になったので、上限はほぼなし（0.25 秒 → 0.06 秒）
-let sweepBorn: { v: HTMLElement; t: number } | null = null;
-const sweepCap = (v: HTMLElement): number => {
-  if (!sweepBorn || sweepBorn.v !== v) return 1;
-  const k = Math.min(1, (performance.now() - sweepBorn.t) / SWEEP_RISE);
-  return k;
-};
+const FADE_DOWN = 170;
+const FADE_UP = 60;
+const shownOp = new WeakMap<HTMLElement, { op: number; t: number }>();
 /** その項目のページを、指の位置 p にあわせて描く。見えなくなったら false */
-function sweepPaint(v: HTMLElement, i: number, p: number, cap = sweepCap(v)): boolean {
+function sweepPaint(v: HTMLElement, i: number, p: number): boolean {
   const e = Math.abs(p - i);
   // 見本（アイコンだけ）は、見える幅を 1.5 倍に（2026-12-13、ユーザーの希望。そのぶん横にも長く動く）
   const fade = v.classList.contains('view-ph') ? SWEEP_FADE * 1.5 : SWEEP_FADE;
-  const op = Math.min(1 - sweepEase(e / fade), cap);
+  const target = 1 - sweepEase(e / fade);
+  const now = performance.now();
+  const was = shownOp.get(v) ?? { op: target, t: now };
+  const op = target + (was.op - target) * Math.exp(-(now - was.t) / (target < was.op ? FADE_DOWN : FADE_UP));
+  shownOp.set(v, { op, t: now });
   v.style.opacity = op.toFixed(3);
   v.style.transform = `translate3d(${(-(p - i) * 2 * SWEEP_SHIFT * v.clientWidth).toFixed(1)}px,0,0)`;
-  return op > 0.001;
+  return target > 0 || op > 0.004;
 }
-/** なぞっている途中で切り替えたときの、前のページ（かすかに残す） */
-let sweepGhost: { v: HTMLElement; i: number; cap: number } | null = null;
-function releaseGhost(fade = false): void {
-  const g = sweepGhost;
-  sweepGhost = null;
-  if (!g) return;
+/** なぞっている途中で離れたページ（ゆっくり暗くなりながら残る。いくつでも） */
+let ghosts: { v: HTMLElement; i: number }[] = [];
+function hideGhost(g: { v: HTMLElement }, fade = false): void {
   const done = () => {
     g.v.classList.remove('leaving');
     if (g.v.classList.contains('view-ph')) g.v.classList.remove('on');
@@ -377,26 +360,28 @@ function placeholder(name: ViewName): HTMLElement {
 }
 function previewTab(name: ViewName): void {
   if (!drag || name === drag.shown) return;
-  const el = name === drag.origin ? drag.originEl : placeholder(name);
-  if (sweepGhost && sweepGhost.v === el) sweepGhost = null;
-  else releaseGhost();
+  const back = ghosts.findIndex((g) => g.v === (name === drag!.origin ? drag!.originEl : placeholders.get(name)));
+  // まだ暗くなりきっていないページに戻ってきたら、その濃さから続ける
+  const el = back >= 0 ? ghosts.splice(back, 1)[0].v : name === drag.origin ? drag.originEl : placeholder(name);
+  if (back < 0) {
+    el.getAnimations().forEach((x) => x.cancel());
+    el.style.opacity = '0';
+    shownOp.set(el, { op: 0, t: performance.now() });
+  }
   const prev = drag.el;
   prev.classList.add('leaving');
-  sweepGhost = { v: prev, i: tabIndexOf(drag.shown), cap: sweepCap(prev) };
-  el.getAnimations().forEach((x) => x.cancel());
+  ghosts.push({ v: prev, i: tabIndexOf(drag.shown) });
   el.classList.remove('leaving');
   el.classList.add('on');
-  el.style.opacity = '0';
-  sweepBorn = { v: el, t: performance.now() };
   drag.shown = name;
   drag.el = el;
 }
 function finishDrag(): void {
   const d = drag;
   drag = null;
-  sweepBorn = null;
   if (!d) return;
-  releaseGhost(true);
+  ghosts.forEach((g) => hideGhost(g, true));
+  ghosts = [];
   const from = { opacity: d.el.style.opacity || '1', transform: d.el.style.transform || 'none' };
   const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
   let v: HTMLElement | null = d.originEl;
@@ -433,9 +418,10 @@ attachNavPill(
       const el = document.querySelector<HTMLElement>('.view.active');
       if (!el) return;
       drag = { origin: current, originEl: el, shown: current, el };
+      shownOp.set(el, { op: 1, t: performance.now() });
     }
     sweepPaint(drag.el, tabIndexOf(drag.shown), p);
-    if (sweepGhost && !sweepPaint(sweepGhost.v, sweepGhost.i, p, sweepGhost.cap)) releaseGhost();
+    ghosts = ghosts.filter((g) => sweepPaint(g.v, g.i, p) || (hideGhost(g), false));
   },
 );
 installNavIcons(navEl);
