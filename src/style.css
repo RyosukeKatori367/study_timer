@@ -7010,8 +7010,29 @@ button.ev-season {
   }
 }
 
+/* 超過の「−」：1枚目のカードの左に浮かせる（src/ui/faces.ts の bigHtml） */
 .fsign {
+  position: absolute;
+  z-index: 2;
+  right: 100%;
+  top: 50%;
+  margin-right: 0.1em;
+  transform: translateY(-50%);
+  font-style: normal;
+  line-height: 1;
   color: #c8c8c8;
+}
+
+/* 超過中：「−」のぶん左を空けて（「−」とカードを合わせてまん中に）、画面からはみ出さない大きさにする。
+   はみ出さない上限は、カード2枚で幅の 1/4.4、3枚（1時間以上）で 1/6.2。並びごとの大きさは src/style.css の
+   「フリップは、円がないぶん数字を少し大きく」「数字だけの時計は、まわりに円がないぶん」にも同じ上限をつける */
+[data-face='flip'] .big.over {
+  padding-left: 0.7em;
+  font-size: min(calc(var(--ring) * 0.17), calc((100cqw - 48px) / 4.4));
+}
+
+[data-face='flip'] .big.over.long {
+  font-size: min(calc(var(--ring) * 0.17), calc((100cqw - 48px) / 6.2));
 }
 
 [data-face='flip'] .big.over .fcard,
@@ -9403,6 +9424,14 @@ button.ev-season {
   font-size: calc(var(--ring) * 0.2);
 }
 
+#run:not(.land):not([data-layout='row'])[data-face='flip'] .big.over {
+  font-size: min(calc(var(--ring) * 0.22), calc((100cqw - 48px) / 4.4));
+}
+
+#run:not(.land):not([data-layout='row'])[data-face='flip'] .big.over.long {
+  font-size: min(calc(var(--ring) * 0.2), calc((100cqw - 48px) / 6.2));
+}
+
 /* 数字だけの時計は、ストップウォッチでは下の線（1分で1周）を出さない */
 #run[data-mode='stopwatch'] .line-bar,
 #run[data-mode='stopwatch'] .seg-bar {
@@ -9635,6 +9664,14 @@ button.ev-season {
 
 #run.nonext:not(.land)[data-face='flip'] .big.long {
   font-size: calc(var(--ring) * 0.185);
+}
+
+#run.nonext:not(.land)[data-face='flip'] .big.over {
+  font-size: min(calc(var(--ring) * 0.25), calc((100cqw - 48px) / 4.4));
+}
+
+#run.nonext:not(.land)[data-face='flip'] .big.over.long {
+  font-size: min(calc(var(--ring) * 0.185), calc((100cqw - 48px) / 6.2));
 }
 
 #run.nonext:not(.land)[data-face='minimal'] .big {
@@ -14687,6 +14724,16 @@ nav button svg {
   font-size: min(calc((100cqw - 48px) * 0.3 * var(--face-scale, 1)), calc((100cqw - 32px) / 1.8), calc(80cqh / 5));
 }
 
+/* 超過中：カードはまん中のまま、左に「−」が出るぶん幅を空ける */
+#run.zen:not(.land)[data-face='flip'] .big.over {
+  padding-left: 0;
+  font-size: min(calc((100cqw - 48px) * 0.3 * var(--face-scale, 1)), calc((100cqw - 32px) / 3.4), calc(80cqh / 3.4));
+}
+
+#run.zen:not(.land)[data-face='flip'] .big.over.long {
+  font-size: min(calc((100cqw - 48px) * 0.3 * var(--face-scale, 1)), calc((100cqw - 32px) / 3.4), calc(80cqh / 5));
+}
+
 #run.zen:not(.land)[data-face='flip'] .fcard > b {
   padding: 0.2em 0.26em 0.16em;
 }
@@ -14703,6 +14750,45 @@ nav button svg {
 #run.zen .run-laps > * {
   opacity: 0;
   pointer-events: none;
+}
+
+/* 「時間だけ」の next（ラップを使うとき）：メニューを出していないときだけ、下のまん中に。1回タップで次へ（src/run.ts） */
+.zen-next {
+  display: none;
+}
+
+#run#run.zen > .zen-next:not([hidden]) {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + clamp(16px, 4cqh, 40px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 112px;
+  height: 52px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--light);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.8;
+  pointer-events: auto;
+}
+
+#run#run.zen > .zen-next small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+#run#run.zen > .zen-next:active {
+  background: rgb(255 255 255 / 0.2);
 }
 
 #run.zen .sub {

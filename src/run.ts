@@ -63,6 +63,8 @@ let el: {
   btnFinish: HTMLButtonElement;
   btnStop: HTMLButtonElement;
   btnLap: HTMLButtonElement;
+  zenNext: HTMLButtonElement;
+  zenNextNo: HTMLElement;
   laps: HTMLElement;
   lapList: HTMLElement;
   lapNumber: HTMLElement;
@@ -135,6 +137,8 @@ function bindFocusMenu(): void {
     'pointerdown',
     (e) => {
       if (!root.classList.contains('focus')) return;
+      // 「時間だけ」の next は、メニューを出さずにそのまま押せる
+      if ((e.target as Element).closest('.zen-next')) return;
       const shown = root.classList.contains('menu') || root.classList.contains('paused');
       if (!shown) {
         // 1回目のタップはメニューを出すだけ（下にあるボタンを押さない）
@@ -216,6 +220,8 @@ export function initRun(exit: () => void): void {
         </button>
         <div class="pm-next"></div>
       </div>`),
+    // 「時間だけ」でも next はいつも出しておく（ラップを使うとき。1回タップで次へ。2026-12-14、ユーザーの希望）
+    html(`<button type="button" class="zen-next"><span>next</span><small></small></button>`),
     // 常時点灯が外れているとき（アプリに戻った・開き直したとき。iOS は画面を触るまでかけ直せない）
     html(`<button type="button" class="awake-hint" hidden>画面が消えます・タップでつけたままに</button>`),
   );
@@ -241,6 +247,8 @@ export function initRun(exit: () => void): void {
     btnFinish: $<HTMLButtonElement>('.btn-finish', root),
     btnStop: $<HTMLButtonElement>('.btn-stop', root),
     btnLap: $<HTMLButtonElement>('.btn-lap', root),
+    zenNext: $<HTMLButtonElement>('.zen-next', root),
+    zenNextNo: $('.zen-next small', root),
     laps: $('.run-laps', root),
     lapList: $('.lap-list', root),
     lapNumber: $('.lap-now .n', root),
@@ -270,7 +278,7 @@ export function initRun(exit: () => void): void {
     render();
   };
 
-  el.btnLap.onclick = () => {
+  el.btnLap.onclick = el.zenNext.onclick = () => {
     if (!run) return;
     const now = Date.now();
     lap(run, now);
@@ -371,6 +379,7 @@ function show(): void {
   const noNext = cycle || !!run.noLap;
   el.laps.hidden = noNext;
   el.btnLap.hidden = noNext;
+  el.zenNext.hidden = noNext;
   // ボタンの並び・時計の大きさ・ラップの一覧の行数（計測画面の設定）
   root.dataset.layout = settings.runLayout;
   root.classList.toggle('nonext', noNext);
@@ -780,6 +789,7 @@ function renderLaps(r: Run): void {
   setText(el.lapPre, unit.pre);
   setText(el.lapNumber, String(r.firstLap + r.laps.length));
   setText(el.lapSuf, unit.suf);
+  setText(el.zenNextNo, nth(r.firstLap + r.laps.length, unit));
   if (renderedLaps === r.laps.length) return;
   renderedLaps = r.laps.length;
 

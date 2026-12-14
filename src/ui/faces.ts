@@ -171,14 +171,16 @@ export function bigHtml(face: FaceId, text: string, prev: string): string | null
   const now = flipGroups(text);
   const old = flipGroups(prev);
   const same = old.length === now.length;
-  const sign = text.startsWith('-') ? '<span class="fsign">−</span>' : '';
-  return sign + now
+  // 超過の「−」は1枚目のカードの左に浮かせる（並びの幅に入れない。カードはまん中のまま、縦に積んでも1行増えない）
+  const sign = text.startsWith('-') ? '<i class="fsign">−</i>' : '';
+  return now
     .map((g, i) => {
       const o = same ? old[i] : g;
-      if (o === g) return `<span class="fcard"><b>${g}</b></span>`;
+      const s = i === 0 ? sign : '';
+      if (o === g) return `<span class="fcard">${s}<b>${g}</b></span>`;
       // めくれる：上半分（前の数字）が倒れて、下半分（新しい数字）が降りてくる
       return (
-        `<span class="fcard"><b>${g}</b>` +
+        `<span class="fcard">${s}<b>${g}</b>` +
         `<b class="fo">${o}</b><b class="ft">${o}</b><b class="fb">${g}</b></span>`
       );
     })
