@@ -489,6 +489,62 @@ export function replyError(text: string): string | null {
   return null;
 }
 
+// ---- 掲示板（2026-12-14、ユーザーの希望「1人につき1日1回設置できる掲示板。他の人が返信できる、コミュニティの側面が強い共有場所」） ----
+// groups/{gid}/board/{uid_YYYYMMDD}：1人1日1本のスレッド。返信は board/{bid}/replies。返信がつくと上に上がる（lastAt）
+
+/** スレッドの本文の長さ */
+export const BOARD_MAX = 400;
+/** 1日の区切りをどこまで遅らせられるか（設定の「1日の区切り」は 0〜6時。ルールも同じ 6時間） */
+export const BOARD_LATE_H = 6;
+
+export const BOARD_KINDS = [
+  { id: 'talk', label: '雑談' },
+  { id: 'ask', label: '質問' },
+  { id: 'goal', label: '宣言' },
+  { id: 'tip', label: '共有' },
+] as const;
+export type BoardKind = (typeof BOARD_KINDS)[number]['id'];
+export const boardKindLabel = (k: string): string => BOARD_KINDS.find((x) => x.id === k)?.label ?? '雑談';
+
+/**
+ * スレッドを立てる「その日」（日本時間の YYYYMMDD）。1日の区切り（0〜6時）の前なら前の日。
+ * ルールでは日本時間の今日か、6時間前の日だけを認める
+ */
+export function boardDay(now: number, boundaryMin = 0): string {
+  const late = Math.min(Math.max(boundaryMin, 0), BOARD_LATE_H * 60);
+  const d = new Date(now + 9 * 3600000 - late * 60000);
+  return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** スレッドの id（1人1日1本なので、人と日で決まる） */
+export const boardId = (uid: string, day: string): string => `${uid}_${day}`;
+
+/** groups/{gid}/board/{bid} */
+export interface BoardDoc {
+  uid: string;
+  name: string;
+  icon: Icon;
+  text: string;
+  kind: BoardKind;
+  /** 立てた日（YYYYMMDD）。id の後ろと同じ */
+  day: string;
+  createdAt: unknown;
+  /** 最後に動いた時刻（立てた・返信がついた）。これの新しい順に並べる */
+  lastAt: unknown;
+  likes: string[];
+  replyCount?: number;
+  lastReply?: string;
+  /** あとから直した */
+  edited?: boolean;
+}
+
+export function boardError(text: string): string | null {
+  const t = text.trim();
+  if (!t) return '中身を入れてください';
+  if (Array.from(t).length > BOARD_MAX) return `${BOARD_MAX}文字までです`;
+  return null;
+}
+
 export interface PostMaterial {
   name: string;
   color: string;

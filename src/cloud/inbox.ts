@@ -15,6 +15,8 @@ export interface InboxItem {
   gid: string;
   pid: string;
   gname: string;
+  /** 'b' なら掲示板のスレッドへの返信（pid はスレッドの id）。なければ投稿への返信 */
+  k?: 'b';
   at: number;
 }
 

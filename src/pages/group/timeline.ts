@@ -19,11 +19,14 @@ import { onSwipe, slideIn } from '../../ui/swipetabs';
 import { toast } from '../../ui/toast';
 import { MODE_LABEL, likeNames, postTime, presenceOf, timeRange } from './fmt';
 import { chatSeenKey, createChat } from './chat';
+import { boardSeenKey, createBoardList, hasNewNotes } from './board';
+import type { BoardNote } from '../../cloud/board';
 import { inboxBtnHtml } from './inbox';
+import { HEART_OFF, HEART_ON, REPLY_SVG } from './icons';
 import { codeScreen, editScreen, markSeen, seenAt } from './groups';
 import { avatar, avatarWithPresence, busy, groupIcon, header, nameHtml, onlyPresenceChanged, patchPresence, presenceLabel, tickPresence, type Nav, type Screen } from './ui';
 
-let tab: 'timeline' | 'ranking' | 'chat' = 'timeline';
+let tab: 'timeline' | 'board' | 'ranking' | 'chat' = 'timeline';
 
 /** 次にグループの画面を出すときのタブ（下のメニューのグループをもう一度押したとき） */
 export function setGroupTab(next: typeof tab): void {
@@ -50,14 +53,6 @@ function who(ctx: PostCtx, uid: string, fallback: { name: string; icon: Icon }):
 
 // ---- 投稿1件 ----
 
-// 返信・いいねのアイコン（単色。2026-12-03、ユーザーの希望「返信の絵文字をシンプルな単色のアイコンに」）
-const REPLY_SVG =
-  '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z"/></svg>';
-const HEART_OFF =
-  '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/></svg>';
-const HEART_ON =
-  '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/></svg>';
-
 function lapChart(lapMs: number[], unit: Unit): string {
   const max = Math.max(...lapMs);
   const avg = lapMs.reduce((a, b) => a + b, 0) / lapMs.length;
@@ -69,7 +64,9 @@ function lapChart(lapMs: number[], unit: Unit): string {
 export function postHtml(p: Post, ctx: PostCtx, opt: { detail?: boolean } = {}): string {
   const author = who(ctx, p.uid, p);
   const liked = p.likes.includes(me());
-  const likers = p.likes.map((u) => ctx.members.get(u)?.name ?? '抜けた人');
+  // ほかのグループにも出した投稿は、いいね・返信がグループをまたぐので、このグループにいない人は「ほかのグループの人」
+  const away = p.copies ? 'ほかのグループの人' : '抜けた人';
+  const likers = p.likes.map((u) => ctx.members.get(u)?.name ?? away);
   const pills: string[] = [];
   if (p.material) {
     const mark = p.material.img
@@ -171,8 +168,9 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
   const el = html(`
     <div class="sns">
       ${header('', { back: true, titleButton: true, wide: true, right: `<span class="sns-head-right">${inboxBtnHtml()}<button type="button" class="sns-more" data-settings aria-label="グループの設定">⋯</button></span>` })}
-      <div class="sns-seg" role="group">
+      <div class="sns-seg four" role="group">
         <button type="button" data-tab="timeline">タイムライン</button>
+        <button type="button" data-tab="board">掲示板<span class="tab-dot" data-board-dot hidden></span></button>
         <button type="button" data-tab="ranking">ランキング</button>
         <button type="button" data-tab="chat">チャット<span class="tab-dot" data-chat-dot hidden></span></button>
       </div>
@@ -191,6 +189,10 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
   // チャットは入力中の文字を消さないように、一度作ったものを出し入れする
   const chat = createChat(gid, () => ({ members: ctx.members, ownerId: ctx.group?.ownerId ?? '' }));
   const chatDot = $('[data-chat-dot]', el);
+  // 掲示板（2026-12-14）。見ていないあいだに動きがあったら、タブに点
+  let notes: BoardNote[] = [];
+  const board = createBoardList(nav, ctx);
+  const boardDot = $('[data-board-dot]', el);
 
   const render = () => {
     titleText.textContent = ctx.group?.name ?? '';
@@ -212,7 +214,11 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
     }
     chat.hide();
     if (tab === 'timeline') renderTimeline();
-    else renderRanking();
+    else if (tab === 'board') {
+      boardDot.hidden = true;
+      markSeen(boardSeenKey(gid));
+      board.render(body, notes);
+    } else renderRanking();
   };
 
   /** 今出している投稿（いいねなどで1件だけ変わったときは、その1件だけ描き直す。全部描き直すと iPhone で上に戻ってしまう） */
@@ -310,8 +316,8 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
       render();
     };
   });
-  // 横にスワイプで タイムライン｜ランキング｜チャット を切り替える（2026-12-03、ユーザーの希望）
-  const TABS = ['timeline', 'ranking', 'chat'] as const;
+  // 横にスワイプで タイムライン｜掲示板｜ランキング｜チャット を切り替える（2026-12-03、ユーザーの希望。掲示板は 2026-12-14）
+  const TABS = ['timeline', 'board', 'ranking', 'chat'] as const;
   onSwipe(el, (dir) => {
     const i = TABS.indexOf(tab) + dir;
     if (i < 0 || i >= TABS.length) return;
@@ -331,6 +337,7 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
     if (i !== null && list[i].id !== gid) nav.replace((n) => timelineScreen(n, list[i].id), 'group');
   };
   bindPosts(body, nav, ctx, (pid) => posts.find((p) => p.id === pid));
+  board.bind(body);
 
   const stops = await Promise.all([
     api.watchGroup(gid, (g) => {
@@ -354,6 +361,11 @@ export async function timelineScreen(nav: Nav, gid: string): Promise<Screen> {
       posts = list;
       markSeen(gid);
       render();
+    }),
+    api.watchNotes(gid, (list) => {
+      notes = list;
+      if (tab === 'board') render();
+      else if (hasNewNotes(list, seenAt(boardSeenKey(gid)))) boardDot.hidden = false;
     }),
   ]);
   // まだ見ていないメッセージがあれば、チャットのタブに印を付ける
@@ -433,14 +445,14 @@ export async function postScreen(nav: Nav, gid: string, pid: string): Promise<Sc
     const i = await pickList('返信', [{ label: 'この返信を削除', danger: true }]);
     if (i !== 0) return;
     try {
-      await api.deleteReply(gid, pid, rid);
+      await api.deleteReply(gid, pid, rid, post?.copies);
     } catch {
       toast('削除できませんでした');
     }
   });
   form.onsubmit = async (e) => {
     e.preventDefault();
-    if (await busy($('[type="submit"]', form), () => api.addReply(gid, pid, text.value, post ? { uid: post.uid, gname: ctx.group?.name ?? '' } : undefined))) {
+    if (await busy($('[type="submit"]', form), () => api.addReply(gid, pid, text.value, post ? { uid: post.uid, gname: ctx.group?.name ?? '' } : undefined, post?.copies))) {
       text.value = '';
       text.blur();
     }

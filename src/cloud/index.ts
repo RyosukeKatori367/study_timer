@@ -12,6 +12,7 @@ import { loadGrants } from './grants';
 import { releaseMyUnique } from './unique';
 import { presenceChanged, startPresence, stopPresence } from './presence';
 import { deleteMyPosts } from './posts';
+import { deleteMyNotes } from './board';
 import { getProfile } from './profile';
 import { deleteBackup, onLocalChange, startSync, stopSync, syncSoon } from './sync';
 
@@ -101,6 +102,7 @@ export async function deleteAccount(password: string): Promise<void> {
   for (const gid of p?.groupIds ?? []) {
     try {
       await deleteMyPosts(gid);
+      await deleteMyNotes(gid).catch(() => undefined);
       await deleteMyMessages(gid);
       await leaveGroup(gid);
     } catch (e) {

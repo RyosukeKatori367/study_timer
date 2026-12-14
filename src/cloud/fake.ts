@@ -11,6 +11,8 @@ import type { Group, Member } from './groups';
 import { DEVELOPER_UIDS, dateKey, newInviteCode, normalizeCode, postFromSession, type UserDoc } from './model';
 import type { Post, Reply } from './posts';
 import type { Message } from './chat';
+import type { BoardNote } from './board';
+import { boardDay, boardId, type BoardKind } from './model';
 import { DEFAULT_POST_PREFS } from './model';
 import { materialById, settings } from '../store';
 import { materialColor } from '../colors';
@@ -166,6 +168,9 @@ interface FakeGroup {
   posts: Post[];
   replies: Map<string, Reply[]>;
   messages: Message[];
+  /** 掲示板のスレッドと返信 */
+  notes: BoardNote[];
+  noteReplies: Map<string, Reply[]>;
 }
 
 const groups = new Map<string, FakeGroup>();
@@ -180,6 +185,8 @@ function seed(): void {
     posts: [],
     replies: new Map(),
     messages: [],
+    notes: [],
+    noteReplies: new Map(),
   };
   const msg = (uid: string, ago: number, text: string): Message => ({
     id: `c${ago}${uid}`,
@@ -243,7 +250,51 @@ function seed(): void {
     posts: [],
     replies: new Map(),
     messages: [],
+    notes: [],
+    noteReplies: new Map(),
   };
+  // 掲示板（2026-12-14）
+  const day = (ago: number) => boardDay(now - ago * MIN, settings.dayBoundaryMin);
+  const note = (uid: string, ago: number, kind: BoardKind, text: string, last: number, extra: Partial<BoardNote> = {}): BoardNote => ({
+    id: boardId(uid, day(ago)),
+    uid,
+    name: people[uid].name,
+    icon: people[uid].icon,
+    text,
+    kind,
+    day: day(ago),
+    createdAt: now - ago * MIN,
+    lastAt: now - last * MIN,
+    at: now - ago * MIN,
+    last: now - last * MIN,
+    likes: [],
+    pending: false,
+    ...extra,
+  });
+  const rep = (id: string, uid: string, ago: number, text: string): Reply => ({ id, uid, name: people[uid].name, icon: people[uid].icon, text, createdAt: now - ago * MIN, at: now - ago * MIN, pending: false });
+  g1.notes = [
+    note('haru', 180, 'ask', '名門の森の円運動の問題、遠心力を入れるときと入れないときの違いがいまいちわからない…\nだれか説明してほしい', 6, { replyCount: 3, likes: ['yuu'] }),
+    note('dev', 60 * 9, 'goal', '今日は数学の青チャ IIB を 50 題やりきる。終わったらここに報告する', 40, { replyCount: 1, likes: ['me', 'haru', 'rin'] }),
+    note('yuu', 60 * 20, 'tip', '英単語、寝る前の15分と朝の10分で同じ範囲を回すと定着がぜんぜん違った。おすすめ', 60 * 20, { likes: ['dev'] }),
+    note('rin', 60 * 30, 'talk', '冬期講習の申し込み、みんなどれ取った？', 60 * 26, { replyCount: 2 }),
+  ];
+  g1.noteReplies.set(g1.notes[0].id, [
+    rep('nr1', 'dev', 150, '回転する人から見るなら遠心力を入れる、外から見るなら入れない（向心力だけ）'),
+    rep('nr2', 'yuu', 40, 'どっちで解くか最初に決めるのが大事って先生も言ってた'),
+    rep('nr3', 'haru', 6, 'なるほど！外から見る方で統一してみる'),
+  ]);
+  g1.noteReplies.set(g1.notes[1].id, [rep('nr4', 'me', 40, '自分も IIB やる。いっしょにがんばろ')]);
+  g1.noteReplies.set(g1.notes[3].id, [rep('nr5', 'haru', 60 * 27, '物理と英語'), rep('nr6', 'me', 60 * 26, '数学だけ！')]);
+  // 2つのグループに出した投稿（返信はどちらから見ても同じ）
+  const shared = g1.posts.find((p) => p.id === 'p2');
+  if (shared) {
+    shared.copies = { g1: 'p2', g2: 'p2' };
+    shared.replyCount = 1;
+    g2.posts = [{ ...shared, likes: [...shared.likes] }];
+    const r = rep('r9', 'kei', 30, 'ポモドーロえらい。名門の森どこまで進んだ？');
+    g1.replies.set('p2', [r]);
+    g2.replies.set('p2', [r]);
+  }
   for (const fg of [g1, g2]) {
     groups.set(fg.g.id, fg);
     invites.set(fg.g.code, fg.g.id);
@@ -343,6 +394,8 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
         posts: [],
         replies: new Map(),
         messages: [],
+        notes: [],
+        noteReplies: new Map(),
       });
       invites.set(code, id);
       profile!.groupIds.push(id);
@@ -402,12 +455,15 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
     createPost: async (s, opt, gids, photo) => {
       const m = materialById(s.material);
       const body = postFromSession(s, opt, m ? { name: m.name, color: materialColor(m.id) } : null);
-      for (const gid of gids) {
-        const id = `p${Math.random()}`;
+      const ids = gids.map(() => `p${Math.random()}`);
+      const copies = gids.length > 1 ? Object.fromEntries(gids.map((g, i) => [g, ids[i]])) : undefined;
+      for (const [i, gid] of gids.entries()) {
+        const id = ids[i];
         if (photo) fullPhotos.set(id, photo.full);
         fg(gid).posts.unshift({
           ...body,
           ...(photo ? { photo: { t: photo.thumb, w: photo.w, h: photo.h } } : {}),
+          ...(copies ? { copies } : {}),
           id,
           uid: 'me',
           name: profile!.name,
@@ -449,21 +505,82 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
       x.posts = x.posts.filter((p) => p.id !== pid);
       changed();
     },
-    addReply: async (gid, pid, text) => {
-      const x = fg(gid);
-      const list = x.replies.get(pid) ?? [];
-      list.push({ id: `r${Math.random()}`, uid: 'me', name: profile!.name, icon: profile!.icon, text: text.trim(), createdAt: Date.now(), at: Date.now(), pending: false });
-      x.replies.set(pid, list);
-      const p = x.posts.find((q) => q.id === pid)!;
-      p.replyCount = list.length;
+    addReply: async (gid, pid, text, _to, copies) => {
+      const r: Reply = { id: `r${Math.random()}`, uid: 'me', name: profile!.name, icon: profile!.icon, text: text.trim(), createdAt: Date.now(), at: Date.now(), pending: false };
+      for (const [g, pp] of Object.entries(copies ?? { [gid]: pid })) {
+        const x = groups.get(g);
+        const p = x?.posts.find((q) => q.id === pp);
+        if (!x || !p) continue;
+        const list = [...(x.replies.get(pp) ?? []), r];
+        x.replies.set(pp, list);
+        p.replyCount = list.length;
+      }
       changed();
     },
-    watchReplies: async (gid, pid, cb) => watch(() => cb([...(groups.get(gid)?.replies.get(pid) ?? [])])),
-    deleteReply: async (gid, pid, rid) => {
+    // ほかのグループの写しの返信もまとめる（本物と同じ）
+    watchReplies: async (gid, pid, cb) =>
+      watch(() => {
+        const copies = groups.get(gid)?.posts.find((p) => p.id === pid)?.copies ?? {};
+        const byId = new Map<string, Reply>();
+        for (const [g, pp] of [[gid, pid], ...Object.entries(copies)]) {
+          for (const r of groups.get(g)?.replies.get(pp) ?? []) if (!byId.has(r.id)) byId.set(r.id, r);
+        }
+        cb([...byId.values()].sort((a, b) => a.at - b.at));
+      }),
+    deleteReply: async (gid, pid, rid, copies) => {
+      for (const [g, pp] of Object.entries(copies ?? { [gid]: pid })) {
+        const x = groups.get(g);
+        const p = x?.posts.find((q) => q.id === pp);
+        if (!x || !p) continue;
+        const list = (x.replies.get(pp) ?? []).filter((r) => r.id !== rid);
+        x.replies.set(pp, list);
+        p.replyCount = list.length;
+      }
+      changed();
+    },
+
+    // 掲示板（2026-12-14）
+    watchNotes: async (gid, cb) => watch(() => cb([...(groups.get(gid)?.notes ?? [])].sort((a, b) => b.last - a.last))),
+    watchNote: async (gid, bid, cb) => watch(() => cb(groups.get(gid)?.notes.find((n) => n.id === bid) ?? null)),
+    putNote: async (gid, text, kind) => {
+      await wait();
       const x = fg(gid);
-      const list = (x.replies.get(pid) ?? []).filter((r) => r.id !== rid);
-      x.replies.set(pid, list);
-      x.posts.find((q) => q.id === pid)!.replyCount = list.length;
+      const day = boardDay(Date.now(), settings.dayBoundaryMin);
+      const id = boardId('me', day);
+      if (x.notes.some((n) => n.id === id)) throw new Error('今日のスレッドはもう立てました（明日また立てられます）');
+      const t = Date.now();
+      x.notes.unshift({ id, uid: 'me', name: profile!.name, icon: profile!.icon, text: text.trim(), kind, day, createdAt: t, lastAt: t, at: t, last: t, likes: [], pending: false });
+      changed();
+    },
+    editNote: async (gid, bid, text, kind) => {
+      Object.assign(fg(gid).notes.find((n) => n.id === bid)!, { text: text.trim(), kind, edited: true });
+      changed();
+    },
+    likeNote: async (gid, bid, liked) => {
+      const n = fg(gid).notes.find((x) => x.id === bid)!;
+      n.likes = liked ? [...new Set([...n.likes, 'me'])] : n.likes.filter((u) => u !== 'me');
+      changed();
+    },
+    deleteNote: async (gid, bid) => {
+      const x = fg(gid);
+      x.notes = x.notes.filter((n) => n.id !== bid);
+      changed();
+    },
+    addNoteReply: async (gid, bid, text) => {
+      const x = fg(gid);
+      const t = Date.now();
+      const r: Reply = { id: `nr${Math.random()}`, uid: 'me', name: profile!.name, icon: profile!.icon, text: text.trim(), createdAt: t, at: t, pending: false };
+      const list = [...(x.noteReplies.get(bid) ?? []), r];
+      x.noteReplies.set(bid, list);
+      Object.assign(x.notes.find((n) => n.id === bid)!, { replyCount: list.length, lastAt: t, last: t });
+      changed();
+    },
+    watchNoteReplies: async (gid, bid, cb) => watch(() => cb([...(groups.get(gid)?.noteReplies.get(bid) ?? [])])),
+    deleteNoteReply: async (gid, bid, rid) => {
+      const x = fg(gid);
+      const list = (x.noteReplies.get(bid) ?? []).filter((r) => r.id !== rid);
+      x.noteReplies.set(bid, list);
+      x.notes.find((n) => n.id === bid)!.replyCount = list.length;
       changed();
     },
 

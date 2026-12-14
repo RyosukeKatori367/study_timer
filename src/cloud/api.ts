@@ -2,6 +2,7 @@
 // 開発中は ?fake を付けて開くと、Firebase につながずに偽のデータで画面を確かめられる（公開版には入らない）。
 
 import * as account from './account';
+import * as board from './board';
 import * as chat from './chat';
 import * as events from './events';
 import * as fes from './fes';
@@ -52,6 +53,16 @@ const real = {
   addReply: posts.addReply,
   watchReplies: posts.watchReplies,
   deleteReply: posts.deleteReply,
+
+  watchNotes: board.watchNotes,
+  watchNote: board.watchNote,
+  putNote: board.putNote,
+  editNote: board.editNote,
+  likeNote: board.likeNote,
+  deleteNote: board.deleteNote,
+  addNoteReply: board.addNoteReply,
+  watchNoteReplies: board.watchNoteReplies,
+  deleteNoteReply: board.deleteNoteReply,
 
   sendMessage: chat.sendMessage,
   watchMessages: chat.watchMessages,

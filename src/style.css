@@ -2512,6 +2512,14 @@ button.sns-row:active {
   font-size: 13px;
 }
 
+/* グループの画面のタブは4つ（2026-12-14、掲示板を足した）。1行に収める */
+.sns-seg.four button {
+  padding: 0 2px;
+  font-size: 13px;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
 /* 投稿 */
 .post {
   padding: 12px 16px 10px;
@@ -2721,6 +2729,179 @@ button.sns-row:active {
   width: 72px;
   height: 50px;
   border-radius: 14px;
+}
+
+/* ===== 掲示板（グループの「掲示板」タブ。src/pages/group/board.ts。2026-12-14） ===== */
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 種類の色（雑談・質問・宣言・共有） */
+.k-talk {
+  --k: #8fa3bf;
+}
+
+.k-ask {
+  --k: #f2a33a;
+}
+
+.k-goal {
+  --k: #ff6b6b;
+}
+
+.k-tip {
+  --k: #4fc08d;
+}
+
+.note {
+  padding: 12px 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.note.detail {
+  cursor: default;
+}
+
+.note + .note {
+  border-top: 1px solid #2e2e2e;
+}
+
+.note.pending {
+  opacity: 0.6;
+}
+
+.note-kind {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--k) 18%, transparent);
+  color: var(--k);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.note-text {
+  font-size: 15px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note.detail .note-text {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 一覧では5行まで */
+.note-text.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+
+.note-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: -8px;
+}
+
+.note-foot .post-actions {
+  margin: 0;
+}
+
+.note-last {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 今日のスレッドを立てる */
+.note-new {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px dashed #3a3a3a;
+  border-radius: 16px;
+  text-align: left;
+  color: inherit;
+}
+
+.note-new:active {
+  background: var(--card);
+}
+
+.note-new-plus {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--light);
+  color: #000;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.note-new-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.note-new-main b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.note-new-main small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.note-done {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* 立てる・直す画面 */
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.note-form textarea {
+  min-height: 160px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.note-form .sns-seg button[aria-pressed='true'] {
+  background: var(--k);
+  color: #000;
+}
+
+.note-count {
+  margin-top: -6px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.note-form .btn {
+  height: 48px;
 }
 
 /* ランキング */

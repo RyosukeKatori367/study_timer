@@ -26,6 +26,14 @@ service cloud.firestore {
     function invitePath(code) { return /databases/$(database)/documents/invites/$(code); }
     function postPath(gid, pid) { return /databases/$(database)/documents/groups/$(gid)/posts/$(pid); }
     function replyPath(gid, pid, rid) { return /databases/$(database)/documents/groups/$(gid)/posts/$(pid)/replies/$(rid); }
+    function boardPath(gid, bid) { return /databases/$(database)/documents/groups/$(gid)/board/$(bid); }
+    function boardReplyPath(gid, bid, rid) { return /databases/$(database)/documents/groups/$(gid)/board/$(bid)/replies/$(rid); }
+
+    /** 日本時間の日付（YYYYMMDD の文字）。掲示板の「その日」 */
+    function jstDay(t) {
+      let j = t + duration.value(9, 'h');
+      return string(j.year() * 10000 + j.month() * 100 + j.day());
+    }
 
     function isMember(gid) { return signedIn() && exists(memberPath(gid, me())); }
 
@@ -34,6 +42,16 @@ service cloud.firestore {
       let gs = d.get('copies', {}).keys();
       return (gs.size() > 0 && isMember(gs[0])) || (gs.size() > 1 && isMember(gs[1])) || (gs.size() > 2 && isMember(gs[2]))
         || (gs.size() > 3 && isMember(gs[3])) || (gs.size() > 4 && isMember(gs[4])) || (gs.size() > 5 && isMember(gs[5]));
+    }
+
+    /** そのグループの作成者か */
+    function isOwner(gid) { return signedIn() && get(groupPath(gid)).data.ownerId == me(); }
+
+    /** 同じ投稿を出したグループのどれかの作成者か（2026-12-14、返信を共通にしたので、どの写しの返信も消せるように） */
+    function ownerOfCopies(d) {
+      let gs = d.get('copies', {}).keys();
+      return (gs.size() > 0 && isOwner(gs[0])) || (gs.size() > 1 && isOwner(gs[1])) || (gs.size() > 2 && isOwner(gs[2]))
+        || (gs.size() > 3 && isOwner(gs[3])) || (gs.size() > 4 && isOwner(gs[4])) || (gs.size() > 5 && isOwner(gs[5]));
     }
 
     /** 書き換えたフィールド */
@@ -87,6 +105,12 @@ service cloud.firestore {
         || (data.sums is map && data.sums.keys().hasOnly(['all', 'months'])
             && data.sums.all is number && data.sums.months is map && data.sums.months.size() <= 3);
     }
+    /** 掲示板のスレッドの中身（400文字。文字の数え方の違いを見て倍まで）と種類 */
+    function validBoardText(d) {
+      return d.text is string && d.text.size() >= 1 && d.text.size() <= 800
+        && d.kind in ['talk', 'ask', 'goal', 'tip'];
+    }
+
     function validIcon(i) {
       return i is map
         && i.keys().hasAll(['c', 'h'])
@@ -304,8 +328,8 @@ service cloud.firestore {
             && request.resource.data.likes.size() <= 60
             && request.resource.data.likes.size() <= resource.data.likes.size() + 1
             && request.resource.data.likes.removeAll([me()]) == resource.data.likes.removeAll([me()]))
-          // 返信を足す：その返信を同時に作るときだけ、数を1増やせる
-          || (isMember(gid)
+          // 返信を足す：その返信を同時に作るときだけ、数を1増やせる。ほかのグループに出した同じ投稿のメンバーも（返信を共通にする、2026-12-14）
+          || ((isMember(gid) || memberOfCopies(resource.data))
             && changed().hasOnly(['replyCount', 'lastReply'])
             && request.resource.data.replyCount == resource.data.get('replyCount', 0) + 1
             && !exists(replyPath(gid, pid, request.resource.data.lastReply))
@@ -339,10 +363,12 @@ service cloud.firestore {
             && (get(postPath(gid, pid)).data.uid == me() || get(groupPath(gid)).data.ownerId == me());
         }
 
+        // 返信。同じ投稿をほかのグループにも出したときは、同じ id で全部の写しに入れる（2026-12-14）。
+        // 写しのどれかのグループのメンバーなら、読めて・書ける（前からの返信も合わせて見られるように）
         match /replies/{rid} {
-          allow read: if isMember(gid);
+          allow read: if isMember(gid) || memberOfCopies(get(postPath(gid, pid)).data);
 
-          allow create: if isMember(gid)
+          allow create: if (isMember(gid) || memberOfCopies(get(postPath(gid, pid)).data))
             && request.resource.data.keys().hasOnly(['uid', 'name', 'icon', 'text', 'createdAt'])
             && request.resource.data.uid == me()
             && validName(request.resource.data.name)
@@ -354,13 +380,87 @@ service cloud.firestore {
             && getAfter(postPath(gid, pid)).data.lastReply == rid
             && getAfter(postPath(gid, pid)).data.replyCount == get(postPath(gid, pid)).data.get('replyCount', 0) + 1;
 
-          // 消す：返信した本人か作成者（同時に数を1減らす）。投稿ごと消すときは、投稿した本人も消せる
+          // 消す：返信した本人か作成者（同時に数を1減らす）。写しのどれかのグループの作成者も。投稿ごと消すときは、投稿した本人も消せる
           allow delete: if signedIn() && (
-            ((resource.data.uid == me() || get(groupPath(gid)).data.ownerId == me())
+            ((resource.data.uid == me() || isOwner(gid) || ownerOfCopies(get(postPath(gid, pid)).data))
               && (!existsAfter(postPath(gid, pid))
                   || (getAfter(postPath(gid, pid)).data.replyCount == get(postPath(gid, pid)).data.get('replyCount', 0) - 1
                       && getAfter(postPath(gid, pid)).data.lastReply == rid)))
             || (!existsAfter(postPath(gid, pid)) && get(postPath(gid, pid)).data.uid == me())
+          );
+        }
+      }
+
+      // ---- 掲示板（2026-12-14）：1人1日1本のスレッド。id は「uid_日付」なので、同じ日に2本は立てられない ----
+      // 日付は日本時間の今日か、6時間前の日（1日の区切りを 0〜6時にしている人のため。src/cloud/model.ts の boardDay）
+      match /board/{bid} {
+        allow read: if isMember(gid);
+
+        allow create: if isMember(gid)
+          && request.resource.data.keys().hasAll(['uid', 'name', 'icon', 'text', 'kind', 'day', 'createdAt', 'lastAt', 'likes'])
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'icon', 'text', 'kind', 'day', 'createdAt', 'lastAt', 'likes'])
+          && request.resource.data.uid == me()
+          && validName(request.resource.data.name)
+          && validIcon(request.resource.data.icon)
+          && validBoardText(request.resource.data)
+          && (request.resource.data.day == jstDay(request.time)
+              || request.resource.data.day == jstDay(request.time - duration.value(6, 'h')))
+          && bid == me() + '_' + request.resource.data.day
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.lastAt == request.time
+          && request.resource.data.likes == [];
+
+        allow update: if signedIn() && (
+          // 立てた本人が中身・種類を直す
+          (resource.data.uid == me()
+            && changed().hasOnly(['text', 'kind', 'edited'])
+            && validBoardText(request.resource.data)
+            && request.resource.data.get('edited', false) == true)
+          // いいね：自分の uid を足すか消すだけ
+          || (isMember(gid)
+            && changed().hasOnly(['likes'])
+            && request.resource.data.likes is list
+            && request.resource.data.likes.size() <= 60
+            && request.resource.data.likes.size() <= resource.data.likes.size() + 1
+            && request.resource.data.likes.removeAll([me()]) == resource.data.likes.removeAll([me()]))
+          // 返信を足す：その返信を同時に作るときだけ。数を1増やして、上に上げる
+          || (isMember(gid)
+            && changed().hasOnly(['replyCount', 'lastReply', 'lastAt'])
+            && request.resource.data.replyCount == resource.data.get('replyCount', 0) + 1
+            && request.resource.data.lastAt == request.time
+            && !exists(boardReplyPath(gid, bid, request.resource.data.lastReply))
+            && existsAfter(boardReplyPath(gid, bid, request.resource.data.lastReply)))
+          // 返信を消す：その返信を同時に消すときだけ、数を1減らせる
+          || (changed().hasOnly(['replyCount', 'lastReply'])
+            && request.resource.data.replyCount == resource.data.get('replyCount', 0) - 1
+            && exists(boardReplyPath(gid, bid, request.resource.data.lastReply))
+            && !existsAfter(boardReplyPath(gid, bid, request.resource.data.lastReply)))
+        );
+
+        // 消す：立てた本人か、グループの作成者（返信も同時に消す）
+        allow delete: if signedIn() && (resource.data.uid == me() || isOwner(gid));
+
+        match /replies/{rid} {
+          allow read: if isMember(gid);
+
+          allow create: if isMember(gid)
+            && request.resource.data.keys().hasOnly(['uid', 'name', 'icon', 'text', 'createdAt'])
+            && request.resource.data.uid == me()
+            && validName(request.resource.data.name)
+            && validIcon(request.resource.data.icon)
+            && request.resource.data.text is string
+            && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 280
+            && request.resource.data.createdAt == request.time
+            && getAfter(boardPath(gid, bid)).data.lastReply == rid
+            && getAfter(boardPath(gid, bid)).data.replyCount == get(boardPath(gid, bid)).data.get('replyCount', 0) + 1;
+
+          // 消す：返信した本人か作成者（同時に数を1減らす）。スレッドごと消すときは、立てた本人も消せる
+          allow delete: if signedIn() && (
+            ((resource.data.uid == me() || isOwner(gid))
+              && (!existsAfter(boardPath(gid, bid))
+                  || (getAfter(boardPath(gid, bid)).data.replyCount == get(boardPath(gid, bid)).data.get('replyCount', 0) - 1
+                      && getAfter(boardPath(gid, bid)).data.lastReply == rid)))
+            || (!existsAfter(boardPath(gid, bid)) && get(boardPath(gid, bid)).data.uid == me())
           );
         }
       }
@@ -418,11 +518,11 @@ service cloud.firestore {
     }
 
     // ---- 返信の受信箱（2026-12-03）：自分の投稿に返信がついたら、返信した人がここに1件入れる ----
-    // inbox/{uid}/items/{rid}：{ from, name, icon, text, gid, pid, rid, gname, createdAt }
+    // inbox/{uid}/items/{rid}：{ from, name, icon, text, gid, pid, rid, gname, k?, createdAt }
     match /inbox/{uid}/items/{rid} {
       allow read, delete: if isMe(uid);
       allow create: if signedIn() && uid != me()
-        && request.resource.data.keys().hasOnly(['from', 'name', 'icon', 'text', 'gid', 'pid', 'rid', 'gname', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['from', 'name', 'icon', 'text', 'gid', 'pid', 'rid', 'gname', 'k', 'createdAt'])
         && request.resource.data.from == me()
         && validName(request.resource.data.name)
         && validIcon(request.resource.data.icon)
@@ -431,9 +531,13 @@ service cloud.firestore {
         && request.resource.data.gid is string && request.resource.data.pid is string
         && request.resource.data.rid == rid
         && request.resource.data.createdAt == request.time
-        // 同時に作った返信と、その投稿がこの人のものであること
-        && existsAfter(replyPath(request.resource.data.gid, request.resource.data.pid, rid))
-        && getAfter(postPath(request.resource.data.gid, request.resource.data.pid)).data.uid == uid;
+        // 同時に作った返信と、その投稿がこの人のものであること。k: 'b' は掲示板のスレッドへの返信（2026-12-14）
+        && ((!('k' in request.resource.data)
+             && existsAfter(replyPath(request.resource.data.gid, request.resource.data.pid, rid))
+             && getAfter(postPath(request.resource.data.gid, request.resource.data.pid)).data.uid == uid)
+            || (request.resource.data.get('k', '') == 'b'
+                && existsAfter(boardReplyPath(request.resource.data.gid, request.resource.data.pid, rid))
+                && getAfter(boardPath(request.resource.data.gid, request.resource.data.pid)).data.uid == uid));
     }
 
     // ---- フェス（2つの陣営で3部門を競う。src/fes.ts・src/cloud/fes.ts、2026-12-01） ----

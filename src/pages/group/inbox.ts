@@ -8,6 +8,7 @@ import { esc, html } from '../../ui/dom';
 import { postTime } from './fmt';
 import { markSeen, seenAt } from './groups';
 import { postScreen } from './timeline';
+import { noteScreen } from './board';
 import { avatar, header, type Nav, type Screen } from './ui';
 
 const KEY = 'inbox';
@@ -86,24 +87,24 @@ export async function inboxScreen(nav: Nav): Promise<Screen> {
   const render = () => {
     const list = items.filter((x) => x.from !== api.user()?.uid);
     body.innerHTML = list.length
-      ? `<p class="sns-lead">あなたの投稿についた返信です</p>
+      ? `<p class="sns-lead">あなたの投稿・スレッドについた返信です</p>
         <div class="sns-card">${list
           .map(
             (x) => `
           <button type="button" class="inbox-row${x.at > seenBefore ? ' new' : ''}" data-open="${esc(x.id)}">
             ${avatar(x.icon, 36)}
             <span class="inbox-main">
-              <span class="inbox-top"><b>${esc(x.name)}</b><span class="post-time">${esc(postTime(x.at))}・${esc(x.gname)}</span></span>
+              <span class="inbox-top"><b>${esc(x.name)}</b><span class="post-time">${esc(postTime(x.at))}・${esc(x.gname)}${x.k === 'b' ? '・掲示板' : ''}</span></span>
               <span class="inbox-text">${esc(x.text)}</span>
             </span>
           </button>`,
           )
           .join('')}</div>`
-      : '<div class="sns-card sns-hero"><div class="sns-hero-title">まだ返信はありません</div><p class="sns-lead">あなたの投稿に返信が来ると、ここに出ます</p></div>';
+      : '<div class="sns-card sns-hero"><div class="sns-hero-title">まだ返信はありません</div><p class="sns-lead">あなたの投稿・スレッドに返信が来ると、ここに出ます</p></div>';
     body.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => {
       b.onclick = () => {
         const x = items.find((y) => y.id === b.dataset.open);
-        if (x) nav.push((n) => postScreen(n, x.gid, x.pid));
+        if (x) nav.push((n) => (x.k === 'b' ? noteScreen(n, x.gid, x.pid) : postScreen(n, x.gid, x.pid)));
       };
     });
   };

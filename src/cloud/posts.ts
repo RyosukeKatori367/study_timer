@@ -168,65 +168,130 @@ export async function deletePost(gid: string, pid: string, hasPhoto = false): Pr
 
 export type Reply = ReplyDoc & { id: string; pending: boolean; at: number };
 
-/** 投稿に返信する（オフラインでも返信でき、つながったときに送られる）。
- *  to：投稿した人。自分以外なら、その人の受信箱（inbox）にも1件入れる */
-export async function addReply(gid: string, pid: string, text: string, to?: { uid: string; gname: string }): Promise<void> {
+/** 同じ投稿のほかのグループの写し（copies から、今のグループの分を除いたもの） */
+const otherCopies = (gid: string, pid: string, copies?: Record<string, string>): [string, string][] =>
+  Object.entries(copies ?? {}).filter(([g, p]) => !(g === gid && p === pid));
+
+/**
+ * 投稿に返信する（オフラインでも返信でき、つながったときに送られる）。
+ * to：投稿した人。自分以外なら、その人の受信箱（inbox）にも1件入れる。
+ * copies：同じ投稿をほかのグループにも出しているとき（2026-12-14、ユーザーの希望「返信が同じ投稿なのにグループごとに独立してる」）。
+ * 返信は同じ id で全部の写しに入れる（どのグループから見ても同じ返信。写しが消されていても、ほかには残る）
+ */
+export async function addReply(
+  gid: string,
+  pid: string,
+  text: string,
+  to?: { uid: string; gname: string },
+  copies?: Record<string, string>,
+): Promise<void> {
   const err = replyError(text);
   if (err) throw new Error(err);
   const p = cachedProfile() ?? (await getProfile());
   if (!p) throw new Error('先にプロフィールを作ってください');
   const { db, F } = await fb();
-  const post = F.doc(db, 'groups', gid, 'posts', pid);
-  const ref = F.doc(F.collection(post, 'replies'));
-  const batch = F.writeBatch(db);
-  batch.set(ref, { uid: me(), name: p.name, icon: p.icon, text: text.trim(), createdAt: F.serverTimestamp() });
-  batch.update(post, { replyCount: F.increment(1), lastReply: ref.id });
-  const inbox = to && to.uid !== me();
-  if (inbox) {
-    batch.set(F.doc(db, 'inbox', to.uid, 'items', ref.id), {
-      from: me(),
-      name: p.name,
-      icon: p.icon,
-      text: text.trim().slice(0, 280),
-      gid,
-      pid,
-      rid: ref.id,
-      gname: to.gname.slice(0, 40),
-      createdAt: F.serverTimestamp(),
+  const rid = F.doc(F.collection(db, 'groups', gid, 'posts', pid, 'replies')).id;
+  const body = { uid: me(), name: p.name, icon: p.icon, text: text.trim(), createdAt: F.serverTimestamp() };
+  /** 写し1つに返信を入れる（返信と数を同時に） */
+  const put = (g: string, pp: string, batch = F.writeBatch(db)) => {
+    const post = F.doc(db, 'groups', g, 'posts', pp);
+    batch.set(F.doc(post, 'replies', rid), body);
+    batch.update(post, { replyCount: F.increment(1), lastReply: rid });
+    return batch;
+  };
+  const send = (withInbox: boolean): void => {
+    const batch = put(gid, pid);
+    if (withInbox && to) {
+      batch.set(F.doc(db, 'inbox', to.uid, 'items', rid), {
+        from: me(),
+        name: p.name,
+        icon: p.icon,
+        text: text.trim().slice(0, 280),
+        gid,
+        pid,
+        rid,
+        gname: to.gname.slice(0, 40),
+        createdAt: F.serverTimestamp(),
+      });
+    }
+    void batch.commit().catch((e) => {
+      // ルールが古くて受信箱に入れられないときは、返信だけ送り直す
+      if (withInbox && (e as { code?: string }).code === 'permission-denied') return send(false);
+      console.warn('返信できませんでした', e);
     });
-  }
-  void batch.commit().catch((e) => {
-    // ルールが古くて受信箱に入れられないときは、返信だけ送り直す
-    if (inbox && (e as { code?: string }).code === 'permission-denied') return void addReply(gid, pid, text);
-    console.warn('返信できませんでした', e);
-  });
+  };
+  send(!!to && to.uid !== me());
+  // ほかのグループの写し（消されていたり、ルールが古かったりしたら飛ばす）
+  for (const [g, pp] of otherCopies(gid, pid, copies)) void put(g, pp).commit().catch(() => undefined);
 }
 
-/** 投稿への返信を見張る（古い順） */
+/**
+ * 投稿への返信を見張る（古い順）。ほかのグループにも出した投稿なら、全部の写しの返信をまとめる
+ * （同じ id は1つに。前はグループごとに別々だったので、その返信も合わせて出す）
+ */
 export async function watchReplies(gid: string, pid: string, cb: (list: Reply[]) => void): Promise<Unsubscribe> {
   const { db, F } = await fb();
-  const q = F.query(F.collection(db, 'groups', gid, 'posts', pid, 'replies'), F.orderBy('createdAt'));
-  return F.onSnapshot(
-    q,
-    { includeMetadataChanges: true },
-    (snap) =>
-      cb(
-        snap.docs.map((d) => {
-          const data = d.data({ serverTimestamps: 'estimate' }) as ReplyDoc & { createdAt?: { toMillis(): number } };
-          return { ...data, id: d.id, pending: d.metadata.hasPendingWrites, at: data.createdAt?.toMillis?.() ?? Date.now() };
-        }),
+  const lists = new Map<string, Reply[]>();
+  const stops: Unsubscribe[] = [];
+  let closed = false;
+  const emit = () => {
+    const byId = new Map<string, Reply>();
+    // 今のグループの分をいちばん先に（同じ返信なら、今のグループのものを使う）
+    for (const list of lists.values()) for (const r of list) if (!byId.has(r.id)) byId.set(r.id, r);
+    cb([...byId.values()].sort((a, b) => a.at - b.at));
+  };
+  const listen = (g: string, pp: string) => {
+    const key = `${g}/${pp}`;
+    lists.set(key, []);
+    const q = F.query(F.collection(db, 'groups', g, 'posts', pp, 'replies'), F.orderBy('createdAt'));
+    stops.push(
+      F.onSnapshot(
+        q,
+        { includeMetadataChanges: true },
+        (snap) => {
+          lists.set(
+            key,
+            snap.docs.map((d) => {
+              const data = d.data({ serverTimestamps: 'estimate' }) as ReplyDoc & { createdAt?: { toMillis(): number } };
+              return { ...data, id: d.id, pending: d.metadata.hasPendingWrites, at: data.createdAt?.toMillis?.() ?? Date.now() };
+            }),
+          );
+          emit();
+        },
+        // 読めない写し（消された・ルールが古い）は、なかったことにする
+        () => {
+          lists.set(key, []);
+          emit();
+        },
       ),
-    () => cb([]),
-  );
+    );
+  };
+  listen(gid, pid);
+  // ほかの写しは、投稿の copies を見てから
+  void F.getDoc(F.doc(db, 'groups', gid, 'posts', pid))
+    .then((d) => {
+      if (closed) return;
+      for (const [g, pp] of otherCopies(gid, pid, (d.data() as PostDoc | undefined)?.copies)) listen(g, pp);
+    })
+    .catch(() => undefined);
+  return () => {
+    closed = true;
+    stops.forEach((s) => s());
+  };
 }
 
-/** 返信を消す（自分の返信、または作成者） */
-export async function deleteReply(gid: string, pid: string, rid: string): Promise<void> {
+/** 返信を消す（自分の返信、または作成者）。ほかのグループの写しからも消す */
+export async function deleteReply(gid: string, pid: string, rid: string, copies?: Record<string, string>): Promise<void> {
   const { db, F } = await fb();
-  const batch = F.writeBatch(db);
-  batch.delete(F.doc(db, 'groups', gid, 'posts', pid, 'replies', rid));
-  batch.update(F.doc(db, 'groups', gid, 'posts', pid), { replyCount: F.increment(-1), lastReply: rid });
-  await batch.commit();
+  const del = (g: string, pp: string) => {
+    const batch = F.writeBatch(db);
+    batch.delete(F.doc(db, 'groups', g, 'posts', pp, 'replies', rid));
+    batch.update(F.doc(db, 'groups', g, 'posts', pp), { replyCount: F.increment(-1), lastReply: rid });
+    return batch.commit();
+  };
+  // 今のグループの分（前からの返信は、どれか1つの写しにしかないことがある）と、ほかの写し
+  const results = await Promise.allSettled([del(gid, pid), ...otherCopies(gid, pid, copies).map(([g, pp]) => del(g, pp))]);
+  if (results.every((r) => r.status === 'rejected')) throw (results[0] as PromiseRejectedResult).reason;
 }
 
 /** そのグループの自分の投稿と返信を全部消す（アカウントを消すとき） */
@@ -239,7 +304,8 @@ export async function deleteMyPosts(gid: string): Promise<void> {
   const withReplies = await F.getDocs(F.query(F.collection(db, 'groups', gid, 'posts'), F.where('replyCount', '>', 0)));
   for (const post of withReplies.docs) {
     const replies = await F.getDocs(F.query(F.collection(post.ref, 'replies'), F.where('uid', '==', uid)));
-    for (const r of replies.docs) await deleteReply(gid, post.id, r.id).catch(() => undefined);
+    const copies = (post.data() as PostDoc).copies;
+    for (const r of replies.docs) await deleteReply(gid, post.id, r.id, copies).catch(() => undefined);
   }
 }
 

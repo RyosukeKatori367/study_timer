@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { KOSAN_BEFORE } from './grants';
-import { CODE_LENGTH, DEVELOPER_UIDS, newInviteCode } from './model';
+import { BOARD_KINDS, BOARD_LATE_H, BOARD_MAX, CODE_LENGTH, DEVELOPER_UIDS, boardDay, newInviteCode } from './model';
 import { UNIQUE_TAGS } from '../tags';
 import { FESTS, FES_SETTLE_MS } from '../fes';
 
@@ -42,6 +42,19 @@ describe('ルールとコードの値がそろっている', () => {
     for (const uid of DEVELOPER_UIDS) expect(code).toContain(`'${uid}'`);
     const inRules = [...code.matchAll(/== '([A-Za-z0-9]{28})'/g)].map((m) => m[1]);
     for (const uid of inRules) expect(DEVELOPER_UIDS).toContain(uid);
+  });
+
+  it('掲示板：種類・長さ・1日の区切りを遅らせられる時間（2026-12-14）', () => {
+    const fn = code.match(/function validBoardText\(d\) \{([\s\S]*?)\n    \}/)?.[1] ?? '';
+    const kinds = [...(fn.match(/kind in \[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(kinds.sort()).toEqual(BOARD_KINDS.map((k) => k.id).sort());
+    expect(fn).toContain(`d.text.size() <= ${BOARD_MAX * 2}`);
+    expect(code).toContain(`jstDay(request.time - duration.value(${BOARD_LATE_H}, 'h'))`);
+    // 日本時間の日付（ルールの jstDay と同じ）。区切りは BOARD_LATE_H 時間まで
+    const t = Date.UTC(2026, 11, 14, 15, 30); // 日本時間 12/15 0:30
+    expect(boardDay(t, 0)).toBe('20261215');
+    expect(boardDay(t, 60)).toBe('20261214');
+    expect(boardDay(t, 24 * 60)).toBe(boardDay(t, BOARD_LATE_H * 60));
   });
 
   it('招待コードの形（validCode）', () => {

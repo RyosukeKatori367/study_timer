@@ -13,10 +13,12 @@ import {
   getDoc,
   getDocs,
   getFirestore,
+  increment,
   serverTimestamp,
   setDoc,
   terminate,
   updateDoc,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -246,5 +248,154 @@ describe('みんなのイベント・アンケート', () => {
     const db = as('alice');
     await ok(setDoc(doc(db, 'polls/p1/votes/alice'), { c: 'a', at: serverTimestamp() }));
     await ng(setDoc(doc(db, 'polls/p1/votes/bob'), { c: 'a', at: serverTimestamp() }));
+  });
+});
+
+// ---- 返信を共通に（2026-12-14）：同じ投稿をほかのグループにも出したとき、写しのどれかのメンバーなら返信を読めて書ける ----
+describe('ほかのグループにも出した投稿の返信', () => {
+  // g1（作成者 alice）と g2（作成者 bob、carol もいる）。alice が両方に出した投稿 g1/p1・g2/q1。dave はどちらにもいない
+  const copies = { g1: 'p1', g2: 'q1' };
+  beforeEach(async () => {
+    const admin = as('admin');
+    const group = (owner: string) => ({ name: 'ぐる', hue: 10, ownerId: owner, code: 'ABCDEFGH', memberCount: 2, lastMember: owner, createdAt: serverTimestamp() });
+    const mem = { name: 'あり', icon, days: {}, lastStudyAt: 0 };
+    await setDoc(doc(admin, 'groups/g1'), group('alice'));
+    await setDoc(doc(admin, 'groups/g2'), group('bob'));
+    for (const m of ['groups/g1/members/alice', 'groups/g2/members/alice', 'groups/g2/members/bob', 'groups/g2/members/carol']) await setDoc(doc(admin, m), mem);
+    await setDoc(doc(admin, 'groups/g1/posts/p1'), { uid: 'alice', likes: [], copies });
+    await setDoc(doc(admin, 'groups/g2/posts/q1'), { uid: 'alice', likes: [], copies });
+    // ほかのグループに出していない投稿
+    await setDoc(doc(admin, 'groups/g1/posts/p2'), { uid: 'alice', likes: [] });
+    await setDoc(doc(admin, 'groups/g1/posts/p1/replies/old'), { uid: 'alice', name: 'あり', icon, text: '前からの返信', createdAt: serverTimestamp() });
+    await setDoc(doc(admin, 'groups/g1/posts/p1'), { uid: 'alice', likes: [], copies, replyCount: 1, lastReply: 'old' });
+  });
+
+  const reply = (db: Firestore, gid: string, pid: string, rid: string, uid: string) => {
+    const b = writeBatch(db);
+    b.set(doc(db, `groups/${gid}/posts/${pid}/replies/${rid}`), { uid, name: 'きゃろ', icon, text: 'おつかれ', createdAt: serverTimestamp() });
+    b.update(doc(db, `groups/${gid}/posts/${pid}`), { replyCount: increment(1), lastReply: rid });
+    return b.commit();
+  };
+  const unreply = (db: Firestore, gid: string, pid: string, rid: string) => {
+    const b = writeBatch(db);
+    b.delete(doc(db, `groups/${gid}/posts/${pid}/replies/${rid}`));
+    b.update(doc(db, `groups/${gid}/posts/${pid}`), { replyCount: increment(-1), lastReply: rid });
+    return b.commit();
+  };
+
+  it('ほかのグループのメンバーも、写しの返信を読める。出していない投稿・どこにもいない人は読めない', async () => {
+    await ok(getDocs(collection(as('carol'), 'groups/g1/posts/p1/replies')));
+    await ng(getDocs(collection(as('carol'), 'groups/g1/posts/p2/replies')));
+    await ng(getDocs(collection(as('dave'), 'groups/g1/posts/p1/replies')));
+  });
+
+  it('同じ id で、入っていないグループの写しにも返信を入れられる', async () => {
+    const db = as('carol');
+    await ok(reply(db, 'g2', 'q1', 'r1', 'carol'));
+    await ok(reply(db, 'g1', 'p1', 'r1', 'carol'));
+    await ng(reply(as('dave'), 'g1', 'p1', 'r2', 'dave'));
+    await ng(reply(db, 'g1', 'p2', 'r3', 'carol'));
+    // なりすましはだめ
+    await ng(reply(db, 'g1', 'p1', 'r4', 'alice'));
+  });
+
+  it('自分の返信はどの写しからも消せる。写しのどれかの作成者は、人の返信も消せる', async () => {
+    await ok(reply(as('carol'), 'g1', 'p1', 'r1', 'carol'));
+    await ok(unreply(as('carol'), 'g1', 'p1', 'r1'));
+    // bob は g2 の作成者。g1 の写しにある alice の返信も消せる
+    await ok(unreply(as('bob'), 'g1', 'p1', 'old'));
+    // carol は作成者ではないので、人の返信は消せない
+    await ok(reply(as('alice'), 'g1', 'p1', 'r5', 'alice'));
+    await ng(unreply(as('carol'), 'g1', 'p1', 'r5'));
+  });
+});
+
+// ---- 掲示板（2026-12-14）：1人1日1本のスレッド ----
+describe('掲示板 groups/{gid}/board', () => {
+  /** 日本時間の YYYYMMDD（src/cloud/model.ts の boardDay と同じ） */
+  const jst = (t: number) => {
+    const d = new Date(t + 9 * 3600000);
+    return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  };
+  const today = jst(Date.now());
+  beforeEach(async () => {
+    const admin = as('admin');
+    await setDoc(doc(admin, 'groups/g1'), { name: 'ぐる', hue: 10, ownerId: 'alice', code: 'ABCDEFGH', memberCount: 2, lastMember: 'bob', createdAt: serverTimestamp() });
+    for (const m of ['alice', 'bob']) await setDoc(doc(admin, `groups/g1/members/${m}`), { name: 'あり', icon, days: {}, lastStudyAt: 0 });
+  });
+
+  const note = (uid: string, extra: Record<string, unknown> = {}) => ({
+    uid,
+    name: 'あり',
+    icon,
+    text: '今日は数学の日',
+    kind: 'goal',
+    day: today,
+    createdAt: serverTimestamp(),
+    lastAt: serverTimestamp(),
+    likes: [],
+    ...extra,
+  });
+  const put = (db: Firestore, uid: string, extra: Record<string, unknown> = {}, id = `${uid}_${today}`) =>
+    setDoc(doc(db, `groups/g1/board/${id}`), note(uid, extra));
+  const reply = (db: Firestore, bid: string, rid: string, uid: string, inboxTo?: string) => {
+    const b = writeBatch(db);
+    b.set(doc(db, `groups/g1/board/${bid}/replies/${rid}`), { uid, name: 'ぼぶ', icon, text: 'がんばれ', createdAt: serverTimestamp() });
+    b.update(doc(db, `groups/g1/board/${bid}`), { replyCount: increment(1), lastReply: rid, lastAt: serverTimestamp() });
+    if (inboxTo) {
+      b.set(doc(db, `inbox/${inboxTo}/items/${rid}`), {
+        from: uid,
+        name: 'ぼぶ',
+        icon,
+        text: 'がんばれ',
+        gid: 'g1',
+        pid: bid,
+        rid,
+        gname: 'ぐる',
+        k: 'b',
+        createdAt: serverTimestamp(),
+      });
+    }
+    return b.commit();
+  };
+
+  it('メンバーは今日のスレッドを1本立てられる。2本目は立てられない', async () => {
+    const db = as('alice');
+    await ok(put(db, 'alice'));
+    await ng(put(db, 'alice', { text: '2本目' }));
+    await ok(getDocs(collection(as('bob'), 'groups/g1/board')));
+  });
+
+  it('人の名前・別の日・決めていない種類・長すぎる・メンバーでない人は断る', async () => {
+    const db = as('alice');
+    await ng(put(db, 'bob', {}, `bob_${today}`));
+    await ng(put(db, 'alice', {}, `alice_20200101`));
+    await ng(put(db, 'alice', { day: '20200101' }, 'alice_20200101'));
+    await ng(put(db, 'alice', { kind: 'spam' }));
+    await ng(put(db, 'alice', { text: 'あ'.repeat(801) }));
+    await ng(put(db, 'alice', { likes: ['bob'] }));
+    await ng(put(as('carol'), 'carol'));
+    await ng(getDocs(collection(as('carol'), 'groups/g1/board')));
+  });
+
+  it('返信すると数が増えて上に上がる。立てた人の受信箱にも入れられる', async () => {
+    await ok(put(as('alice'), 'alice'));
+    const bid = `alice_${today}`;
+    await ok(reply(as('bob'), bid, 'r1', 'bob', 'alice'));
+    await ng(reply(as('carol'), bid, 'r2', 'carol'));
+    const after = await getDoc(doc(as('alice'), `groups/g1/board/${bid}`));
+    expect(after.data()?.replyCount).toBe(1);
+  });
+
+  it('いいねは自分の分だけ。直せるのは立てた本人だけ。消せるのは本人と作成者', async () => {
+    await ok(put(as('bob'), 'bob'));
+    const bid = `bob_${today}`;
+    await ok(updateDoc(doc(as('alice'), `groups/g1/board/${bid}`), { likes: arrayUnion('alice') }));
+    await ng(updateDoc(doc(as('alice'), `groups/g1/board/${bid}`), { likes: ['alice', 'bob'] }));
+    await ok(updateDoc(doc(as('bob'), `groups/g1/board/${bid}`), { text: '直した', kind: 'talk', edited: true }));
+    await ng(updateDoc(doc(as('alice'), `groups/g1/board/${bid}`), { text: '人のを直す', edited: true }));
+    await ng(updateDoc(doc(as('bob'), `groups/g1/board/${bid}`), { day: '20200101' }));
+    // alice はグループの作成者
+    await ok(deleteDoc(doc(as('alice'), `groups/g1/board/${bid}`)));
   });
 });
