@@ -29,6 +29,8 @@ import {
   ladderNo,
   ladderTotal,
   ladders,
+  firstLadder,
+  statusAt,
   leftText,
   nextTier,
   rankIdOf,
@@ -40,7 +42,7 @@ import {
 } from '../rank';
 import { rankIcon } from '../rank-icons';
 import { RANK_CHANGE, RANK_REWARD, lastResult, markResultSeen, rankNow, seasonRecs, syncRank, unseenResult, type RankNow, type RankResult } from '../rankflow';
-import { md } from '../seasons';
+import { addDayKey, md } from '../seasons';
 import * as sfx from '../sfx';
 import { getSessions } from '../store';
 import { tagsHtml } from '../tags';
@@ -256,10 +258,39 @@ function peopleHtml(list: RankEntrant[]): string {
     .join('');
 }
 
+/** シーズン全体のカレンダー（2026-12-15、ユーザーの希望「簡素でよいので」）：ラダーを日付の順に並べて、
+ *  終わったものはそのときのランクと結果、今のものは印、これからのものは日付だけ */
+function seasonCalHtml(rn: RankNow): string {
+  const s = rn.season;
+  const now = Date.now();
+  const ls = ladders(s).filter((l) => l.k >= firstLadder(s));
+  const cells = ls
+    .map((l) => {
+      const rec = rn.recs[l.k];
+      const cur = l.start <= now && now < l.end;
+      const done = now >= l.end;
+      const days = Math.round((l.end - l.start) / 86400000);
+      const range = `${md(rankDayOf(l.start))}〜${md(rankDayOf(l.end - 1))}`;
+      const st = statusAt(s, rn.recs, l.k);
+      const icon = (done || cur) && st ? rankIcon(rankIdOf(st.t, st.e), { season: s.id, px: 26 }) : '<span class="rq-cal-dot"></span>';
+      const mark = rec?.o ? { up: '▲', stay: '＝', down: '▼', absent: '💤' }[rec.o] : done ? '…' : '';
+      return `<div class="rq-cal-cell${cur ? ' cur' : ''}${done ? ' done' : ''}${rec?.o ? ` rqr-${rec.ne ? 'eph' : rec.o}` : ''}">
+        <small>${ladderNo(s.id, l.k)}</small>${icon}<b>${range}</b>${days !== 3 ? `<em>${days}日</em>` : ''}<span class="rq-cal-mark">${cur ? '今' : mark}</span>
+      </div>`;
+    })
+    .join('');
+  return `
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>シーズンのカレンダー</span><span class="head-note">${esc(s.short)}：${md(s.start)}〜${md(s.end)}</span></div>
+      <div class="rq-cal">${cells}</div>
+      <p class="rq-note">▲ 昇格・＝ 残留・▼ 降格・💤 不参加・… 集計中。${md(addDayKey(s.end, 1))} から次のシーズン（全員ブロンズから）</p>
+    </section>`;
+}
+
 function ladderTab(rn: RankNow | null): string {
   if (!rn) return '';
   if (!api.user()) {
-    return `${timelineHtml(rn)}<section class="sns-card rq-card"><p class="sns-lead">ログインすると、ランクに参加できます</p><button type="button" class="btn primary" data-rq-login>ログイン・新しく登録</button></section>`;
+    return `${timelineHtml(rn)}<section class="sns-card rq-card"><p class="sns-lead">ログインすると、ランクに参加できます</p><button type="button" class="btn primary" data-rq-login>ログイン・新しく登録</button></section>${seasonCalHtml(rn)}`;
   }
   if (!rn.status) {
     const prev = ladders(rn.season)[rn.ladder.k - 1] ?? null;
@@ -271,9 +302,9 @@ function ladderTab(rn: RankNow | null): string {
         <span>${clock(at)}ごろに結果が出たら、このラダーのランクが決まります</span>
         <small>今の勉強時間：${fmtHM(rn.ms)}（そのまま数えます）</small>
       </section>
-      ${daysHtml(rn)}`;
+      ${daysHtml(rn)}${seasonCalHtml(rn)}`;
   }
-  return `${timelineHtml(rn)}${gaugeHtml(rn)}${daysHtml(rn)}${bracketHtml(rn)}`;
+  return `${timelineHtml(rn)}${gaugeHtml(rn)}${daysHtml(rn)}${bracketHtml(rn)}${seasonCalHtml(rn)}`;
 }
 
 // ---- 結果 ----
