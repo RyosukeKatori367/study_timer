@@ -12,11 +12,11 @@ import { fmtHM } from '../time';
 import { esc, html } from '../ui/dom';
 import { avatar } from './group/ui';
 
+// 2026-12-15：シーズンのランキングはやめた（ユーザーの指示。シーズンはランクで競う）
 type Kind = 'week' | 'month' | 'season';
 const KINDS: [Kind, string][] = [
   ['week', '週間'],
   ['month', '月間'],
-  ['season', 'シーズン'],
 ];
 
 let kind: Kind = 'week';

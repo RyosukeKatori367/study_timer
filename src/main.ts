@@ -28,6 +28,8 @@ import { fesClaimable } from './fes';
 import { initMyPage, myAch, myHome } from './pages/my';
 import { openMaterials } from './pages/material';
 import { STORE_SHOW, initStorePage, openShop } from './pages/store';
+import { RANK_SHOW, initRankPage } from './pages/rank';
+import { RANK_CHANGE, initRankFlow, unseenResult } from './rankflow';
 import { initRunCfgPage, openRunCfg, runCfgFrom } from './pages/runcfg';
 import { initMeButtons, refreshMeButtons, resetMeProfile } from './pages/mebtn';
 import { USER_CHANGE } from './cloud/account';
@@ -51,12 +53,13 @@ import { installNavIcons } from './ui/navicons';
 import { $, html } from './ui/dom';
 import { toast } from './ui/toast';
 
-type ViewName = 'main' | 'stats' | 'group' | 'event' | 'store' | 'my' | 'style' | 'runcfg' | 'settings';
+type ViewName = 'main' | 'stats' | 'group' | 'event' | 'rank' | 'store' | 'my' | 'style' | 'runcfg' | 'settings';
 /** 下のメニューにあるタブ */
-const TABS: ViewName[] = ['main', 'stats', 'group', 'event', 'store'];
-/** 下のメニューのどれを光らせるか（ジャンルの一覧はストア、計測画面は開いたところ。マイページと設定はどれも光らせない） */
+// 2026-12-15：ストアをランクに入れ替えた（ユーザーの指示。ストアはロビーができるまで ≡ のメニューから）
+const TABS: ViewName[] = ['main', 'stats', 'group', 'event', 'rank'];
+/** 下のメニューのどれを光らせるか（計測画面は開いたところ。ストア・ジャンルの一覧・マイページ・設定はどれも光らせない） */
 const litOf = (name: ViewName): ViewName | '' =>
-  name === 'style' ? 'store' : name === 'runcfg' ? runCfgFrom() : name === 'my' || name === 'settings' ? '' : name;
+  name === 'runcfg' ? (runCfgFrom() === 'main' ? 'main' : '') : TABS.includes(name) ? name : '';
 
 // 効果音（最初のタップで準備する・ボタンの音）
 installSfx();
@@ -118,7 +121,8 @@ settingsView.prepend(html('<button type="button" class="view-back" aria-label="�
 let settingsBack: ViewName = 'my';
 $('.view-back', settingsView).onclick = () => showView(settingsBack);
 initStylePage($('.view[data-view="style"]'));
-initStorePage($('.view[data-view="store"]'));
+initStorePage($('.view[data-view="store"]'), () => showView(lastTab));
+initRankPage($('.view[data-view="rank"]'), openLogin);
 initRunCfgPage($('.view[data-view="runcfg"]'), () => showView(runCfgFrom()));
 initEventPage($('.view[data-view="event"]'), openLogin);
 // フェス：いちばん上を流れる帯と、下のメニューのホームを「フェス」に（1分ごとに見直す）
@@ -143,8 +147,12 @@ initMyPage($('.view[data-view="my"]'), {
 });
 // 左上のメニュー（≡。2026-12-07 から。前は自分のアイコンとランキング）
 initMeButtons(
-  (['main', 'stats', 'event', 'store'] as const).map((v) => $(`.view[data-view="${v}"]`)),
+  (['main', 'stats', 'event', 'rank'] as const).map((v) => $(`.view[data-view="${v}"]`)),
   {
+    store: () => {
+      openShop();
+      showView('store');
+    },
     my: () => {
       myHome();
       showView('my');
@@ -195,6 +203,9 @@ const cloudReady =
     ? import('./cloud/fake').then((m) => setApi(m.makeFakeApi(fake === 'in', api)))
     : Promise.resolve(initCloud(refreshAll));
 void cloudReady.then(() => initGroupPage($('.view[data-view="group"]'), $('.view[data-view="settings"]')));
+// ランク（結果を決める・時間を送る。ログインしたとき・記録が増えたとき・アプリに戻ったとき）
+void cloudReady.then(() => initRankFlow());
+document.addEventListener(RANK_CHANGE, () => updateBadges());
 
 armTilt();
 
@@ -260,6 +271,7 @@ function showView(name: ViewName, quiet = false): void {
   if (name === 'event') document.dispatchEvent(new CustomEvent('event:show'));
   if (name === 'my') document.dispatchEvent(new CustomEvent('my:show'));
   if (name === 'store') document.dispatchEvent(new CustomEvent(STORE_SHOW));
+  if (name === 'rank') document.dispatchEvent(new CustomEvent(RANK_SHOW));
   if (name === 'runcfg') document.dispatchEvent(new CustomEvent('runcfg:show'));
   updateBadges();
 }
@@ -472,8 +484,6 @@ installNavIcons(navEl);
 navButtons.forEach((b) => {
   b.onclick = () => {
     const to = b.dataset.view as ViewName;
-    // ストアを開いているときにもう一度押したら、ストア（ガチャ）に戻る
-    if (to === 'store' && current === 'store') openShop();
     // グループを開いているときにもう一度押したら、今のグループのタイムラインへ
     if (to === 'group' && current === 'group') return groupRetap();
     showView(to);
@@ -497,6 +507,7 @@ function updateBadges(): void {
     $('.login-dot').hidden = loginStatus().claimed && presents().length === 0;
     setBadge('event', !loginStatus().claimed || claimableQuests() + claimableTiers() + unseenNews() > 0 || fesClaimable());
     refreshMeButtons(claimableAchievements().length + unseenNews() > 0);
+    setBadge('rank', !!unseenResult());
   } catch (e) {
     console.warn(e);
   }

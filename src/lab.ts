@@ -13,6 +13,9 @@ import { esc } from './ui/dom';
 import { FESTS } from './fes';
 import { playFesIntro } from './pages/fes-intro';
 import { playOneIntro } from './pages/one-intro';
+import { playRankReveal } from './pages/rank';
+import { EPHEMERAL, RANKS } from './rank';
+import { rankIcon } from './rank-icons';
 import { playFesResult } from './pages/fes-result';
 import * as sfx from './sfx';
 import { HOLD_MS, LAB_HOLD, holdMs, installHold } from './ui/hold';
@@ -216,6 +219,26 @@ function showHtml(): string {
       <button type="button" class="btn dark" data-oneintro>★6 のお知らせ</button>
       <button type="button" class="btn dark" data-fesresult>フェスの結果発表</button>
     </div>
+    <h2 class="lab-h">ランク（2026-12-15）</h2>
+    <p class="lab-note">結果発表（数字は作りもの）と、アイコン。Ephemeral の破片はシーズンの id で割れ方が変わります</p>
+    <div class="lab-buttons">
+      ${(
+        [
+          ['up', 'ゴールド → プラチナ（昇格）'],
+          ['stay', 'ゴールドのまま（残留）'],
+          ['down', 'ゴールド → シルバー（降格）'],
+          ['absent', '不参加'],
+          ['eph', 'Astral → Ephemeral'],
+        ] as const
+      )
+        .map(([k, n]) => `<button type="button" class="btn dark" data-rankrv="${k}">${n}</button>`)
+        .join('')}
+    </div>
+    <div class="sns-card lab-rank-icons">
+      ${[...RANKS.map((r) => r.id), EPHEMERAL.id].map((id) => `<div>${rankIcon(id, { season: 'c1s2', px: 72 })}<small>${id}</small></div>`).join('')}
+      ${['c1s3', 'c1s4', 'c2s1'].map((sid) => `<div>${rankIcon(EPHEMERAL.id, { season: sid, px: 72 })}<small>ephemeral ${sid}</small></div>`).join('')}
+      ${[...RANKS.map((r) => r.id), EPHEMERAL.id].map((id) => `<div>${rankIcon(id, { season: 'c1s2', px: 28 })}<small>小</small></div>`).join('')}
+    </div>
     <h2 class="lab-h">効果音</h2>
     <p class="lab-note">音のファイルは使わず、その場で作っています（src/sfx.ts）。iPhone はマナーモードだと鳴りません</p>
     <div class="lab-buttons">
@@ -393,6 +416,23 @@ function bindCues(): void {
 function bindShow(): void {
   app.querySelector<HTMLElement>('[data-fesintro]')!.onclick = () => playFesIntro(FESTS[0]);
   app.querySelector<HTMLElement>('[data-oneintro]')!.onclick = () => playOneIntro(() => undefined);
+  app.querySelectorAll<HTMLElement>('[data-rankrv]').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.rankrv as 'up' | 'stay' | 'down' | 'absent' | 'eph';
+      const eph = k === 'eph';
+      const outcome = eph ? 'stay' : k;
+      playRankReveal({
+        lid: 'lab',
+        season: 'c1s2',
+        k: 3,
+        t: eph ? 5 : 2,
+        e: false,
+        j: { outcome, eph, place: eph ? 1 : outcome === 'absent' ? 0 : outcome === 'down' ? 9 : outcome === 'stay' ? 5 : 1, n: 12, up: 4, down: 3 },
+        list: [],
+        at: Date.now(),
+      });
+    };
+  });
   // 結果発表の見本（数字は作りもの）
   app.querySelector<HTMLElement>('[data-fesresult]')!.onclick = () =>
     playFesResult(

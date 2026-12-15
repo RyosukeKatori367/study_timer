@@ -64,26 +64,29 @@ describe('実績・イベント', () => {
     expect(again[0].paid).toBe(50);
     expect(claimTiers(again)).toBe(150);
     expect(settings.gumi['e:c1s1:100']).toBe(200);
-    // 2000時間は C1S1 タグつき
-    expect(tiers(s, 2000 * HOUR, 2 * HOUR).at(-1)).toMatchObject({ h: 2000, reward: 2000, tag: 'c1s1' });
+    // いちばん上（1700時間。2026-12-15 に 2000 から変えた）は C1S1 タグつき
+    expect(tiers(s, 1700 * HOUR, 2 * HOUR).at(-1)).toMatchObject({ h: 1700, reward: 2000, tag: 'c1s1', ready: true });
+    expect(s.goalH).toBe(1700);
   });
 });
 
 describe('シーズン', () => {
-  it('チャプター1 シーズン1 は 2026-11-28 から40日（1/6 まで）', () => {
+  // 2026-12-15、ユーザーの指示で 40日 → 24日（12/21 まで）に縮めた
+  it('チャプター1 シーズン1 は 2026-11-28 から24日（12/21 まで）', () => {
     const s = seasonAt('2026-11-28')!;
     expect(s.id).toBe('c1s1');
     expect(s.name).toBe('チャプター1 シーズン1');
-    expect(s.end).toBe('2027-01-06');
-    expect(daysLeftIn(s, '2026-11-28')).toBe(40);
-    expect(daysLeftIn(s, '2027-01-06')).toBe(1);
+    expect(s.end).toBe('2026-12-21');
+    expect(daysLeftIn(s, '2026-11-28')).toBe(24);
+    expect(daysLeftIn(s, '2026-12-21')).toBe(1);
     expect(seasonAt('2026-11-27')).toBeNull();
   });
   it('終わったら次のシーズンが自動で続く', () => {
-    const s2 = seasonAt('2027-01-07')!;
+    const s2 = seasonAt('2026-12-22')!;
     expect(s2.id).toBe('c1s2');
-    expect(s2.start).toBe('2027-01-07');
-    expect(s2.end).toBe('2027-02-15');
+    expect(s2.start).toBe('2026-12-22');
+    expect(s2.end).toBe('2027-01-30');
+    expect(s2.goalH).toBe(2000);
     expect(seasonsUntil('2027-06-01').map((x) => x.id).slice(0, 4)).toEqual(['c1s1', 'c1s2', 'c1s3', 'c1s4']);
   });
 });

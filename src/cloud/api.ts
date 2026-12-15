@@ -12,6 +12,7 @@ import * as polls from './polls';
 import { deleteAccount } from './index';
 import * as posts from './posts';
 import * as profile from './profile';
+import * as rank from './rank';
 import * as unique from './unique';
 import { syncInfo, syncNow } from './sync';
 
@@ -86,6 +87,11 @@ const real = {
   saveFesSnapshot: fes.saveFesSnapshot,
   getFesFinal: fes.getFesFinal,
   saveFesFinal: fes.saveFesFinal,
+
+  rankDoc: rank.myRankDoc,
+  rankBracket: rank.rankBracket,
+  rankCount: rank.rankCount,
+  publishRank: rank.publishRank,
 
   listUnique: unique.listUnique,
   claimUnique: unique.claimUnique,

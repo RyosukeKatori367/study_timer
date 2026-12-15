@@ -8,6 +8,8 @@ import { leaveGroup, publishStudy } from './groups';
 import { deleteMyMessages } from './chat';
 import { checkTopRanker, deleteMyEvents, publishEvent } from './events';
 import { deleteMyFes, publishFes } from './fes';
+import { deleteMyRank } from './rank';
+import { ladders, rankSeasons } from '../rank';
 import { loadGrants } from './grants';
 import { releaseMyUnique } from './unique';
 import { presenceChanged, startPresence, stopPresence } from './presence';
@@ -112,6 +114,10 @@ export async function deleteAccount(password: string): Promise<void> {
   }
   await deleteMyEvents(u.uid);
   await deleteMyFes(u.uid);
+  await deleteMyRank(
+    u.uid,
+    rankSeasons(Date.now()).flatMap((s) => ladders(s).map((l) => l.id)),
+  ).catch(() => undefined);
   await deleteGrant(u.uid);
   await releaseMyUnique(u.uid).catch(() => undefined);
   await deleteBackup(u.uid);

@@ -10,6 +10,7 @@ import { USER_CHANGE } from './account';
 import type { Group, Member } from './groups';
 import { DEVELOPER_UIDS, dateKey, newInviteCode, normalizeCode, postFromSession, type UserDoc } from './model';
 import type { Post, Reply } from './posts';
+import type { RankDoc } from './rank';
 import type { Message } from './chat';
 import type { BoardNote } from './board';
 import { boardDay, boardId, type BoardKind } from './model';
@@ -49,6 +50,7 @@ const people: Record<string, { name: string; icon: { c: string; h: number } }> =
 const fakeSnaps: Record<string, Record<string, string>> = {};
 let fakeFinal: FesFinal | null = null;
 const fakeUnique: Record<string, { uid: string; name: string }> = {};
+const fakeRank: Record<string, RankDoc> = {};
 const fakeFesDays = (h: number[]): Record<string, number> =>
   Object.fromEntries(h.map((x, i) => [`2026-12-0${i + 2}`, x * 3600000]).filter(([, v]) => (v as number) > 0));
 const fakeFes: FesMember[] = [
@@ -665,6 +667,38 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
     votePoll: async (_id: string, c: string) => {
       await wait(300);
       fakeVote = c;
+    },
+    // ランク：送った自分の文書を覚える。終わったラダーで自分の文書がなければ、8.5時間勉強したことにする
+    rankDoc: async (lid: string) => {
+      await wait(150);
+      if (fakeRank[lid]) return { ...fakeRank[lid] };
+      const end = Number(lid.split('-')[2]) * 1000;
+      return Date.now() >= end ? { uid: 'me', tier: 'bronze', ms: 8.5 * 3600000, ...people.me } : null;
+    },
+    rankBracket: async (lid: string, tier: string) => {
+      await wait(300);
+      const H = 3600000;
+      const mine = fakeRank[lid] ?? { uid: 'me', tier, ms: 8.5 * H, ...people.me };
+      const others = [
+        { uid: 'dev', ms: 14.2 * H, ...people.dev, tag: 'dev' },
+        { uid: 'haru', ms: 11.6 * H, ...people.haru },
+        { uid: 'x1', ms: 7.9 * H },
+        { uid: 'yuu', ms: 6.4 * H, ...people.yuu },
+        { uid: 'rin', ms: 5.1 * H, ...people.rin },
+        { uid: 'x2', ms: 3.3 * H },
+        { uid: 'kei', ms: 2.2 * H, ...people.kei },
+        { uid: 'x3', ms: 0.9 * H },
+        { uid: 'x4', ms: 0.4 * H },
+      ];
+      return [...others.map((x) => ({ ...x, tier })), mine];
+    },
+    rankCount: async () => {
+      await wait(200);
+      return 10;
+    },
+    publishRank: async (lid: string, x: { tier: string; eph: boolean; ms: number }) => {
+      await wait(150);
+      fakeRank[lid] = { uid: 'me', tier: fakeRank[lid]?.tier ?? x.tier, ms: x.ms, ...(x.eph ? { eph: true } : {}), ...people.me };
     },
     eventRanking: async () => {
       await wait(300);

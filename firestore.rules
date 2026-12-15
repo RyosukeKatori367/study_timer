@@ -599,6 +599,44 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
+    // ---- ランク（2026-12-15〜。src/rank.ts・src/cloud/rank.ts） ----
+    // rank/{lid}/users/{uid}：その人のそのラダー（3日ずつ）のランクと勉強時間（自分の分だけ書ける。ランクはあとから変えられない）。
+    // lid は 'c1s2-0-1798434000'（シーズン-何番目-終わりの時刻の秒）。終わりの時刻を名前から読む
+    // ラダーが終わって3時間（記録を送れる時間。src/rank.ts の SETTLE_MS）たつまで、ほかの人の分は読めない
+    // （ユーザーの指定「ラダーが終わるまで同じランクの他の人の勉強時間はわからない」）
+    function rankEnd(lid) { return int(lid.split('-')[2]) * 1000; }
+    function rankOpen(lid) { return request.time.toMillis() < rankEnd(lid) + 10800000; }
+    function validRankId(lid) { return lid.matches('^c[0-9]+s[0-9]+-[0-9]{1,2}-[0-9]{10}$'); }
+    function validRankTier(t) { return t in ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'astral']; }
+    function validRankUser(d, uid) {
+      return d.keys().hasOnly(['tier', 'eph', 'ms', 'name', 'icon', 'tag', 'updatedAt'])
+        && d.tier is string && validRankTier(d.tier)
+        && (!('eph' in d) || d.eph is bool)
+        // 1日10時間 × 長いラダー（5日）まで
+        && d.ms is number && d.ms >= 0 && d.ms <= 180000000
+        && (!('name' in d) || validName(d.name))
+        && (!('icon' in d) || validIcon(d.icon))
+        && validTag(d, uid)
+        && d.updatedAt == request.time;
+    }
+    match /rank/{lid}/users/{uid} {
+      allow read: if signedIn() && (isMe(uid) || !rankOpen(lid));
+      allow create: if isMe(uid) && validRankId(lid) && rankOpen(lid) && validRankUser(request.resource.data, uid);
+      allow update: if isMe(uid) && rankOpen(lid) && validRankUser(request.resource.data, uid)
+        && request.resource.data.tier == resource.data.tier;
+      allow delete: if isMe(uid);
+    }
+    // rank/{lid}/entries/{uid} = { tier, at }：参加したしるし（時間は入れない）。だれでも読めるので、途中でも人数だけわかる
+    match /rank/{lid}/entries/{uid} {
+      allow read: if signedIn();
+      allow create: if isMe(uid) && validRankId(lid) && rankOpen(lid)
+        && request.resource.data.keys().hasOnly(['tier', 'at'])
+        && request.resource.data.tier is string && validRankTier(request.resource.data.tier)
+        && request.resource.data.at == request.time
+        && get(/databases/$(database)/documents/rank/$(lid)/users/$(uid)).data.tier == request.resource.data.tier;
+      allow delete: if isMe(uid);
+    }
+
     // ---- 機能のアンケート（1人1票。src/cloud/polls.ts） ----
     match /polls/{poll}/votes/{uid} {
       allow read: if signedIn();

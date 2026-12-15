@@ -14,10 +14,12 @@ import {
   getDocs,
   getFirestore,
   increment,
+  query,
   serverTimestamp,
   setDoc,
   terminate,
   updateDoc,
+  where,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
@@ -233,6 +235,54 @@ describe('世界で1人だけのタグ unique/{tag}', () => {
     await ng(setDoc(doc(as('bob'), 'users/bob'), profile({ tag: 'kakusei|one-omega' })));
   });
 
+});
+
+describe('ランク rank/{lid}（2026-12-15）', () => {
+  // 終わっていないラダー（終わりは 2286 年）と、とっくに終わったラダー（2001 年）
+  const OPEN = 'c1s2-0-9999999999';
+  const DONE = 'c1s1-5-1000000000';
+  const ru = (extra: Record<string, unknown> = {}) => ({ tier: 'bronze', ms: 3600000, updatedAt: serverTimestamp(), ...extra });
+
+  it('自分の分だけ書ける。ランクはあとから変えられない・決めていない形は断る', async () => {
+    const a = as('alice');
+    await ok(setDoc(doc(a, `rank/${OPEN}/users/alice`), ru({ name: 'あり', icon })));
+    await ok(setDoc(doc(a, `rank/${OPEN}/users/alice`), ru({ ms: 7200000 }), { merge: true }));
+    await ng(setDoc(doc(a, `rank/${OPEN}/users/alice`), ru({ tier: 'gold' }), { merge: true }));
+    await ng(setDoc(doc(a, `rank/${OPEN}/users/bob`), ru()));
+    await ng(setDoc(doc(as('bob'), `rank/${OPEN}/users/bob`), ru({ tier: 'master' })));
+    await ng(setDoc(doc(as('bob'), `rank/${OPEN}/users/bob`), ru({ ms: 200000000 })));
+    await ng(setDoc(doc(as('bob'), `rank/${OPEN}/users/bob`), ru({ hack: 1 })));
+    await ng(setDoc(doc(as('bob'), 'rank/hack-0-9999999999/users/bob'), ru()));
+    await ng(setDoc(doc(as('bob'), `rank/${OPEN}/users/bob`), ru({ tag: 'dev' })));
+  });
+
+  it('終わるまで（送れる時間のあいだも）ほかの人の分は読めない。人数（entries）は読める', async () => {
+    await ok(setDoc(doc(as('alice'), `rank/${OPEN}/users/alice`), ru()));
+    await ok(setDoc(doc(as('alice'), `rank/${OPEN}/entries/alice`), { tier: 'bronze', at: serverTimestamp() }));
+    await ok(getDoc(doc(as('alice'), `rank/${OPEN}/users/alice`)));
+    await ng(getDoc(doc(as('bob'), `rank/${OPEN}/users/alice`)));
+    await ng(getDocs(query(collection(as('bob'), `rank/${OPEN}/users`), where('tier', '==', 'bronze'))));
+    await ok(getDocs(query(collection(as('bob'), `rank/${OPEN}/entries`), where('tier', '==', 'bronze'))));
+    await ng(getDoc(doc(as(null), `rank/${OPEN}/entries/alice`)));
+  });
+
+  it('参加のしるしは、自分の文書と同じランクで1回だけ', async () => {
+    const b = as('bob');
+    await ng(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp() }));
+    await ok(setDoc(doc(b, `rank/${OPEN}/users/bob`), ru()));
+    await ng(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'gold', at: serverTimestamp() }));
+    await ok(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp() }));
+    await ng(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp() }));
+  });
+
+  it('終わったら：だれでも読めて、もう書けない', async () => {
+    await setDoc(doc(as('admin'), `rank/${DONE}/users/alice`), { tier: 'bronze', ms: 3600000, updatedAt: new Date() });
+    await ok(getDoc(doc(as('bob'), `rank/${DONE}/users/alice`)));
+    await ok(getDocs(query(collection(as('bob'), `rank/${DONE}/users`), where('tier', '==', 'bronze'))));
+    await ng(setDoc(doc(as('alice'), `rank/${DONE}/users/alice`), ru({ ms: 9 * 3600000 }), { merge: true }));
+    await ng(setDoc(doc(as('bob'), `rank/${DONE}/users/bob`), ru()));
+    await ok(deleteDoc(doc(as('alice'), `rank/${DONE}/users/alice`)));
+  });
 });
 
 describe('みんなのイベント・アンケート', () => {

@@ -35,6 +35,7 @@
         <main class="view scroll" data-view="group"></main>
         <main class="view scroll" data-view="event"></main>
         <main class="view" data-view="store"></main>
+        <main class="view scroll" data-view="rank"></main>
         <main class="view scroll" data-view="my"></main>
         <main class="view scroll" data-view="style"></main>
         <main class="view scroll" data-view="runcfg"></main>
@@ -57,8 +58,9 @@
           <button type="button" data-view="event" aria-label="ホーム">
             <span class="ni"><svg class="ni-line" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.4 12 4l8 6.4v8.9c0 .9-.7 1.6-1.6 1.6h-3.3v-5c0-.7-.5-1.2-1.2-1.2h-3.8c-.7 0-1.2.5-1.2 1.2v5H5.6c-.9 0-1.6-.7-1.6-1.6Z" /></svg><svg class="ni-fill" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M10.6 3.4a2.2 2.2 0 0 1 2.8 0l6.9 5.6c.5.4.7 1 .7 1.6v8.6c0 1.2-1 2.2-2.2 2.2h-3.7v-5.5c0-.7-.5-1.2-1.2-1.2h-3.8c-.7 0-1.2.5-1.2 1.2v5.5H5.2C4 21.4 3 20.4 3 19.2v-8.6c0-.6.3-1.2.7-1.6Z" /></svg></span>
           </button>
-          <button type="button" data-view="store" aria-label="ストア">
-            <span class="ni"><svg class="ni-line" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 8.8h12.6l-1.1 10.4c-.1 1-.9 1.7-1.9 1.7H8.7c-1 0-1.8-.7-1.9-1.7Z" /><path d="M9 10.6V7.4a3 3 0 0 1 6 0v3.2" /></svg><svg class="ni-fill" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M5.4 8.4h13.2c.6 0 1.1.5 1 1.1l-1.1 10.3c-.1 1-1 1.8-2 1.8H7.5c-1 0-1.9-.8-2-1.8L4.4 9.5c-.1-.6.4-1.1 1-1.1Z" /><path d="M8.8 10.2V7.2a3.2 3.2 0 0 1 6.4 0v3" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" /></svg></span>
+          <!-- 2026-12-15：ストアをランクに入れ替え（ユーザーの指示。ストアは ≡ のメニューから）。アイコンはグミの立方体（ランクのアイコンの土台） -->
+          <button type="button" data-view="rank" aria-label="ランク">
+            <span class="ni"><svg class="ni-line" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11.1 3.6a1.8 1.8 0 0 1 1.8 0l6.2 3.6c.6.3.9.9.9 1.6v6.4c0 .7-.3 1.3-.9 1.6l-6.2 3.6a1.8 1.8 0 0 1-1.8 0l-6.2-3.6c-.6-.3-.9-.9-.9-1.6V8.8c0-.7.3-1.3.9-1.6Z" /><path d="M12 12.1l7.4-4.2M12 12.1 4.6 7.9M12 12.1v8.5" /></svg><svg class="ni-fill" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><mask id="ni-rank"><rect width="24" height="24" fill="#fff" /><g fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round"><path d="M12 12.2l6.8-3.9M12 12.2 5.2 8.3M12 12.2v7.6" /></g></mask><path d="M10.9 2.7a2.2 2.2 0 0 1 2.2 0l6.6 3.8c.7.4 1.1 1.1 1.1 1.9v7.2c0 .8-.4 1.5-1.1 1.9l-6.6 3.8a2.2 2.2 0 0 1-2.2 0l-6.6-3.8c-.7-.4-1.1-1.1-1.1-1.9V8.4c0-.8.4-1.5 1.1-1.9Z" mask="url(#ni-rank)" /></svg></span>
           </button>
         </nav>
       </footer>

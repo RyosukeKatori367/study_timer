@@ -12,6 +12,7 @@ import { NEWS, unseenNews } from '../news';
 
 export interface MenuHooks {
   my: () => void;
+  store: () => void;
   ranking: () => void;
   news: () => void;
   ach: () => void;
@@ -21,6 +22,7 @@ export interface MenuHooks {
 }
 
 const ICON = {
+  store: '<path d="M5.7 8.8h12.6l-1.1 10.4c-.1 1-.9 1.7-1.9 1.7H8.7c-1 0-1.8-.7-1.9-1.7Z"/><path d="M9 10.6V7.4a3 3 0 0 1 6 0v3.2"/>',
   rank: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13v4M8.5 20h7M10 17h4v3h-4z"/>',
   news: '<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   ach: '<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5"/>',
@@ -45,7 +47,9 @@ export function openMenu(hooks: MenuHooks): void {
   const ready = claimableAchievements().length;
   const fresh = unseenNews();
   const items: [keyof MenuHooks, string, string, string][] = [
-    ['ranking', 'ランキング', ICON.rank, '週間・月間・シーズン'],
+    // 2026-12-15：下のメニューのストアをランクに入れ替えたので、ストアはここから（ロビーができるまで）
+    ['store', 'ストア', ICON.store, 'ガチャ・交換所・ロッカー'],
+    ['ranking', 'ランキング', ICON.rank, '週間・月間'],
     ['news', 'お知らせ', ICON.news, fresh ? `新しいお知らせ ${fresh}件` : NEWS[0]?.title ?? '運営からのお知らせ'],
     ['ach', '実績', ICON.ach, ready ? `${ready}個 受け取れます` : 'グミとタグがもらえる'],
     ['materials', '教材', ICON.mat, '追加・並べ替え・しまう'],

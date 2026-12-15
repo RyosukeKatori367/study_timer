@@ -7,6 +7,8 @@ import { KOSAN_BEFORE } from './grants';
 import { BOARD_KINDS, BOARD_LATE_H, BOARD_MAX, CODE_LENGTH, DEVELOPER_UIDS, boardDay, newInviteCode } from './model';
 import { UNIQUE_TAGS } from '../tags';
 import { FESTS, FES_SETTLE_MS } from '../fes';
+import { RANKS, SETTLE_MS, DAY_CAP, ladders } from '../rank';
+import { seasonsUntil } from '../seasons';
 
 const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
 // コメントを除いた中身（コメントの中の説明には引っかからないように）
@@ -27,6 +29,23 @@ describe('ルールとコードの値がそろっている', () => {
     const map = code.match(/function fesEnd\(fes\) \{ return \{([^}]*)\}/)?.[1] ?? '';
     for (const f of FESTS) expect(map).toContain(`'${f.id}': ${f.end}`);
     expect(code).toContain(`fesEnd(fes) + ${FES_SETTLE_MS}`);
+  });
+
+  it('ランク：ランクの id・結果が出るまでの時間・ラダーの名前の形・時間の上限（2026-12-15）', () => {
+    const tiers = [...(code.match(/function validRankTier\(t\) \{ return t in \[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(tiers).toEqual(RANKS.map((r) => r.id));
+    expect(code).toContain(`rankEnd(lid) + ${SETTLE_MS}`);
+    const re = new RegExp(code.match(/function validRankId\(lid\) \{ return lid\.matches\('([^']+)'\)/)![1]);
+    const all = seasonsUntil('2028-12-31').flatMap(ladders);
+    for (const l of all) {
+      expect(l.id).toMatch(re);
+      // ルールは名前の3つ目を秒として読む
+      expect(Number(l.id.split('-')[2]) * 1000).toBe(l.end);
+    }
+    // いちばん長いラダーでも上限に収まる
+    const longest = Math.max(...all.map((l) => Math.round((l.end - l.start) / 86400000)));
+    const cap = Number(code.match(/function validRankUser[\s\S]*?d\.ms <= (\d+)/)?.[1]);
+    expect(cap).toBeGreaterThanOrEqual(longest * DAY_CAP);
   });
 
   it('世界で1人だけのタグ（unique）の id', () => {

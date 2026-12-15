@@ -698,6 +698,32 @@ export function seasonIntro(): Scene | null {
   return sc;
 }
 
+/** ランクの結果発表（src/pages/rank.ts の playRankReveal。0.8 順位・1.4 前のアイコン・2.4 変わる。2026-12-15） */
+export function rankResult(kind: 'up' | 'stay' | 'down' | 'absent' | 'eph'): Scene | null {
+  const sc = scene();
+  if (!sc) return null;
+  pad(sc, [41, 48, 53], 0, 4.2, 0.05, 1.0);
+  bell(sc, hz(72), 0.8, 0.8, 0.04);
+  // ためるドラムロール
+  for (let t = 1.4; t < 2.4; t += 0.05) noise(sc, t, 0.035, 0.02 + (t - 1.4) * 0.04, { type: 'bandpass', f: 1800, q: 1.5, pan: rnd(-0.3, 0.3) });
+  const h = 2.4;
+  if (kind === 'up' || kind === 'eph') {
+    boom(sc, h, 0.5, 1.3);
+    crash(sc, h, 0.1, 1.8);
+    const chord = kind === 'eph' ? [62, 65, 69, 74, 78] : [67, 71, 74, 79];
+    chord.forEach((m, i) => bell(sc, hz(m), h + 0.02 + i * 0.02, 2.2, 0.06 - i * 0.006));
+    if (kind === 'up') [67, 72, 76].forEach((m, i) => brass(sc, m, h + 0.35 + i * 0.1, 0.12, 0.08));
+    sparkle(sc, h + 0.2, 12, 1.4, 0.025);
+  } else if (kind === 'down' || kind === 'absent') {
+    boom(sc, h, 0.25, 1.0);
+    [62, 65, 69].forEach((m, i) => bell(sc, hz(m), h + i * 0.12, 1.6, 0.045));
+  } else {
+    boom(sc, h, 0.3, 1.0);
+    [72, 76, 79].forEach((m) => bell(sc, hz(m), h + 0.02, 1.8, 0.05));
+  }
+  return sc;
+}
+
 // ---- 準備（最初のタップ）と、ボタンの音 ----
 
 /** 起動したときに1回呼ぶ */

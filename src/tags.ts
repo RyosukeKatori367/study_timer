@@ -48,7 +48,7 @@ export const TAGS: TagDef[] = [
   { id: 'one-sigma', name: 'SOL:Σ', look: 'one-sigma', unique: true },
   { id: 'one-omega', name: 'END:Ω', look: 'one-omega', unique: true },
   // みんなのイベントの報酬（シーズンの段階。src/seasons.ts）
-  { id: 'c1s1', name: 'C1S1', look: 'c1s1', tier: 'e:c1s1:2000' },
+  { id: 'c1s1', name: 'C1S1', look: 'c1s1', tier: 'e:c1s1:1700' },
   // シーズンが終わったときの勉強時間ランキング上位5人（2026-12-01、ユーザーの指示。src/cloud/events.ts の checkTopRanker）
   { id: 'topranker', name: 'トップランカー', look: 'topranker', rank: true },
   // フェスの陣営（参加すると付けられる）と優勝（src/fes.ts。2026-12 の期末フェス）

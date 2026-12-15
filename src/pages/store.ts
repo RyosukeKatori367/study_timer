@@ -206,9 +206,10 @@ function setPage(i: number, smooth = true): void {
   pager.scrollTo({ left: pager.clientWidth * i, behavior: smooth ? 'smooth' : 'instant' });
 }
 
-export function initStorePage(view: HTMLElement): void {
+export function initStorePage(view: HTMLElement, back: () => void): void {
   view.innerHTML = `
     <div class="store-top">
+      <button type="button" class="sns-back store-back" data-store-back aria-label="戻る">‹</button>
       <div class="sns-seg small store-seg" role="group" aria-label="ストアとロッカー">
         <button type="button" data-sp="0" aria-pressed="true">ストア</button>
         <button type="button" data-sp="1" aria-pressed="false">ロッカー</button>
@@ -219,6 +220,8 @@ export function initStorePage(view: HTMLElement): void {
       <section class="store-page" data-locker aria-label="ロッカー"></section>
     </div>`;
   pager = $('.store-pager', view);
+  // 2026-12-15：ストアは下のメニューから外して ≡ のメニューから開くので、戻るボタン
+  $('[data-store-back]', view).onclick = back;
   const shop = $('[data-shop]', view);
   const locker = $('[data-locker]', view);
   const segs = [...view.querySelectorAll<HTMLElement>('[data-sp]')];

@@ -60,12 +60,14 @@ export const SEASONS: Def[] = [
     chapter: 1,
     season: 1,
     start: '2026-11-28',
-    days: 40,
+    // 2026-12-15、ユーザーの指示「あと7日くらいで終わらせよう」：40日 → 24日（12/21 まで）。目標も 2000 → 1700時間
+    days: 24,
+    goalH: 1700,
     title: '虚空劫灰のプラーナ',
     en: 'PRANA OF THE VOID AND ASH',
     look: 'kuukou',
-    // 2000時間の報酬に「C1S1」タグ（ユーザーの指示）
-    tiers: TIERS.map((t) => (t.h === 2000 ? { ...t, tag: 'c1s1' } : t)),
+    // いちばん上（1700時間。前は2000時間）の報酬に「C1S1」タグ（ユーザーの指示）
+    tiers: TIERS.map((t) => (t.h === 2000 ? { ...t, h: 1700, tag: 'c1s1' } : t)),
   },
 ];
 
