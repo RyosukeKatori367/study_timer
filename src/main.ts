@@ -4,7 +4,8 @@ import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { initPomodoroPage } from './pages/pomodoro';
 import { initSettingsPage } from './pages/settings';
-import { renderStats } from './pages/stats';
+import { openExamsTab, renderStats } from './pages/stats';
+import { EXAMS_CHANGE, examToRestore, openExam } from './pages/exams';
 import { initStopwatchPage } from './pages/stopwatch';
 import { initTimerPage } from './pages/timer';
 import { initCloud } from './cloud';
@@ -173,10 +174,13 @@ document.addEventListener(USER_CHANGE, () => setTimeout(() => void loadFesFinal(
 // 背景のアニメーションは、テーマを反映する前につなぐ（反映したら動き出す）
 initBgFx();
 void applyStyle();
-// 外観（ライト・ダーク）を変えたとき、端末の外観が変わったとき
+// 背景のベースカラーなどを変えたとき・ほかの端末から設定が届いたとき
 onStoreChange((c) => c.kind === 'state' && void applyStyle());
-window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', () => void applyStyle());
 document.addEventListener('material:change', refreshAll);
+// 定期テストの振り返りを直したら、統計（テスト）を開いていれば描き直す
+document.addEventListener(EXAMS_CHANGE, () => {
+  if (current === 'stats') renderStats(statsView);
+});
 // 予定が変わったら、統計（カレンダー）を開いていれば描き直す
 document.addEventListener(PLANS_CHANGE, () => {
   if (current === 'stats') renderStats(statsView);
@@ -520,3 +524,11 @@ pager.addEventListener('scroll', updateDots, { passive: true });
 pager.scrollLeft = pager.clientWidth;
 updateDots();
 showView('main');
+
+// 定期テストの振り返りを開いたままアプリを離れていたら（タスクキルしても）、30分以内ならそのまま開き直す
+const restoreExam = examToRestore();
+if (restoreExam) {
+  openExamsTab();
+  showView('stats');
+  openExam(restoreExam.id, restoreExam.y);
+}

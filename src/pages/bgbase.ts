@@ -45,7 +45,7 @@ export function openBgBase(): void {
         <input type="range" min="0" max="200" step="10" value="${tint}" aria-label="テーマの色の濃さ" data-tint>
         <span aria-hidden="true">こい</span>
       </div>
-      <p class="settings-foot">「黒」は真っ黒なので、有機ELの iPhone では電池の減りがいちばん少なくなります。白っぽい背景（ライトモード）は、文字やカードの色を全部変える必要があるので、今は選べません</p>`;
+      <p class="settings-foot">「黒」は真っ黒なので、有機ELの iPhone では電池の減りがいちばん少なくなります。アプリは黒い画面だけです（ライトモードはなくしました）</p>`;
     body.querySelectorAll<HTMLElement>('[data-base]').forEach((b) => {
       b.onclick = () => {
         saveSettings({ bgBase: b.dataset.base! });

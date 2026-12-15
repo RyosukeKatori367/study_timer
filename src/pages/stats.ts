@@ -16,6 +16,7 @@ import { openCompose } from './group/compose';
 import { bindCalendar, calendarHtml, setCalendarDay } from './calendar';
 import { dateOf, studyByDay, studyDayKey } from '../plans';
 import { monthBars, monthKey, sessionsIn, shiftMonth, yearBars, type PeriodBar } from '../periods';
+import { bindExamsTab, examsTabHtml } from './exams';
 
 /** ログインしていてグループに入っていれば、手入力の記録をあとから投稿できる */
 const canPost = (): boolean => !!api.user() && (api.cachedProfile()?.groupIds.length ?? 0) > 0;
@@ -33,8 +34,10 @@ const colorOf = (key: string): string => materialColor(key);
 /** 1日の詳細で出すグラフ */
 let detailTab: 'hour' | 'lap' = 'hour';
 
-/** 統計とカレンダーのどちらを出しているか */
-let statsTab: 'stats' | 'cal' = 'stats';
+/** 統計・カレンダー・テスト（定期テストの振り返り、2026-12-15）のどれを出しているか */
+type StatsTab = 'stats' | 'cal' | 'exam';
+const STATS_TABS: StatsTab[] = ['stats', 'cal', 'exam'];
+let statsTab: StatsTab = 'stats';
 
 /** 週・月・年のどれを出しているか */
 let period: 'week' | 'month' | 'year' = 'week';
@@ -279,9 +282,10 @@ function materialsHtml(sessions: Session[], weekLabel: string): string {
 
 const tabsHtml = (): string => `
   <h1>統計</h1>
-  <div class="seg stats-tabs" role="group" aria-label="統計とカレンダー">
+  <div class="seg stats-tabs" role="group" aria-label="統計・カレンダー・テスト">
     <button type="button" data-stats-tab="stats" aria-pressed="${statsTab === 'stats'}">統計</button>
     <button type="button" data-stats-tab="cal" aria-pressed="${statsTab === 'cal'}">カレンダー</button>
+    <button type="button" data-stats-tab="exam" aria-pressed="${statsTab === 'exam'}">テスト</button>
   </div>`;
 
 const PERIOD_NAME = { week: '週', month: '月', year: '年' } as const;
@@ -405,6 +409,11 @@ function periodHtml(): { html: string; bars: PeriodBar[] } {
   return { html, bars };
 }
 
+/** 次に統計タブを開いたとき、テスト（定期テストの振り返り）を出す */
+export function openExamsTab(): void {
+  statsTab = 'exam';
+}
+
 /** 次に統計タブを開いたとき、カレンダーのその日を出す */
 export function openCalendarAt(key: string, mode?: 'month' | 'week'): void {
   statsTab = 'cal';
@@ -427,14 +436,14 @@ function showStatsDay(view: HTMLElement, key: string): void {
   view.scrollTo(0, 0);
 }
 
-/** 横にスワイプで「統計｜カレンダー」を切り替える（統計タブの画面に1回だけ付ける） */
+/** 横にスワイプで「統計｜カレンダー｜テスト」を切り替える（統計タブの画面に1回だけ付ける） */
 const swiped = new WeakSet<HTMLElement>();
 function bindSwipe(view: HTMLElement): void {
   if (swiped.has(view)) return;
   swiped.add(view);
   onSwipe(view, (dir) => {
-    const next = dir > 0 ? 'cal' : 'stats';
-    if (next === statsTab) return;
+    const next = STATS_TABS[STATS_TABS.indexOf(statsTab) + dir];
+    if (!next) return;
     statsTab = next;
     renderStats(view);
     view.scrollTop = 0;
@@ -456,11 +465,18 @@ export function renderStats(view: HTMLElement, reset = false): void {
   const bindTabs = () =>
     view.querySelectorAll<HTMLElement>('[data-stats-tab]').forEach((b) => {
       b.onclick = () => {
-        statsTab = b.dataset.statsTab as 'stats' | 'cal';
+        statsTab = b.dataset.statsTab as StatsTab;
         renderStats(view);
         view.scrollTop = 0;
       };
     });
+  if (statsTab === 'exam') {
+    view.innerHTML = tabsHtml() + examsTabHtml();
+    view.scrollTop = keepY;
+    bindTabs();
+    bindExamsTab(view);
+    return;
+  }
   if (statsTab === 'cal') {
     view.innerHTML = tabsHtml() + calendarHtml();
     view.scrollTop = keepY;

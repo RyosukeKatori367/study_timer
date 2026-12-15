@@ -1,6 +1,3 @@
-/* ライトモード（2026-12-04）：この CSS の白・灰色は、ビルドのときに lightmode.ts が変数に置き換えて、
-   html.lm のときに明るさを入れ替える。ふつうに #fff などと書けばよい（色のついた色・影の黒はそのまま）。
-   ライトモードでも黒いままにするところは lightmode.ts の KEEP_DARK、ライトだけの直しはいちばん下に */
 :root {
   --bg: #000;
   --card: #1c1c1c;
@@ -12792,11 +12789,6 @@ button.ev-season {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
-/* ---- ライトモードだけの直し（lightmode.ts。ここの色は「rgb(255 255 255 / a)」の書き方にすると、白黒の入れ替えをされない） ---- */
-html.lm .lk-tile::after {
-  background: linear-gradient(transparent 45%, rgb(255 255 255 / 0.88));
-}
-
 /* ラップのオン・オフ（下段の左、2026-12-04） */
 .lap-side {
   position: relative;
@@ -13340,7 +13332,7 @@ html.lm .lk-tile::after {
 
 /* ===== 世界で1人だけのタグ（★6、2026-12-07）：ほかと一線を画す見た目 =====
    黒い角ばった札に、回る光のふち。英字は等幅、ギリシャ文字はそのタグの色で光る。
-   色は rgb( ) のスペース区切りで書く（ライトモードの変換 lightmode.ts に変えられないように、どの外観でも黒い札） */
+   色は rgb( ) のスペース区切りで書く（前のライトモードの名残。どこでも黒い札） */
 @property --one-a {
   syntax: '<angle>';
   inherits: false;
@@ -15124,4 +15116,604 @@ nav.pill-sweep button.pill-near .ni-fill {
 
 nav.pill-sweep button.pill-near .ni-line {
   opacity: 0;
+}
+
+/* ===== 定期テストの振り返り（統計タブの「テスト」、2026-12-15） ===== */
+
+.stats-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ex-tab {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 12px;
+}
+
+.ex-page .sns {
+  gap: 16px;
+}
+
+#exam-view,
+#exam-image {
+  z-index: 16;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* この端末だけに保存（アップロード・公開しないことを目立たせる） */
+.ex-lock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(48, 209, 88, 0.09);
+  border: 1px solid rgba(48, 209, 88, 0.5);
+}
+
+.ex-lock-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(48, 209, 88, 0.18);
+  color: #30d158;
+}
+
+.ex-lock-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cfe9d5;
+}
+
+.ex-lock-text b {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.ex-lock-text strong {
+  font-weight: 700;
+  color: #30d158;
+}
+
+.ex-lock.big {
+  align-items: flex-start;
+  padding: 16px 14px;
+  gap: 12px;
+}
+
+.ex-lock.big .ex-lock-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.ex-lock.big .ex-lock-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ex-lock.big .ex-lock-text {
+  gap: 5px;
+  font-size: 13px;
+}
+
+.ex-lock.big .ex-lock-text b {
+  font-size: 17px;
+}
+
+.ex-lock-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ex-saved {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #30d158;
+  white-space: nowrap;
+}
+
+/* 一覧 */
+.ex-item {
+  min-height: 66px;
+}
+
+.ex-item-title {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ex-item-end {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.ex-item-score b {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.ex-item-score small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ex-item-rate {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ex-item-rate i {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.ex-page .pos,
+.ex-tab .pos {
+  color: #30d158;
+}
+
+.ex-page .neg,
+.ex-tab .neg {
+  color: var(--red);
+}
+
+.ex-file {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 振り返り表 */
+.ex-in {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 16px; /* 16px より小さいと iPhone で入力のときに拡大される */
+}
+
+.ex-in::placeholder {
+  color: #5c5c5c;
+}
+
+.ex-info {
+  padding: 4px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ex-title {
+  height: 50px;
+  border-bottom: 1px solid #2e2e2e;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ex-info-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ex-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ex-field .ex-in {
+  height: 34px;
+}
+
+.ex-date {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  color-scheme: dark;
+}
+
+.ex-date::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.ex-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ex-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.ex-sec-head .section-label,
+.ex-sec > .section-label {
+  padding: 0 4px;
+}
+
+.ex-link {
+  font-size: 13px;
+  color: var(--light);
+}
+
+.ex-table {
+  padding: 2px 0 0;
+}
+
+.ex-tr {
+  display: grid;
+  grid-template-columns: var(--ex-cols);
+  align-items: center;
+  column-gap: 6px;
+  padding: 0 4px 0 12px;
+}
+
+.ex-tr + .ex-tr {
+  border-top: 1px solid #2a2a2a;
+}
+
+.ex-th {
+  min-height: 30px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ex-th span:not(:first-child),
+.ex-tf span:not(:first-child) {
+  text-align: center;
+}
+
+.ex-name {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.ex-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ex-in-name {
+  height: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-prev {
+  grid-column: 2;
+  margin-top: -4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.ex-prev:empty {
+  display: none;
+}
+
+.ex-prev b {
+  font-weight: 700;
+}
+
+.ex-num {
+  position: relative;
+  min-width: 0;
+}
+
+.ex-in-num {
+  height: 38px;
+  border-radius: 10px;
+  background: #262626;
+  text-align: center;
+  font-weight: 600;
+}
+
+.ex-in-num[data-k='avg'],
+.ex-in-num[data-k='goal'],
+.ex-in-num[data-k='max'] {
+  font-weight: 400;
+  color: #d2d2d2;
+}
+
+.ex-in-num:focus {
+  background: #303030;
+  box-shadow: inset 0 0 0 1.5px var(--light);
+}
+
+.ex-in-num.warn {
+  color: var(--red);
+}
+
+.ex-of {
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  font-size: 9px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.ex-of:empty {
+  display: none;
+}
+
+.ex-row-more {
+  height: 38px;
+  border-radius: 10px;
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.ex-row-more:active {
+  background: #262626;
+}
+
+.ex-tf {
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ex-tf span:not(:first-child) {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ex-tf b {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.ex-tf small {
+  font-size: 10px;
+}
+
+/* まとめの数字 */
+.ex-sum {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ex-tile {
+  min-width: 0;
+  padding: 10px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.ex-tile-label,
+.ex-tile-value,
+.ex-tile-unit {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ex-tile-label {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.ex-tile-value {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.ex-tile-unit {
+  font-size: 10px;
+  color: #6a6a6a;
+}
+
+/* グラフ */
+.ex-charts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ex-chart {
+  padding: 12px 14px 14px;
+}
+
+.ex-chart-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ex-chart canvas {
+  display: block;
+}
+
+.ex-empty {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* 振り返りのメモ */
+.ex-memo {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ex-memo-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ex-memo-label::before {
+  content: '';
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--light);
+}
+
+.ex-memo.pos .ex-memo-label::before {
+  background: #30d158;
+}
+
+.ex-memo.neg .ex-memo-label::before {
+  background: var(--red);
+}
+
+.ex-memo-in {
+  min-height: 48px;
+  resize: none;
+  line-height: 1.55;
+}
+
+.ex-export {
+  margin-top: 4px;
+}
+
+.ex-foot {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.ex-foot svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: #30d158;
+}
+
+/* 表とグラフの表示 */
+.ex-row-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.ex-sort-row {
+  flex-wrap: wrap;
+}
+
+.ex-sort-row .ex-opts {
+  flex-basis: 100%;
+  padding: 0 16px 12px 80px;
+}
+
+.ex-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ex-opts > span {
+  min-width: 4.6em;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ex-opts button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: #2a2a2a;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ex-opts button[aria-pressed='true'] {
+  background: var(--light);
+  color: #000;
+  font-weight: 600;
+}
+
+.ex-img-opts {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 画像で書き出す */
+.ex-preview {
+  min-height: 240px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #111;
+  box-shadow: 0 0 0 1px #2a2a2a;
+}
+
+.ex-preview-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* 長押しで「写真に保存」できるように */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+.ex-center {
+  text-align: center;
 }

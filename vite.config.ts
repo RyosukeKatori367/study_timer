@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { lightMode } from './lightmode';
 
 // GitHub Pages では https://<ユーザー名>.github.io/study_timer/ で公開されるので、
 // リポジトリ名を base に指定する。
@@ -22,8 +21,6 @@ export default defineConfig({
     },
   },
   plugins: [
-    // ライトモード（src/style.css の白・灰色を変数にする。lightmode.ts）
-    lightMode(),
     VitePWA({
       registerType: 'autoUpdate',
       // 模様の画像もオフラインで使えるように、最初にまとめて保存しておく
