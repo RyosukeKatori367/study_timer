@@ -406,53 +406,18 @@ function howTab(rn: RankNow | null): string {
 }
 
 // ---- 全体 ----
-// 2026-12-15 夕方（ユーザーの希望）：ランクだけ背景を空の景色に（VALORANT のロビーのような雰囲気。絵はオリジナル）、
+// 2026-12-15 夕方（ユーザーの希望）：ランクだけ背景を空の景色に（VALORANT のロビーのような雰囲気。絵はユーザーが持ってきたオリジナル）、
 // カードは景色が透ける暗いガラス。4つの項目は左右にスワイプ（store と同じ scroll-snap）、上のバーは下線のタブ（下線が指について動く）
 
 let view: HTMLElement | null = null;
 let pager: HTMLElement | null = null;
 let shownId = '';
 
-/** 背景の景色（空・雲・浮かぶ島・光の柱・地面の門）。色は style.css の .rq-c-<ランク> の --sky1〜3 など */
+/** 背景の絵（2026-12-15、ユーザーが持ってきたオリジナルの背景。public/rank-bg/lobby.webp）。
+ *  縦の画面では横の真ん中（浮かぶ城と光る門）を見せる。下は文字が読めるように暗く。光の粒が昇る */
 const SCENE = `
-  <svg class="rq-scene" viewBox="0 0 400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="rq-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" style="stop-color:var(--sky1)"/><stop offset="0.45" style="stop-color:var(--sky2)"/><stop offset="0.78" style="stop-color:var(--sky3)"/><stop offset="1" style="stop-color:var(--sky2)"/>
-      </linearGradient>
-      <radialGradient id="rq-halo"><stop offset="0" style="stop-color:var(--rq);stop-opacity:0.55"/><stop offset="1" style="stop-color:var(--rq);stop-opacity:0"/></radialGradient>
-      <linearGradient id="rq-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-      <linearGradient id="rq-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></linearGradient>
-      <filter id="rq-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
-      <filter id="rq-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
-    </defs>
-    <rect width="400" height="900" fill="url(#rq-sky)"/>
-    <circle cx="200" cy="170" r="210" fill="url(#rq-halo)"/>
-    <rect x="178" y="0" width="44" height="330" fill="url(#rq-beam)" opacity="0.5"/>
-    <g filter="url(#rq-soft)" fill="#fff">
-      <ellipse cx="40" cy="360" rx="150" ry="34" opacity="0.28"/>
-      <ellipse cx="360" cy="320" rx="160" ry="30" opacity="0.25"/>
-      <ellipse cx="210" cy="470" rx="240" ry="46" opacity="0.2"/>
-      <ellipse cx="120" cy="120" rx="120" ry="20" opacity="0.12"/>
-    </g>
-    <g style="fill:var(--far)" transform="translate(0 150)">
-      <path d="M18 392 L44 380 L92 382 L128 392 L112 404 L96 430 L80 412 L66 446 L52 414 L36 424 Z"/>
-      <path d="M284 352 L318 340 L366 344 L396 356 L380 370 L364 398 L350 376 L336 410 L322 380 L300 388 Z"/>
-      <path d="M150 300 L170 294 L196 296 L210 302 L200 310 L190 326 L180 312 L168 322 Z" opacity="0.7"/>
-    </g>
-    <g style="fill:var(--far)" opacity="0.55">
-      <path d="M0 560 C60 520 110 540 160 512 C210 486 260 520 300 500 C340 482 370 506 400 494 L400 900 L0 900 Z"/>
-    </g>
-    <g style="fill:var(--ground)">
-      <path d="M0 640 C70 600 130 630 200 606 C270 582 330 622 400 596 L400 900 L0 900 Z"/>
-    </g>
-    <g transform="translate(200 700)">
-      <polygon points="0,-62 54,-31 54,31 0,62 -54,31 -54,-31" fill="none" style="stroke:var(--rq)" stroke-width="10" filter="url(#rq-glow)" opacity="0.9"/>
-      <polygon points="0,-62 54,-31 54,31 0,62 -54,31 -54,-31" fill="none" style="stroke:var(--rq)" stroke-width="4"/>
-      <polygon points="0,-48 42,-24 42,24 0,48 -42,24 -42,-24" style="fill:var(--rq)" opacity="0.18"/>
-    </g>
-    <rect y="420" width="400" height="480" fill="url(#rq-fade)"/>
-  </svg>
+  <div class="rq-photo" style="background-image:url('${import.meta.env.BASE_URL}rank-bg/lobby.webp')"></div>
+  <div class="rq-shade"></div>
   <div class="rq-motes">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i * 0.9) % 7}s;--s:${6 + (i % 5) * 1.4}s"></i>`).join('')}</div>`;
 
 const pageIndex = (t: Tab) => TABS.findIndex(([k]) => k === t);
