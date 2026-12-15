@@ -79,12 +79,16 @@ describe('昇格・降格', () => {
     expect([1, 2, 3, 4, 10, 12].map(downCount)).toEqual([0, 0, 0, 1, 3, 3]);
   });
 
-  it('上位30%で、上のランクの残留ライン以上なら上がる', () => {
+  it('上位30%で上がる。シルバー・ゴールドへは上のランクの残留ラインも要る', () => {
     const list = [e('a', 10), e('b', 8), e('c', 5), e('d', 4), e('e', 3), e('f', 2), e('g', 1), e('h', 0.5), e('i', 0.2), e('j', 0.1)];
-    // ゴールド（2）：上がれるのは3人、プラチナの残留ラインは9時間
+    // シルバー（1）→ ゴールド：上がれるのは3人、ゴールドの残留ラインは6時間
+    expect(judge(1, 'a', list).outcome).toBe('up');
+    expect(judge(1, 'b', list).outcome).toBe('up');
+    expect(judge(1, 'c', list).outcome).toBe('stay'); // 3位だが6時間に届かない（3時間以上なので残る）
+    // ゴールド（2）→ プラチナ：順位だけ。ただしゴールドの残留ライン（6時間）は要る
     expect(judge(2, 'a', list).outcome).toBe('up');
-    expect(judge(2, 'b', list).outcome).toBe('stay'); // 上位だが9時間に届かない。6時間以上なので残る
-    expect(judge(2, 'c', list).outcome).toBe('down'); // ゴールドの残留ライン（6時間）に届かない
+    expect(judge(2, 'b', list).outcome).toBe('up');
+    expect(judge(2, 'c', list).outcome).toBe('down'); // 3位だが残留ラインに届かない
     // ブロンズ（0）：シルバーの残留ラインは3時間
     expect(judge(0, 'a', list).outcome).toBe('up');
     expect(judge(0, 'c', list).outcome).toBe('up'); // 3位（上がれるのは3人まで）で3時間以上
@@ -104,10 +108,13 @@ describe('昇格・降格', () => {
     expect(r).toEqual(['up', 'up', 'up', 'up']);
   });
 
-  it('ひとりだけのランク：上のランクのライン以上なら上がり、残留ラインに届かなければ下がる', () => {
+  it('ひとりだけのランク：残留ライン以上なら上がり、届かなければ下がる', () => {
     expect(judge(3, 'a', [e('a', 13)]).outcome).toBe('up');
-    expect(judge(3, 'a', [e('a', 10)]).outcome).toBe('stay');
+    expect(judge(3, 'a', [e('a', 10)]).outcome).toBe('up');
     expect(judge(3, 'a', [e('a', 5)]).outcome).toBe('down');
+    // シルバーへは3時間要る
+    expect(judge(0, 'a', [e('a', 2)]).outcome).toBe('stay');
+    expect(judge(0, 'a', [e('a', 3)]).outcome).toBe('up');
   });
 
   it('勉強していなければ参加していない（1つ下がる。ブロンズはそのまま）', () => {

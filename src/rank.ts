@@ -1,7 +1,9 @@
 // ランク（2026-12-15、ユーザーの案。バロ・エペのようなランク）。ここは計算だけ（Firebase は src/cloud/rank.ts、流れは src/rankflow.ts）。
 // - シーズンを3日ずつの「ラダー」に分ける（日本時間の朝4時で区切る。最後のラダーだけ余りの日を足して長い）
 // - シーズンのはじめは全員ブロンズ。ラダーでは同じランクの人どうしで、その3日の勉強時間を比べる
-// - 上位30%（切り上げ）で、上のランクの残留ライン以上なら1つ上がる。
+// - 上位30%（切り上げ）なら1つ上がる。シルバー・ゴールドへ上がるときだけ、上のランクの残留ライン以上も要る。
+//   プラチナから上は順位だけ（2026-12-15 夕方、ユーザー「ゴールドとかまでならいいけど指定時間で昇格はおもんなくね」）。
+//   ただし今のランクの残留ラインに届いていなければ上がれない（下がる）
 //   下位30%（切り捨て。少ない人数で全員が落ちないように）か、今のランクの残留ラインに届かなければ1つ下がる
 // - ラダーの3日に1回も記録していない人はラダーに入らず、1つ下がる（ブロンズはそのまま）
 // - Astral の1位（Astral のラダーが3人以上のとき）は、次のラダーのあいだ Ephemeral（世界で1人。続けて1位なら続投）
@@ -30,6 +32,12 @@ export const RANKS: readonly RankDef[] = [
   { id: 'astral', name: 'Astral', keep: 15 * HOUR },
 ];
 export const TOP_TIER = RANKS.length - 1;
+/** ここ（ゴールド）までは、上がるときに上のランクの残留ラインも要る。その先は順位だけ */
+export const UP_LINE_UNTIL = 2;
+/** tier から上がるのに要る時間（上のランクの残留ラインか、今のランクの残留ライン） */
+export const upNeed = (tier: number): number => (tier + 1 <= UP_LINE_UNTIL ? RANKS[tier + 1].keep : RANKS[tier].keep);
+/** 上がるのに時間の条件がある（今のランクの残留ラインとは別に） */
+export const upHasLine = (tier: number): boolean => tier + 1 <= UP_LINE_UNTIL;
 export const EPHEMERAL = { id: 'ephemeral', name: 'Ephemeral' } as const;
 
 export const LADDER_DAYS = 3;
@@ -163,8 +171,7 @@ export function judge(tier: number, me: string, list: readonly Entry[]): Judged 
   if (!mine) return { outcome: 'absent', eph: false, place: 0, n, up, down };
   const higher = people.filter((x) => x.ms > mine.ms).length;
   const place = higher + 1;
-  const next = RANKS[tier + 1];
-  const goesUp = tier < TOP_TIER && higher < up && mine.ms >= next.keep;
+  const goesUp = tier < TOP_TIER && higher < up && mine.ms >= upNeed(tier);
   const goesDown = !goesUp && tier > 0 && (mine.ms < RANKS[tier].keep || higher >= n - down);
   // Astral の1位（同じ時間なら uid の小さいほう）。残留ラインに届かずに下がるときはなれない
   let eph = false;

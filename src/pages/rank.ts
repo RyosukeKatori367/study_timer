@@ -22,6 +22,7 @@ import {
   TOP_TIER,
   UP_RATE,
   downCount,
+  upHasLine,
   isPreseason,
   judge,
   ladderDays,
@@ -129,20 +130,25 @@ function gaugeHtml(rn: RankNow): string {
   const keep = RANKS[t].keep;
   const next = RANKS[t + 1];
   const goal = next ? next.keep : keep;
-  const max = Math.max(goal * 1.25, ms * 1.08, 3 * HOUR);
+  const max = Math.max((upHasLine(t) ? goal : keep) * 1.25, ms * 1.08, 3 * HOUR);
+  const line = upHasLine(t);
   const marks = [
     ...(t > 0 ? [{ v: keep, label: '残留', cls: 'keep' }] : []),
-    ...(next ? [{ v: next.keep, label: '昇格', cls: 'up' }] : []),
+    ...(next && line ? [{ v: next.keep, label: '昇格', cls: 'up' }] : []),
   ];
-  const state =
-    next && ms >= next.keep
-      ? { cls: 'up', text: `昇格ライン達成。あとは上位${Math.round(UP_RATE * 100)}%に入れば${next.name}へ` }
-      : next
-        ? { cls: t > 0 && ms < keep ? 'down' : 'mid', text: `昇格ラインまで あと${fmtHM(next.keep - ms)}` }
-        : ms >= keep
-          ? { cls: 'up', text: '残留ライン達成。Astral の1位なら Ephemeral' }
-          : { cls: 'down', text: `残留ラインまで あと${fmtHM(keep - ms)}` };
-  const warn = next && t > 0 && ms < keep ? `<div class="rq-gauge-warn">残留ラインまで あと${fmtHM(keep - ms)}（届かないと降格）</div>` : '';
+  const top = `上位${Math.round(UP_RATE * 100)}%`;
+  const state = !next
+    ? ms >= keep
+      ? { cls: 'up', text: '残留ライン達成。Astral の1位なら Ephemeral' }
+      : { cls: 'down', text: `残留ラインまで あと${fmtHM(keep - ms)}` }
+    : line
+      ? ms >= next.keep
+        ? { cls: 'up', text: `昇格ライン達成。あとは${top}に入れば${next.name}へ` }
+        : { cls: t > 0 && ms < keep ? 'down' : 'mid', text: `昇格ラインまで あと${fmtHM(next.keep - ms)}` }
+      : ms >= keep
+        ? { cls: 'up', text: `残留ライン達成。あとは順位だけ：${top}なら${next.name}へ` }
+        : { cls: 'down', text: `残留ラインまで あと${fmtHM(keep - ms)}（届かないと、順位が上でも降格）` };
+  const warn = next && line && t > 0 && ms < keep ? `<div class="rq-gauge-warn">残留ラインまで あと${fmtHM(keep - ms)}（届かないと降格）</div>` : '';
   return `
     <section class="sns-card rq-card">
       <div class="rq-card-head"><span>このラダーの自分</span><span class="head-note">1日${DAY_CAP / HOUR}時間まで</span></div>
@@ -387,7 +393,7 @@ function howTab(rn: RankNow | null): string {
       <div class="rq-card-head"><span>昇格・残留・降格</span></div>
       <div class="rq-split-bar"><i class="up" style="flex:${UP_RATE}">上位${Math.round(UP_RATE * 100)}%</i><i class="mid" style="flex:${1 - UP_RATE - DOWN_RATE}">残留</i><i class="down" style="flex:${DOWN_RATE}">下位${Math.round(DOWN_RATE * 100)}%</i></div>
       <div class="rq-split-rows">
-        <div class="up"><b>▲ 昇格</b><span>上位${Math.round(UP_RATE * 100)}% ＋ 上のランクの残留ライン以上</span></div>
+        <div class="up"><b>▲ 昇格</b><span>上位${Math.round(UP_RATE * 100)}%（シルバー・ゴールドへは上のランクの残留ラインも。プラチナから上は順位だけ）</span></div>
         <div class="mid"><b>＝ 残留</b><span>それ以外</span></div>
         <div class="down"><b>▼ 降格</b><span>下位${Math.round(DOWN_RATE * 100)}%、または残留ライン未満</span></div>
         <div class="absent"><b>💤 不参加</b><span>3日で1回も記録なし → 1つ下がる</span></div>
