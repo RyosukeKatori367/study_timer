@@ -258,7 +258,7 @@ function peopleHtml(list: RankEntrant[]): string {
     .join('');
 }
 
-/** シーズン全体のカレンダー（2026-12-15、ユーザーの希望「簡素でよいので」）：ラダーを日付の順に並べて、
+/** シーズン全体のカレンダー（2026-12-15、ユーザーの希望「簡素でよいので」。同じ日の夜に「結果」のタブへ移した）：ラダーを日付の順に並べて、
  *  終わったものはそのときのランクと結果、今のものは印、これからのものは日付だけ */
 function seasonCalHtml(rn: RankNow): string {
   const s = rn.season;
@@ -290,7 +290,7 @@ function seasonCalHtml(rn: RankNow): string {
 function ladderTab(rn: RankNow | null): string {
   if (!rn) return '';
   if (!api.user()) {
-    return `${timelineHtml(rn)}<section class="sns-card rq-card"><p class="sns-lead">ログインすると、ランクに参加できます</p><button type="button" class="btn primary" data-rq-login>ログイン・新しく登録</button></section>${seasonCalHtml(rn)}`;
+    return `${timelineHtml(rn)}<section class="sns-card rq-card"><p class="sns-lead">ログインすると、ランクに参加できます</p><button type="button" class="btn primary" data-rq-login>ログイン・新しく登録</button></section>`;
   }
   if (!rn.status) {
     const prev = ladders(rn.season)[rn.ladder.k - 1] ?? null;
@@ -302,9 +302,9 @@ function ladderTab(rn: RankNow | null): string {
         <span>${clock(at)}ごろに結果が出たら、このラダーのランクが決まります</span>
         <small>今の勉強時間：${fmtHM(rn.ms)}（そのまま数えます）</small>
       </section>
-      ${daysHtml(rn)}${seasonCalHtml(rn)}`;
+      ${daysHtml(rn)}`;
   }
-  return `${timelineHtml(rn)}${gaugeHtml(rn)}${daysHtml(rn)}${bracketHtml(rn)}${seasonCalHtml(rn)}`;
+  return `${timelineHtml(rn)}${gaugeHtml(rn)}${daysHtml(rn)}${bracketHtml(rn)}`;
 }
 
 // ---- 結果 ----
@@ -313,7 +313,7 @@ function resultTab(rn: RankNow | null): string {
   const r = lastResult();
   if (!r || !api.user()) {
     const l = rn?.ladder;
-    return `<section class="sns-card rq-card rq-wait"><div class="rq-wait-icon">🏁</div><b>まだ結果はありません</b><span>${l ? `このラダーの結果は ${clock(l.end + SETTLE_MS)}ごろ` : ''}</span></section>`;
+    return `<section class="sns-card rq-card rq-wait"><div class="rq-wait-icon">🏁</div><b>まだ結果はありません</b><span>${l ? `このラダーの結果は ${clock(l.end + SETTLE_MS)}ごろ` : ''}</span></section>${rn ? seasonCalHtml(rn) : ''}`;
   }
   const to = nextTier(r.t, r.j.outcome);
   const kind = r.j.eph ? 'eph' : r.j.outcome;
@@ -368,6 +368,7 @@ function resultTab(rn: RankNow | null): string {
           : ''
       }
     </section>
+    ${rn ? seasonCalHtml(rn) : ''}
     ${r.list.length ? `<section class="sns-card rq-card"><div class="rq-card-head"><span>${esc(rankName(r.t, r.e))}の全員</span><span class="head-note">${r.list.length}人</span></div><div class="rq-list">${rows}</div></section>` : ''}`;
 }
 
