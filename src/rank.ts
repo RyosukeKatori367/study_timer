@@ -117,6 +117,19 @@ export function ladderMs(l: Pick<Ladder, 'start' | 'end'>, sessions: readonly { 
   return Math.round(ms);
 }
 
+/** ラダーの日ごとの時間（raw＝記録の合計、ms＝数える分。1日10時間まで） */
+export function ladderDays(l: Pick<Ladder, 'start' | 'end'>, sessions: readonly { start: number; studyMs: number }[]): { day: string; raw: number; ms: number }[] {
+  const n = Math.round((l.end - l.start) / DAY);
+  const days = Array.from({ length: n }, (_, i) => rankDay(l.start + i * DAY + HOUR));
+  const raw = new Map(days.map((d) => [d, 0]));
+  for (const x of sessions) {
+    if (x.start < l.start || x.start >= l.end || !(x.studyMs > 0)) continue;
+    const d = rankDay(x.start);
+    if (raw.has(d)) raw.set(d, raw.get(d)! + x.studyMs);
+  }
+  return days.map((day) => ({ day, raw: raw.get(day)!, ms: Math.min(DAY_CAP, raw.get(day)!) }));
+}
+
 export type Outcome = 'up' | 'stay' | 'down' | 'absent';
 
 export interface Entry {

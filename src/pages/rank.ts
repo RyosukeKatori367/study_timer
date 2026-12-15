@@ -1,11 +1,18 @@
 // ランクのタブ（2026-12-15、ユーザーの指示で下のメニューのストアと入れ替え。ストアは ≡ のメニューから）。
-// 上から：今のランク（大きいアイコン・ラダーの残り）→ このラダーの自分（時間・ライン・人数）→ 前のラダーの結果 → シーズンの報酬 → しくみ
+// 2026-12-15 夕方（ユーザーの指摘「UI みづらい、もっと項目に分けて図とかグラフとか使って」）：
+//   上に今のランク（小さめ）、その下を「ラダー｜結果｜報酬｜しくみ」の4つに分けた。文章をなるべく図にする
+//   - ラダー：残り時間の帯（3日と今の位置・結果の時刻）、自分の時間のゲージ（残留・昇格の線）、日ごとの棒（10時間の線）、
+//     参加者の分け方（上位30%▲・下位30%▼のマス）
+//   - 結果：ランクの変化・順位、全員の棒、全員の表（昇格ライン・降格ラインの区切り）
+//   - 報酬：アイコンと、もらうまでの点（●●○）、もらい方の図
+//   - しくみ：ランクのはしご（残留ラインの棒グラフ）、1回のラダーの流れ、昇格・残留・降格の分け方
 // 結果が出て、はじめてこのタブを開いたときに結果発表（全画面）。計算は src/rank.ts、流れは src/rankflow.ts
 
 import { api } from '../cloud/api';
 import { hasEntry } from '../gumi';
 import {
   DAY_CAP,
+  DOWN_RATE,
   EPHEMERAL,
   EPH_MIN,
   EPH_REWARD_LADDERS,
@@ -14,8 +21,10 @@ import {
   SETTLE_MS,
   TOP_TIER,
   UP_RATE,
+  downCount,
   isPreseason,
   judge,
+  ladderDays,
   ladderNo,
   ladderTotal,
   ladders,
@@ -25,19 +34,31 @@ import {
   rankName,
   rewardKey,
   seasonRewards,
+  upCount,
   type Outcome,
 } from '../rank';
 import { rankIcon } from '../rank-icons';
-import { RANK_CHANGE, RANK_REWARD, lastResult, markResultSeen, rankNow, seasonRecs, syncRank, unseenResult, type RankResult } from '../rankflow';
+import { RANK_CHANGE, RANK_REWARD, lastResult, markResultSeen, rankNow, seasonRecs, syncRank, unseenResult, type RankNow, type RankResult } from '../rankflow';
 import { md } from '../seasons';
 import * as sfx from '../sfx';
+import { getSessions } from '../store';
 import { tagsHtml } from '../tags';
 import { HOUR, fmtHM } from '../time';
 import { esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
 import { avatar } from './group/ui';
+import { openRankGuide, rankGuideSeen } from './rank-guide';
 
 export const RANK_SHOW = 'rank:show';
+
+type Tab = 'ladder' | 'result' | 'reward' | 'how';
+const TABS: [Tab, string][] = [
+  ['ladder', 'ラダー'],
+  ['result', '結果'],
+  ['reward', '報酬'],
+  ['how', 'しくみ'],
+];
+let tab: Tab = 'ladder';
 
 const counts = new Map<string, { n: number; at: number }>();
 
@@ -45,17 +66,17 @@ const clock = (ts: number): string => {
   const d = new Date(ts);
   return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
-const hours = (ms: number): string => `${Math.round((ms / HOUR) * 10) / 10}時間`;
+const hShort = (ms: number): string => `${Math.round((ms / HOUR) * 10) / 10}h`;
+const rankDayOf = (ts: number): string => new Date(ts + 5 * HOUR).toISOString().slice(0, 10);
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+const dow = (day: string): string => WEEK[new Date(`${day}T12:00:00`).getDay()];
+const pct = (v: number, max: number): number => Math.max(0, Math.min(100, (v / Math.max(1, max)) * 100));
 
 const OUTCOME: Record<Outcome, string> = { up: '昇格', stay: '残留', down: '降格', absent: '不参加' };
 
-function lineRow(label: string, need: number, ms: number, note = ''): string {
-  const ok = ms >= need;
-  return `<div class="rq-line${ok ? ' ok' : ''}"><span>${label}<b>${hours(need)}</b>${note ? `<small>${note}</small>` : ''}</span><span class="rq-line-v">${ok ? '✓ 達成' : `あと${fmtHM(need - ms)}`}</span></div>`;
-}
+// ---- 上：今のランク ----
 
-function heroHtml(): string {
-  const rn = rankNow();
+function heroHtml(rn: RankNow | null): string {
   if (!rn) return `<section class="sns-card rq-hero"><div class="rq-season">次のシーズンをお楽しみに</div></section>`;
   const { season: s, ladder: l, status } = rn;
   const prev = rn.recs[l.k - 1];
@@ -64,33 +85,109 @@ function heroHtml(): string {
   const id = rankIdOf(t, e);
   return `
     <section class="sns-card rq-hero rq-c-${id}">
-      <div class="rq-season">${esc(s.name)}${isPreseason(s) ? '<span class="rq-pre">プレシーズン</span>' : ''}</div>
-      <div class="rq-big">${rankIcon(id, { season: s.id, px: 136 })}</div>
-      <div class="rq-tiername">${esc(rankName(t, e))}</div>
-      ${e ? '<div class="rq-eph-note">Astral の1位。世界で1人だけ</div>' : ''}
-      <div class="rq-sub">ラダー ${ladderNo(s.id, l.k)}/${ladderTotal(s)}・残り ${leftText(l.end - Date.now())}<small>${md(rankDayOf(l.start))}〜${md(rankDayOf(l.end - 1))}</small></div>
+      <div class="rq-big">${rankIcon(id, { season: s.id, px: 96 })}</div>
+      <div class="rq-hero-main">
+        <div class="rq-season">${esc(s.short)}${isPreseason(s) ? '<span class="rq-pre">プレシーズン</span>' : ''}</div>
+        <div class="rq-tiername">${esc(rankName(t, e))}</div>
+        <div class="rq-sub">${e ? 'Astral の1位・世界で1人' : `ラダー ${ladderNo(s.id, l.k)} / ${ladderTotal(s)}`}</div>
+      </div>
     </section>`;
 }
 
-const rankDayOf = (ts: number): string => new Date(ts + 5 * HOUR).toISOString().slice(0, 10);
+// ---- ラダー ----
 
-function meHtml(): string {
-  const rn = rankNow();
-  if (!rn) return '';
-  if (!api.user()) {
-    return `<section class="sns-card rq-me"><p class="sns-lead">ログインすると、ランクに参加できます。勉強時間で同じランクの人と競って、上のランクをめざします</p><button type="button" class="btn primary" data-rq-login>ログイン・新しく登録</button></section>`;
-  }
-  const { ladder: l, status, ms, season: s } = rn;
-  if (!status) {
-    const prev = ladders(s)[l.k - 1] ?? null;
-    const at = prev ? prev.end + SETTLE_MS : Date.now();
-    return `<section class="sns-card rq-me"><div class="ev-card-head"><span>このラダーの自分</span><span class="head-note">1日${DAY_CAP / HOUR}時間まで</span></div>
-      <div class="rq-me-ms">${fmtHM(ms)}</div>
-      <p class="rq-note">前のラダーの結果を集計しています。${clock(at)}ごろに結果が出たら、このラダーのランクが決まります（勉強した時間はそのまま数えます）</p></section>`;
-  }
-  const { t, e } = status;
+/** 残り時間の帯：3日のマスと今の位置、終わり・結果の時刻 */
+function timelineHtml(rn: RankNow): string {
+  const { ladder: l } = rn;
+  const now = Date.now();
+  const days = ladderDays(l, []);
+  const p = pct(now - l.start, l.end - l.start);
+  return `
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>残り</span><b class="rq-left">${leftText(l.end - now)}</b></div>
+      <div class="rq-tl">
+        <div class="rq-tl-bar">
+          <i class="rq-tl-fill" style="width:${p}%"></i>
+          ${days.map((_, i) => (i ? `<i class="rq-tl-tick" style="left:${(i / days.length) * 100}%"></i>` : '')).join('')}
+          <i class="rq-tl-now" style="left:${p}%"><em>今</em></i>
+        </div>
+        <div class="rq-tl-days">
+          ${days.map((d, i) => `<span class="${now >= l.start + (i + 1) * 86400000 ? 'done' : now >= l.start + i * 86400000 ? 'cur' : ''}"><b>${md(d.day)}</b><small>${dow(d.day)}</small></span>`).join('')}
+        </div>
+        <div class="rq-tl-ends">
+          <span>${md(rankDayOf(l.start))} 4:00 スタート</span>
+          <span class="rq-tl-res">結果 ${clock(l.end + SETTLE_MS)}</span>
+        </div>
+      </div>
+    </section>`;
+}
+
+/** 自分の時間のゲージ：今の時間と、残留ライン・昇格ラインの線 */
+function gaugeHtml(rn: RankNow): string {
+  const { status, ms } = rn;
+  const t = status!.t;
   const keep = RANKS[t].keep;
   const next = RANKS[t + 1];
+  const goal = next ? next.keep : keep;
+  const max = Math.max(goal * 1.25, ms * 1.08, 3 * HOUR);
+  const marks = [
+    ...(t > 0 ? [{ v: keep, label: '残留', cls: 'keep' }] : []),
+    ...(next ? [{ v: next.keep, label: '昇格', cls: 'up' }] : []),
+  ];
+  const state =
+    next && ms >= next.keep
+      ? { cls: 'up', text: `昇格ライン達成。あとは上位${Math.round(UP_RATE * 100)}%に入れば${next.name}へ` }
+      : next
+        ? { cls: t > 0 && ms < keep ? 'down' : 'mid', text: `昇格ラインまで あと${fmtHM(next.keep - ms)}` }
+        : ms >= keep
+          ? { cls: 'up', text: '残留ライン達成。Astral の1位なら Ephemeral' }
+          : { cls: 'down', text: `残留ラインまで あと${fmtHM(keep - ms)}` };
+  const warn = next && t > 0 && ms < keep ? `<div class="rq-gauge-warn">残留ラインまで あと${fmtHM(keep - ms)}（届かないと降格）</div>` : '';
+  return `
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>このラダーの自分</span><span class="head-note">1日${DAY_CAP / HOUR}時間まで</span></div>
+      <div class="rq-ms">${fmtHM(ms)}</div>
+      <div class="rq-gauge">
+        <i class="rq-gauge-fill rq-st-${state.cls}" style="width:${pct(ms, max)}%"></i>
+        ${marks.map((m) => `<span class="rq-mark rq-mark-${m.cls}${ms >= m.v ? ' ok' : ''}" style="left:${pct(m.v, max)}%"><b>${m.label}</b><small>${hShort(m.v)}</small></span>`).join('')}
+      </div>
+      <div class="rq-state rq-st-${state.cls}">${esc(state.text)}</div>
+      ${warn}
+    </section>`;
+}
+
+/** 日ごとの棒：数える分（10時間まで）と、はみ出した分 */
+function daysHtml(rn: RankNow): string {
+  const days = ladderDays(rn.ladder, getSessions());
+  const today = rankDayOf(Date.now());
+  const max = Math.max(DAY_CAP, ...days.map((d) => d.raw));
+  const capY = pct(DAY_CAP, max);
+  return `
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>日ごと</span><span class="head-note">点線＝1日${DAY_CAP / HOUR}時間（ここまで数える）</span></div>
+      <div class="rq-days" style="--cap:${capY}%">
+        ${days
+          .map(
+            (d) => `
+          <div class="rq-day${d.day === today ? ' today' : ''}${d.day > today ? ' future' : ''}">
+            <div class="rq-day-bar">
+              <i class="rq-cap"></i>
+              ${d.raw > d.ms ? `<i class="rq-day-over" style="height:${pct(d.raw, max)}%"></i>` : ''}
+              <i class="rq-day-fill" style="height:${pct(d.ms, max)}%"></i>
+            </div>
+            <b>${d.ms ? fmtHM(d.ms) : '—'}</b>
+            <small>${md(d.day)}（${dow(d.day)}）</small>
+          </div>`,
+          )
+          .join('')}
+      </div>
+    </section>`;
+}
+
+/** 参加者の分け方：上位30%▲・下位30%▼のマス（自分の順位は結果まで秘密） */
+function bracketHtml(rn: RankNow): string {
+  const { ladder: l, status } = rn;
+  const t = status!.t;
   const key = `${l.id}|${t}`;
   const c = counts.get(key);
   if (!c || Date.now() - c.at > 60_000) {
@@ -104,57 +201,119 @@ function meHtml(): string {
       .catch(() => undefined);
   }
   const n = counts.get(key)?.n ?? -1;
+  if (n < 0) return `<section class="sns-card rq-card"><div class="rq-card-head"><span>${esc(RANKS[t].name)}の参加者</span></div><p class="rq-note">読み込んでいます…</p></section>`;
+  const up = t < TOP_TIER ? upCount(n) : 0;
+  const down = t > 0 ? downCount(n) : 0;
+  const eph = t === TOP_TIER && n >= EPH_MIN;
+  const cells = Array.from({ length: Math.min(n, 40) }, (_, i) => {
+    const cls = eph && i === 0 ? 'eph' : i < up ? 'up' : i >= n - down ? 'down' : 'mid';
+    return `<i class="rq-cell rq-cell-${cls}"></i>`;
+  }).join('');
   return `
-    <section class="sns-card rq-me">
-      <div class="ev-card-head"><span>このラダーの自分</span><span class="head-note">1日${DAY_CAP / HOUR}時間まで・手入力も入ります</span></div>
-      <div class="rq-me-ms">${fmtHM(ms)}</div>
-      <div class="rq-lines">
-        ${next ? lineRow(`${next.name}への昇格`, next.keep, ms, `上位${Math.round(UP_RATE * 100)}%に入ったとき`) : ''}
-        ${t > 0 ? lineRow('残留ライン', keep, ms) : ''}
-        ${t === TOP_TIER ? `<div class="rq-line eph"><span>Astral の1位は <b>Ephemeral</b><small>Astral に${EPH_MIN}人以上いるとき</small></span>${e ? '<span class="rq-line-v">今 Ephemeral</span>' : ''}</div>` : ''}
-      </div>
-      <div class="rq-people">このランクで参加している人<b>${n >= 0 ? `${n}人` : '…'}</b></div>
-      <p class="rq-note">ほかの人の時間は、ラダーが終わって結果が出るまで見えません（${clock(l.end + SETTLE_MS)}ごろに発表）。勉強して記録すると自動で参加します</p>
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>${esc(RANKS[t].name)}の参加者</span><b class="rq-left">${n}人</b></div>
+      ${n ? `<div class="rq-cells">${cells}</div>` : '<p class="rq-note">まだだれもいません。勉強して記録すると、自動で参加します</p>'}
+      ${
+        n
+          ? `<div class="rq-legend">
+        ${up ? `<span><i class="rq-cell rq-cell-up"></i>上位${up}人 昇格</span>` : ''}
+        ${eph ? `<span><i class="rq-cell rq-cell-eph"></i>1位 Ephemeral</span>` : ''}
+        <span><i class="rq-cell rq-cell-mid"></i>残留</span>
+        ${down ? `<span><i class="rq-cell rq-cell-down"></i>下位${down}人 降格</span>` : ''}
+      </div>`
+          : ''
+      }
+      <p class="rq-note">🔒 ほかの人の時間と自分の順位は、結果が出るまでわかりません</p>
     </section>`;
 }
 
-function resultRows(r: RankResult): string {
+function ladderTab(rn: RankNow | null): string {
+  if (!rn) return '';
+  if (!api.user()) {
+    return `${timelineHtml(rn)}<section class="sns-card rq-card"><p class="sns-lead">ログインすると、ランクに参加できます</p><button type="button" class="btn primary" data-rq-login>ログイン・新しく登録</button></section>`;
+  }
+  if (!rn.status) {
+    const prev = ladders(rn.season)[rn.ladder.k - 1] ?? null;
+    const at = prev ? prev.end + SETTLE_MS : Date.now();
+    return `${timelineHtml(rn)}
+      <section class="sns-card rq-card rq-wait">
+        <div class="rq-wait-icon">⏳</div>
+        <b>前のラダーを集計中</b>
+        <span>${clock(at)}ごろに結果が出たら、このラダーのランクが決まります</span>
+        <small>今の勉強時間：${fmtHM(rn.ms)}（そのまま数えます）</small>
+      </section>
+      ${daysHtml(rn)}`;
+  }
+  return `${timelineHtml(rn)}${gaugeHtml(rn)}${daysHtml(rn)}${bracketHtml(rn)}`;
+}
+
+// ---- 結果 ----
+
+function resultTab(rn: RankNow | null): string {
+  const r = lastResult();
+  if (!r || !api.user()) {
+    const l = rn?.ladder;
+    return `<section class="sns-card rq-card rq-wait"><div class="rq-wait-icon">🏁</div><b>まだ結果はありません</b><span>${l ? `このラダーの結果は ${clock(l.end + SETTLE_MS)}ごろ` : ''}</span></section>`;
+  }
+  const to = nextTier(r.t, r.j.outcome);
+  const kind = r.j.eph ? 'eph' : r.j.outcome;
+  const fromId = rankIdOf(r.t, r.e);
+  const toId = rankIdOf(to, r.j.eph);
   const uid = api.user()?.uid;
+  const oc = r.list.map((x) => judge(r.t, x.uid, r.list).outcome);
+  // 表：昇格ライン・降格ラインで区切る
   let prevMs = Infinity;
   let place = 0;
-  return r.list
-    .map((x, i) => {
-      if (x.ms < prevMs) place = i + 1;
-      prevMs = x.ms;
-      const o = judge(r.t, x.uid, r.list).outcome;
-      const mine = x.uid === uid;
-      return `
-        <div class="rk-row rqr-${o}${mine ? ' me' : ''}">
-          <span class="rk-no">${place}</span>
-          ${x.name && x.icon ? avatar(x.icon, 28) : '<span class="av anon" style="--s:28px" aria-hidden="true"><span>？</span></span>'}
-          <span class="rk-name">${x.name ? esc(x.name) : mine ? 'あなた' : 'ひみつの参加者'}${x.tag ? tagsHtml(x.uid, x.tag) : ''}${mine && x.name ? '<small>あなた</small>' : ''}</span>
-          <span class="rk-ms">${esc(fmtHM(x.ms))}</span>
-          <span class="rqr-mark" aria-label="${OUTCOME[o]}">${o === 'up' ? '▲' : o === 'down' ? '▼' : ''}</span>
-        </div>`;
-    })
-    .join('');
-}
-
-function resultHtml(): string {
-  const r = lastResult();
-  if (!r || !api.user()) return '';
-  const to = nextTier(r.t, r.j.outcome);
-  const word = r.j.eph ? 'Ephemeral に' : r.j.outcome === 'up' ? `${RANKS[to].name}に昇格` : r.j.outcome === 'down' ? `${RANKS[to].name}に降格` : r.j.outcome === 'absent' ? (to === r.t ? '参加しませんでした' : `参加しなかったので${RANKS[to].name}に`) : `${RANKS[r.t].name}に残留`;
+  let rows = '';
+  let shownDown = false;
+  r.list.forEach((x, i) => {
+    if (x.ms < prevMs) place = i + 1;
+    prevMs = x.ms;
+    const o = oc[i];
+    if (i > 0 && oc[i - 1] === 'up' && o !== 'up') rows += '<div class="rq-divider up"><span>▲ ここまで昇格</span></div>';
+    if (o === 'down' && !shownDown) {
+      rows += '<div class="rq-divider down"><span>▼ ここから降格</span></div>';
+      shownDown = true;
+    }
+    const mine = x.uid === uid;
+    rows += `
+      <div class="rk-row rqr-${o}${mine ? ' me' : ''}">
+        <span class="rk-no">${place}</span>
+        ${x.name && x.icon ? avatar(x.icon, 28) : '<span class="av anon" style="--s:28px" aria-hidden="true"><span>？</span></span>'}
+        <span class="rk-name">${x.name ? esc(x.name) : mine ? 'あなた' : 'ひみつの参加者'}${x.tag ? tagsHtml(x.uid, x.tag) : ''}${mine && x.name ? '<small>あなた</small>' : ''}</span>
+        <span class="rk-ms">${esc(fmtHM(x.ms))}</span>
+      </div>`;
+  });
+  const max = Math.max(1, ...r.list.map((x) => x.ms));
+  const mine = r.list.find((x) => x.uid === uid);
   return `
-    <section class="sns-card rq-res">
-      <div class="ev-card-head"><span>ラダー ${ladderNo(r.season, r.k)} の結果<small>${esc(rankName(r.t, r.e))}</small></span><button type="button" class="rq-replay" data-rq-replay>結果発表 ›</button></div>
-      <div class="rq-res-me rqr-${r.j.eph ? 'eph' : r.j.outcome}">${r.j.place ? `<b>${r.j.place}位</b> / ${r.j.n}人・` : ''}${esc(word)}</div>
-      ${r.list.length ? `<div class="rq-list">${resultRows(r)}</div><p class="rq-note">▲ 昇格・▼ 降格。上がれるのは上位${r.j.up}人（上のランクの残留ライン以上）、下がるのは下位${r.j.down}人と残留ラインに届かなかった人</p>` : ''}
-    </section>`;
+    <section class="sns-card rq-card rq-res-sum rqr-${kind}">
+      <div class="rq-card-head"><span>ラダー ${ladderNo(r.season, r.k)} の結果</span><button type="button" class="rq-replay" data-rq-replay>結果発表 ›</button></div>
+      <div class="rq-change">
+        <div>${rankIcon(fromId, { season: r.season, px: 64 })}<small>${esc(rankName(r.t, r.e))}</small></div>
+        <span class="rq-arrow">${kind === 'up' || kind === 'eph' ? '▲' : kind === 'stay' ? '＝' : '▼'}</span>
+        <div>${rankIcon(toId, { season: r.season, px: 64 })}<small>${esc(rankName(to, r.j.eph))}</small></div>
+      </div>
+      <div class="rq-res-stats">
+        <div><b>${r.j.place || '—'}</b><small>位 / ${r.j.n}人</small></div>
+        <div><b>${mine ? hShort(mine.ms) : '0h'}</b><small>勉強時間</small></div>
+        <div><b class="rq-oc">${r.j.eph ? 'Ephemeral' : OUTCOME[r.j.outcome]}</b><small>結果</small></div>
+      </div>
+      ${
+        r.list.length
+          ? `<div class="rq-res-bars" aria-hidden="true">${r.list
+              .slice(0, 16)
+              .map((x, i) => `<i class="rqr-${oc[i]}${x.uid === uid ? ' me' : ''}" style="height:${Math.max(4, pct(x.ms, max))}%"></i>`)
+              .join('')}</div><div class="rq-res-bars-note">順位ごとの勉強時間（白い枠があなた）</div>`
+          : ''
+      }
+    </section>
+    ${r.list.length ? `<section class="sns-card rq-card"><div class="rq-card-head"><span>${esc(rankName(r.t, r.e))}の全員</span><span class="head-note">${r.list.length}人</span></div><div class="rq-list">${rows}</div></section>` : ''}`;
 }
 
-function rewardsHtml(): string {
-  const rn = rankNow();
+// ---- 報酬 ----
+
+function rewardTab(rn: RankNow | null): string {
   if (!rn) return '';
   const s = rn.season;
   const pre = isPreseason(s);
@@ -164,46 +323,95 @@ function rewardsHtml(): string {
     .map((id, i) => {
       const own = !pre && hasEntry(rewardKey(s.id, id));
       const isEph = id === EPHEMERAL.id;
-      const have = isEph ? r.ephCount : r.counts[i];
       const need = isEph ? EPH_REWARD_LADDERS : REWARD_LADDERS;
-      return `<div class="rq-rew${own ? ' own' : ''}">${rankIcon(id, { season: s.id, px: 52 })}<b>${esc(isEph ? EPHEMERAL.name : RANKS[i].name)}</b><small>${own ? '手に入れた' : pre ? '—' : `${Math.min(have, need)}/${need}回`}</small></div>`;
+      const have = Math.min(isEph ? r.ephCount : r.counts[i], need);
+      const dots = Array.from({ length: need }, (_, k) => `<i${k < have || own ? ' class="on"' : ''}></i>`).join('');
+      return `<div class="rq-rew${own ? ' own' : ''}">${rankIcon(id, { season: s.id, px: 56 })}<b>${esc(isEph ? EPHEMERAL.name : RANKS[i].name)}</b><span class="rq-dots${isEph ? ' many' : ''}">${dots}</span></div>`;
     })
     .join('');
   return `
-    <section class="sns-card rq-rews">
-      <div class="ev-card-head"><span>シーズンの報酬</span><span class="head-note">${pre ? 'プレシーズンは報酬なし' : `${esc(s.short)} のアイコン`}</span></div>
+    ${pre ? `<section class="sns-card rq-card rq-wait"><div class="rq-wait-icon">🧪</div><b>今はプレシーズン（報酬なし）</b><span>12/22 からの本番（C1S2）で、アイコンがもらえます</span></section>` : ''}
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>${esc(s.short)} のアイコン</span><span class="head-note">● ＝そのランク以上で参加した回数</span></div>
       <div class="rq-rew-grid">${cells}</div>
-      <p class="rq-note">シーズンが終わったときにそのランク以上か、そのランク以上で${REWARD_LADDERS}回ラダーに参加すると、そのランクのアイコンがもらえます（シーズンごとに少しずつ模様が変わります）。Ephemeral は合計${EPH_REWARD_LADDERS}回か、シーズンが終わったときに Ephemeral</p>
+    </section>
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>もらい方</span></div>
+      <div class="rq-or">
+        <div class="rq-or-box"><b>${REWARD_LADDERS}回</b><span>そのランク以上で<br>ラダーに参加</span></div>
+        <span class="rq-or-mid">または</span>
+        <div class="rq-or-box"><b>🏁</b><span>シーズン終了時に<br>そのランク以上</span></div>
+      </div>
+      <div class="rq-or eph">
+        <div class="rq-or-box"><b>${EPH_REWARD_LADDERS}回</b><span>Ephemeral に<br>なった（合計）</span></div>
+        <span class="rq-or-mid">または</span>
+        <div class="rq-or-box"><b>🏁</b><span>シーズン終了時に<br>Ephemeral</span></div>
+      </div>
+      <p class="rq-note">上のランクのアイコンをもらうと、下のランクのぶんももらえます。シーズンごとに模様が少しずつ変わります</p>
     </section>`;
 }
 
-function rulesHtml(): string {
-  const s = rankNow()?.season;
+// ---- しくみ ----
+
+function howTab(rn: RankNow | null): string {
+  const sid = rn?.season.id;
+  const maxKeep = RANKS[TOP_TIER].keep;
+  const ladderRows = [
+    `<div class="rq-rung rq-c-ephemeral">${rankIcon(EPHEMERAL.id, { season: sid, px: 40 })}<b>${EPHEMERAL.name}</b><span class="rq-rung-note">Astral の1位（${EPH_MIN}人以上のとき）</span></div>`,
+    ...RANKS.map(
+      (r) => `
+      <div class="rq-rung rq-c-${r.id}">${rankIcon(r.id, { px: 40 })}<b>${esc(r.name)}</b>
+        ${r.keep ? `<span class="rq-rung-bar"><i style="width:${pct(r.keep, maxKeep)}%"></i><small>${hShort(r.keep)}</small></span>` : '<span class="rq-rung-note">はじめのランク</span>'}
+      </div>`,
+    ).reverse(),
+  ].join('');
   return `
-    <section class="sns-card rq-rules">
-      <div class="ev-card-head"><span>ランクのしくみ</span></div>
-      <div class="rq-tiers">
-        <div class="rq-tier rq-c-ephemeral">${rankIcon(EPHEMERAL.id, { season: s?.id, px: 40 })}<b>${EPHEMERAL.name}</b><small>Astral の1位だけ</small></div>
-        ${RANKS.map((r) => `<div class="rq-tier rq-c-${r.id}">${rankIcon(r.id, { px: 40 })}<b>${esc(r.name)}</b><small>${r.keep ? `残留 ${hours(r.keep)}` : 'はじめのランク'}</small></div>`)
-          .reverse()
-          .join('')}
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>ランクのはしご</span><span class="head-note">棒＝残留ライン（3日で）</span></div>
+      <div class="rq-rungs">${ladderRows}</div>
+    </section>
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>1回のラダー</span></div>
+      <div class="rq-flow">
+        <div><b>📚</b><span>3日間<br>勉強する</span></div>
+        <i>›</i>
+        <div><b>⚖️</b><span>同じランクの<br>人と比べる</span></div>
+        <i>›</i>
+        <div><b>🏁</b><span>3時間後に<br>結果発表</span></div>
       </div>
-      <ul class="rq-how">
-        <li>シーズンを3日ずつの「ラダー」に分けます（朝4時で区切り）。シーズンのはじめは全員ブロンズ</li>
-        <li>同じランクの人どうしで、ラダーの3日の勉強時間を比べます（1日${DAY_CAP / HOUR}時間まで・手入力も入ります）</li>
-        <li>上位30%で、上のランクの残留ライン以上なら昇格。下位30%か、残留ラインに届かなければ降格</li>
-        <li>ラダーのあいだに1回も記録しなかったら、1つ下がります</li>
-        <li>結果はラダーが終わって3時間後（朝7時ごろ）。それまでほかの人の時間は見えません</li>
-      </ul>
+      <div class="rq-chips">
+        <span>朝4時で区切り</span><span>1日${DAY_CAP / HOUR}時間まで</span><span>手入力も入る</span><span>終わるまで時間は秘密</span>
+      </div>
+    </section>
+    <section class="sns-card rq-card">
+      <div class="rq-card-head"><span>昇格・残留・降格</span></div>
+      <div class="rq-split-bar"><i class="up" style="flex:${UP_RATE}">上位${Math.round(UP_RATE * 100)}%</i><i class="mid" style="flex:${1 - UP_RATE - DOWN_RATE}">残留</i><i class="down" style="flex:${DOWN_RATE}">下位${Math.round(DOWN_RATE * 100)}%</i></div>
+      <div class="rq-split-rows">
+        <div class="up"><b>▲ 昇格</b><span>上位${Math.round(UP_RATE * 100)}% ＋ 上のランクの残留ライン以上</span></div>
+        <div class="mid"><b>＝ 残留</b><span>それ以外</span></div>
+        <div class="down"><b>▼ 降格</b><span>下位${Math.round(DOWN_RATE * 100)}%、または残留ライン未満</span></div>
+        <div class="absent"><b>💤 不参加</b><span>3日で1回も記録なし → 1つ下がる</span></div>
+      </div>
     </section>`;
 }
+
+// ---- 全体 ----
 
 let view: HTMLElement | null = null;
 
 function repaint(): void {
   if (!view?.classList.contains('active')) return;
   const y = view.scrollTop;
-  view.innerHTML = `<h1>ランク</h1>${heroHtml()}${meHtml()}${resultHtml()}${rewardsHtml()}${rulesHtml()}`;
+  const rn = rankNow();
+  const dot = !!unseenResult();
+  const body = tab === 'ladder' ? ladderTab(rn) : tab === 'result' ? resultTab(rn) : tab === 'reward' ? rewardTab(rn) : howTab(rn);
+  view.innerHTML = `
+    <div class="rq-head"><h1>ランク</h1><button type="button" class="rq-help" data-rq-help aria-label="ランクの使い方">?</button></div>
+    ${heroHtml(rn)}
+    <div class="sns-seg rq-seg" role="group" aria-label="ランクの項目">
+      ${TABS.map(([k, n]) => `<button type="button" data-rq-tab="${k}" aria-pressed="${k === tab}">${n}${k === 'result' && dot ? '<i class="box-dot" aria-hidden="true"></i>' : ''}</button>`).join('')}
+    </div>
+    <div class="rq-body">${body}</div>`;
   view.scrollTop = y;
 }
 
@@ -212,21 +420,34 @@ export function initRankPage(el: HTMLElement, openLogin: () => void): void {
   el.addEventListener('click', (e) => {
     const t = e.target as Element;
     if (t.closest('[data-rq-login]')) openLogin();
+    if (t.closest('[data-rq-help]')) openRankGuide();
+    const tb = t.closest<HTMLElement>('[data-rq-tab]');
+    if (tb) {
+      tab = tb.dataset.rqTab as Tab;
+      repaint();
+      el.scrollTop = 0;
+    }
     if (t.closest('[data-rq-replay]')) {
       const r = lastResult();
       if (r) playRankReveal(r);
     }
   });
+  const reveal = () => {
+    const r = unseenResult();
+    if (r && el.classList.contains('active') && !document.querySelector('.rank-guide')) {
+      markResultSeen();
+      tab = 'result';
+      playRankReveal(r);
+      document.dispatchEvent(new CustomEvent(RANK_CHANGE));
+    }
+  };
   const onShow = () => {
     repaint();
+    // はじめて開いたときは使い方のスライド（結果発表は閉じたあと）
+    if (!rankGuideSeen()) openRankGuide(() => setTimeout(reveal, 300));
     void syncRank(true).then(() => {
       repaint();
-      const r = unseenResult();
-      if (r && el.classList.contains('active')) {
-        markResultSeen();
-        playRankReveal(r);
-        document.dispatchEvent(new CustomEvent(RANK_CHANGE));
-      }
+      reveal();
     });
   };
   document.addEventListener(RANK_SHOW, onShow);
@@ -273,5 +494,6 @@ export function playRankReveal(r: RankResult): void {
     sc?.stop();
     root.classList.add('out');
     setTimeout(() => root.remove(), 280);
+    repaint();
   });
 }
