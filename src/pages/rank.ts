@@ -48,6 +48,7 @@ import { HOUR, fmtHM } from '../time';
 import { esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
 import { avatar } from './group/ui';
+import type { RankEntrant } from '../cloud/rank';
 import { openRankGuide, rankGuideSeen } from './rank-guide';
 
 export const RANK_SHOW = 'rank:show';
@@ -61,7 +62,7 @@ const TABS: [Tab, string][] = [
 ];
 let tab: Tab = 'ladder';
 
-const counts = new Map<string, { n: number; at: number }>();
+const entrants = new Map<string, { list: RankEntrant[] | null; at: number }>();
 
 const clock = (ts: number): string => {
   const d = new Date(ts);
@@ -199,19 +200,20 @@ function bracketHtml(rn: RankNow): string {
   const { ladder: l, status } = rn;
   const t = status!.t;
   const key = `${l.id}|${t}`;
-  const c = counts.get(key);
+  const c = entrants.get(key);
   if (!c || Date.now() - c.at > 60_000) {
-    counts.set(key, { n: c?.n ?? -1, at: Date.now() });
+    entrants.set(key, { list: c?.list ?? null, at: Date.now() });
     void api
-      .rankCount(l.id, RANKS[t].id)
-      .then((n) => {
-        counts.set(key, { n, at: Date.now() });
+      .rankEntrants(l.id, RANKS[t].id)
+      .then((list) => {
+        entrants.set(key, { list, at: Date.now() });
         repaint();
       })
       .catch(() => undefined);
   }
-  const n = counts.get(key)?.n ?? -1;
-  if (n < 0) return `<section class="sns-card rq-card"><div class="rq-card-head"><span>${esc(RANKS[t].name)}の参加者</span></div><p class="rq-note">読み込んでいます…</p></section>`;
+  const people = entrants.get(key)?.list ?? null;
+  if (!people) return `<section class="sns-card rq-card"><div class="rq-card-head"><span>${esc(RANKS[t].name)}の参加者</span></div><p class="rq-note">読み込んでいます…</p></section>`;
+  const n = people.length;
   const up = t < TOP_TIER ? upCount(n) : 0;
   const down = t > 0 ? downCount(n) : 0;
   const eph = t === TOP_TIER && n >= EPH_MIN;
@@ -233,8 +235,25 @@ function bracketHtml(rn: RankNow): string {
       </div>`
           : ''
       }
-      <p class="rq-note">🔒 ほかの人の時間と自分の順位は、結果が出るまでわかりません</p>
+      ${n ? `<div class="rq-roster">${peopleHtml(people)}</div>` : ''}
+      <p class="rq-note">🔒 ほかの人の時間と自分の順位は、結果が出るまでわかりません（並びは名前の順）</p>
     </section>`;
+}
+
+/** 参加している人の一覧（時間は出さない。名前の順、名前を出していない人は最後に「ひみつの参加者」） */
+function peopleHtml(list: RankEntrant[]): string {
+  const uid = api.user()?.uid;
+  const named = list.filter((x) => x.name).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'ja'));
+  const anon = list.filter((x) => !x.name);
+  return [...named, ...anon]
+    .map(
+      (x) => `
+      <div class="rq-person${x.uid === uid ? ' me' : ''}">
+        ${x.name && x.icon ? avatar(x.icon, 30) : '<span class="av anon" style="--s:30px" aria-hidden="true"><span>？</span></span>'}
+        <span class="rk-name">${x.name ? esc(x.name) : x.uid === uid ? 'あなた' : 'ひみつの参加者'}${x.tag ? tagsHtml(x.uid, x.tag) : ''}${x.uid === uid && x.name ? '<small>あなた</small>' : ''}</span>
+      </div>`,
+    )
+    .join('');
 }
 
 function ladderTab(rn: RankNow | null): string {
@@ -421,6 +440,20 @@ const SCENE = `
   <div class="rq-motes">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i * 0.9) % 7}s;--s:${6 + (i % 5) * 1.4}s"></i>`).join('')}</div>`;
 
 const pageIndex = (t: Tab) => TABS.findIndex(([k]) => k === t);
+const pageOf = (t: Tab) => pager?.querySelector<HTMLElement>(`[data-rq-page="${t}"]`) ?? null;
+
+let heroH = 0;
+let shift = 0;
+/** 今のページのスクロールに合わせて、上の部分を上に流す（アイコンと名前の高さまで） */
+function collapse(): void {
+  const pg = pageOf(tab);
+  if (!view || !pg) return;
+  const v = Math.max(0, Math.min(heroH, pg.scrollTop));
+  if (v === shift) return;
+  shift = v;
+  view.style.setProperty('--rq-shift', `${v}px`);
+  view.style.setProperty('--rq-fade', String(heroH ? 1 - v / heroH : 1));
+}
 
 function goTab(t: Tab, smooth = true): void {
   tab = t;
@@ -465,15 +498,27 @@ export function initRankPage(el: HTMLElement, openLogin: () => void): void {
   el.innerHTML = `
     <div class="rq-bg" aria-hidden="true">${SCENE}</div>
     <button type="button" class="rq-help" data-rq-help aria-label="ランクの使い方">?</button>
-    <div class="rq-hero-slot"></div>
-    <div class="rq-tabs" role="tablist" aria-label="ランクの項目">
-      ${TABS.map(([k, n]) => `<button type="button" role="tab" data-rq-tab="${k}" aria-selected="${k === tab}">${n}${k === 'result' ? '<i class="box-dot" hidden aria-hidden="true"></i>' : ''}</button>`).join('')}
-      <i class="rq-ind" aria-hidden="true"></i>
+    <div class="rq-headwrap">
+      <div class="rq-hero-slot"></div>
+      <div class="rq-tabs" role="tablist" aria-label="ランクの項目">
+        ${TABS.map(([k, n]) => `<button type="button" role="tab" data-rq-tab="${k}" aria-selected="${k === tab}">${n}${k === 'result' ? '<i class="box-dot" hidden aria-hidden="true"></i>' : ''}</button>`).join('')}
+        <i class="rq-ind" aria-hidden="true"></i>
+      </div>
     </div>
     <div class="rq-pager">
       ${TABS.map(([k, n]) => `<section class="rq-page" data-rq-page="${k}" aria-label="${n}"></section>`).join('')}
     </div>`;
   pager = el.querySelector<HTMLElement>('.rq-pager')!;
+  // 下にスクロールしたら、上の部分（アイコン・名前）が上に流れて、タブだけ上に残る（2026-12-15、ユーザーの希望）
+  const slot = el.querySelector<HTMLElement>('.rq-hero-slot')!;
+  const head = el.querySelector<HTMLElement>('.rq-headwrap')!;
+  const measure = () => {
+    heroH = slot.offsetHeight;
+    el.style.setProperty('--rq-head', `${head.offsetHeight}px`);
+    collapse();
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(measure).observe(head);
+  pager.addEventListener('scroll', collapse, { passive: true, capture: true });
   pager.addEventListener(
     'scroll',
     () => {
@@ -481,8 +526,12 @@ export function initRankPage(el: HTMLElement, openLogin: () => void): void {
       const i = Math.round(pager!.scrollLeft / Math.max(1, pager!.clientWidth));
       const t = TABS[i]?.[0];
       if (t && t !== tab) {
+        // 次のページも、上の部分が同じだけ流れた位置から（がくっと動かないように）
+        const pg = pageOf(t);
+        if (pg && pg.scrollTop < shift) pg.scrollTop = shift;
         tab = t;
         markTabs();
+        collapse();
       }
     },
     { passive: true },
@@ -511,6 +560,7 @@ export function initRankPage(el: HTMLElement, openLogin: () => void): void {
     repaint();
     goTab(tab, false);
     moveInd();
+    measure();
     // はじめて開いたときは使い方のスライド（結果発表は閉じたあと）
     if (!rankGuideSeen()) openRankGuide(() => setTimeout(reveal, 300));
     void syncRank(true).then(() => {

@@ -266,13 +266,16 @@ describe('ランク rank/{lid}（2026-12-15）', () => {
     await ng(getDoc(doc(as(null), `rank/${OPEN}/entries/alice`)));
   });
 
-  it('参加のしるしは、自分の文書と同じランクで1回だけ', async () => {
+  it('参加のしるしは、自分の文書と同じランクで。名前は付けられて、ランクは変えられない・時間は入れられない', async () => {
     const b = as('bob');
     await ng(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp() }));
     await ok(setDoc(doc(b, `rank/${OPEN}/users/bob`), ru()));
     await ng(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'gold', at: serverTimestamp() }));
+    await ok(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp(), name: 'ぼぶ', icon }));
     await ok(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp() }));
-    await ng(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp() }));
+    await ng(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'gold', at: serverTimestamp() }));
+    await ng(setDoc(doc(b, `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp(), ms: 1 }));
+    await ng(setDoc(doc(as('alice'), `rank/${OPEN}/entries/bob`), { tier: 'bronze', at: serverTimestamp() }));
   });
 
   it('終わったら：だれでも読めて、もう書けない', async () => {

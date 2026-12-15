@@ -1,7 +1,7 @@
 // ランクの Firestore（src/rank.ts・src/rankflow.ts）。
 // rank/{lid}/users/{uid}：{ tier, eph?, ms, name?, icon?, tag?, updatedAt }（自分の分だけ書ける。ランクはあとから変えられない）
 //   ラダーが終わって3時間（記録を送れる時間）たつまでは、ほかの人の分は読めない（ルール）
-// rank/{lid}/entries/{uid}：{ tier, at }（参加したしるし。だれでも読めるので、ラダーの途中でも人数だけわかる）
+// rank/{lid}/entries/{uid}：{ tier, at, name?, icon?, tag? }（参加したしるし。時間は入れない。だれでも読めるので、ラダーの途中でも人数と参加している人がわかる）
 
 import { cloudUser } from './account';
 import { fb } from './firebase';
@@ -41,7 +41,24 @@ export async function rankCount(lid: string, tier: string): Promise<number> {
   return snap.data().count;
 }
 
-/** 自分の時間を送る。はじめて送るときは参加のしるしも作る */
+export interface RankEntrant {
+  uid: string;
+  name?: string;
+  icon?: Icon;
+  tag?: string;
+}
+
+/** そのラダーで同じランクに参加している人（時間はない。途中でも読める） */
+export async function rankEntrants(lid: string, tier: string): Promise<RankEntrant[]> {
+  const { db, F } = await fb();
+  const snap = await F.getDocs(F.query(F.collection(db, 'rank', lid, 'entries'), F.where('tier', '==', tier)));
+  return snap.docs.map((d) => {
+    const x = d.data() as Omit<RankEntrant, 'uid'>;
+    return { uid: d.id, ...(x.name ? { name: x.name } : {}), ...(x.icon ? { icon: x.icon } : {}), ...(x.tag ? { tag: x.tag } : {}) };
+  });
+}
+
+/** 自分の時間を送る。参加のしるし（名前つき）も作る・直す */
 export async function publishRank(lid: string, x: { tier: string; eph: boolean; ms: number }, first: boolean): Promise<void> {
   const u = cloudUser();
   if (!u) return;
@@ -52,13 +69,14 @@ export async function publishRank(lid: string, x: { tier: string; eph: boolean; 
   if (!who) Object.assign(data, { name: F.deleteField(), icon: F.deleteField(), tag: F.deleteField() });
   if (!x.eph) data.eph = F.deleteField();
   await F.setDoc(F.doc(db, 'rank', lid, 'users', u.uid), data, { merge: true });
-  if (first) {
-    try {
-      await F.setDoc(F.doc(db, 'rank', lid, 'entries', u.uid), { tier: x.tier, at: F.serverTimestamp() });
-    } catch (e) {
-      // もうある（ほかの端末で作った）
-      if ((e as { code?: string }).code !== 'permission-denied') throw e;
-    }
+  const entry: Record<string, unknown> = { tier: x.tier, ...(who ?? {}), at: F.serverTimestamp() };
+  if (!who) Object.assign(entry, { name: F.deleteField(), icon: F.deleteField(), tag: F.deleteField() });
+  try {
+    await F.setDoc(F.doc(db, 'rank', lid, 'entries', u.uid), entry, { merge: true });
+  } catch (e) {
+    // ルールが古い（名前を入れられない）ときは、ランクだけ
+    if ((e as { code?: string }).code !== 'permission-denied' || !first) return;
+    await F.setDoc(F.doc(db, 'rank', lid, 'entries', u.uid), { tier: x.tier, at: F.serverTimestamp() }).catch(() => undefined);
   }
 }
 

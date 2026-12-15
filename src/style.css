@@ -16539,3 +16539,55 @@ nav.pill-sweep button.pill-near .ni-line {
 @media (prefers-reduced-motion: reduce) {
   .rq-photo { animation: none; }
 }
+
+/* ---- 参加している人の一覧・上の部分が流れる（2026-12-15） ---- */
+.rq-roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.rq-person { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 6px; border-radius: 10px; }
+.rq-person .rk-name { font-size: 13px; }
+.rq-person.me { background: color-mix(in srgb, var(--light) 14%, transparent); }
+
+.view[data-view='rank'] { padding-top: 0; }
+.rq-headwrap {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2 !important;
+  padding-top: var(--pad-top);
+  transform: translateY(calc(var(--rq-shift, 0px) * -1));
+  pointer-events: none;
+}
+.rq-headwrap .rq-hero { opacity: var(--rq-fade, 1); }
+.rq-headwrap .rq-tabs { pointer-events: auto; }
+.view[data-view='rank'] > .rq-pager {
+  position: absolute !important;
+  inset: 0;
+  z-index: 1;
+}
+.view[data-view='rank'] .rq-page { padding-top: calc(var(--rq-head, 300px) + 14px); }
+.view[data-view='rank'] > .menu-btn,
+.view[data-view='rank'] > .rq-help {
+  transform: translateY(calc(var(--rq-shift, 0px) * -1));
+  opacity: var(--rq-fade, 1);
+}
+/* 上の部分が流れきったら、タブの上（画面のいちばん上）にもすりガラスの帯を出して、流れてきた中身を隠す */
+.rq-headwrap .rq-tabs::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: calc(var(--pad-top) + 2px);
+  background: linear-gradient(180deg, rgba(10, 10, 18, 0.92), rgba(10, 10, 18, 0.8));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  opacity: calc(1 - var(--rq-fade, 1));
+  pointer-events: none;
+}

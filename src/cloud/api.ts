@@ -91,6 +91,7 @@ const real = {
   rankDoc: rank.myRankDoc,
   rankBracket: rank.rankBracket,
   rankCount: rank.rankCount,
+  rankEntrants: rank.rankEntrants,
   publishRank: rank.publishRank,
 
   listUnique: unique.listUnique,

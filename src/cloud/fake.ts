@@ -696,6 +696,21 @@ export function makeFakeApi(loggedIn: boolean, real: Api): Api {
       await wait(200);
       return 10;
     },
+    rankEntrants: async () => {
+      await wait(250);
+      return [
+        { uid: 'me', ...people.me },
+        { uid: 'dev', ...people.dev, tag: 'dev' },
+        { uid: 'haru', ...people.haru },
+        { uid: 'yuu', ...people.yuu },
+        { uid: 'rin', ...people.rin },
+        { uid: 'kei', ...people.kei },
+        { uid: 'x1' },
+        { uid: 'x2' },
+        { uid: 'x3' },
+        { uid: 'x4' },
+      ];
+    },
     publishRank: async (lid: string, x: { tier: string; eph: boolean; ms: number }) => {
       await wait(150);
       fakeRank[lid] = { uid: 'me', tier: fakeRank[lid]?.tier ?? x.tier, ms: x.ms, ...(x.eph ? { eph: true } : {}), ...people.me };

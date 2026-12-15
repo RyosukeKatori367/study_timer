@@ -626,14 +626,24 @@ service cloud.firestore {
         && request.resource.data.tier == resource.data.tier;
       allow delete: if isMe(uid);
     }
-    // rank/{lid}/entries/{uid} = { tier, at }：参加したしるし（時間は入れない）。だれでも読めるので、途中でも人数だけわかる
+    // rank/{lid}/entries/{uid} = { tier, at, name?, icon?, tag? }：参加したしるし（時間は入れない）。
+    // だれでも読めるので、途中でも人数と参加している人（名前を出している人）だけわかる（2026-12-15、ユーザーの希望で名前も）
+    function validRankEntry(d, uid) {
+      return d.keys().hasOnly(['tier', 'at', 'name', 'icon', 'tag'])
+        && d.tier is string && validRankTier(d.tier)
+        && (!('name' in d) || validName(d.name))
+        && (!('icon' in d) || validIcon(d.icon))
+        && validTag(d, uid)
+        && d.at == request.time;
+    }
     match /rank/{lid}/entries/{uid} {
       allow read: if signedIn();
       allow create: if isMe(uid) && validRankId(lid) && rankOpen(lid)
-        && request.resource.data.keys().hasOnly(['tier', 'at'])
-        && request.resource.data.tier is string && validRankTier(request.resource.data.tier)
-        && request.resource.data.at == request.time
+        && validRankEntry(request.resource.data, uid)
         && get(/databases/$(database)/documents/rank/$(lid)/users/$(uid)).data.tier == request.resource.data.tier;
+      allow update: if isMe(uid) && rankOpen(lid)
+        && validRankEntry(request.resource.data, uid)
+        && request.resource.data.tier == resource.data.tier;
       allow delete: if isMe(uid);
     }
 
