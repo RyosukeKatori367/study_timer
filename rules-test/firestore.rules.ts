@@ -242,25 +242,26 @@ describe("フェス：終わったら書き換えられない（2026-12-07）", 
     at: serverTimestamp(),
   };
 
+  // 期末フェス（kimatsu2612）は 12/22 に終わったので、終わりの決まっていないフェス x-open で確かめる
   it("開催中：参加・塗る・毎日の盤面（1回だけ）。結果はまだ書けない", async () => {
-    await ok(setDoc(doc(as("alice"), "fes/kimatsu2612/users/alice"), fu()));
+    await ok(setDoc(doc(as("alice"), "fes/x-open/users/alice"), fu()));
     await ok(
-      setDoc(doc(as("alice"), "fes/kimatsu2612/board/map"), {
+      setDoc(doc(as("alice"), "fes/x-open/board/map"), {
         t: { c0: "kotsu" },
       }),
     );
     await ok(
-      setDoc(doc(as("bob"), "fes/kimatsu2612/board/s20261207"), {
+      setDoc(doc(as("bob"), "fes/x-open/board/s20261207"), {
         t: { c0: "kotsu" },
       }),
     );
     await ng(
-      setDoc(doc(as("bob"), "fes/kimatsu2612/board/s20261207"), {
+      setDoc(doc(as("bob"), "fes/x-open/board/s20261207"), {
         t: { c0: "oikomi" },
       }),
     );
-    await ng(setDoc(doc(as("bob"), "fes/kimatsu2612/board/hack"), { t: {} }));
-    await ng(setDoc(doc(as("alice"), "fes/kimatsu2612/result/final"), final));
+    await ng(setDoc(doc(as("bob"), "fes/x-open/board/hack"), { t: {} }));
+    await ng(setDoc(doc(as("alice"), "fes/x-open/result/final"), final));
   });
 
   it("終わったあと：参加・記録・塗る・盤面は断る。結果は1回だけ書けて、変えられない", async () => {
