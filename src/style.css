@@ -16760,3 +16760,225 @@ nav.pill-sweep button.pill-near .ni-line {
 /* C1S2 のはじまりの演出：灰のかわりに雪、火の粉のかわりにオーロラ色の光（2026-12-22） */
 .season-soutei .si-ash i { background: #e6eefc; opacity: 0; }
 .season-soutei .si-ash i.ember { background: #7ff5d8; box-shadow: 0 0 6px #5ff2d0; }
+
+/* ガチャの履歴（2026-12-22。src/pages/gacha-history.ts） */
+.gh .gh-sum,
+.gh .gh-draw,
+.gh .gh-old {
+  padding: 16px 14px;
+}
+
+.gh .gh-draw {
+  overflow: visible;
+}
+
+.gh-prev .tag-prev .tag {
+  max-width: 92%;
+  overflow: hidden;
+  font-size: 10px;
+  padding: 3px 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gacha-links {
+  display: flex;
+  gap: 6px;
+}
+
+.gh {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gh .sns-seg {
+  align-self: flex-start;
+}
+
+.gh-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+}
+
+.gh-stats b {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-stats small,
+.gh-note {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.gh-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin: 14px 0 8px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.gh-bar i {
+  min-width: 4px;
+}
+
+.gh-bar .gh-r-N { background: #9a9a9a; }
+.gh-bar .gh-r-R { background: #2f9e5e; }
+.gh-bar .gh-r-SR { background: #3a7bd5; }
+.gh-bar .gh-r-SSR { background: #8458d8; }
+.gh-bar .gh-r-UR { background: linear-gradient(90deg, #b8862b, #f7d774); }
+.gh-bar .gh-r-LEGEND { background: linear-gradient(90deg, #8e0f1c, #ff8a80); }
+
+.gh-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.gh-legend span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.gh-legend .rarity,
+.gh-cell .rarity {
+  margin-top: 0;
+}
+
+.gh-note {
+  margin: 10px 0 0;
+  line-height: 1.6;
+}
+
+.gh-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.gh-head b {
+  font-size: 13px;
+}
+
+.gh-head em {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 10px;
+  font-style: normal;
+}
+
+.gh-head small {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-hot {
+  box-shadow: inset 0 0 0 1px rgba(247, 215, 116, 0.45);
+}
+
+.gh-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px 6px;
+}
+
+.gh-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  text-align: center;
+}
+
+.gh-prev {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px #2e2e2e;
+}
+
+.gh-prev .tag-prev,
+.gh-prev .perk-prev,
+.gh-prev .pattern-prev {
+  position: absolute;
+  inset: 0;
+}
+
+.gh-r-UR .gh-prev { box-shadow: inset 0 0 0 2px #f2c94c; }
+.gh-r-LEGEND .gh-prev { box-shadow: inset 0 0 0 2px #e5383b; }
+.gh-r-SSR .gh-prev { box-shadow: inset 0 0 0 1.5px #8458d8; }
+
+.gh-cell.dupe .gh-prev {
+  opacity: 0.55;
+}
+
+.gh-name {
+  width: 100%;
+  overflow: hidden;
+  font-size: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gh-cell small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.gh-pity {
+  color: #f7d774;
+}
+
+.gh-badge {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  z-index: 1;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 14px;
+}
+
+.gh-badge.new {
+  background: #ff5c8a;
+  color: #fff;
+}
+
+.gh-badge.dupe {
+  background: #3a3a3a;
+  color: #bbb;
+}
+
+.gh-old {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.gh-old small {
+  color: var(--muted);
+  font-size: 11px;
+}
