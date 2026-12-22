@@ -407,7 +407,8 @@ function bindCues(): void {
   app.querySelector<HTMLElement>('[data-cue-play]')?.addEventListener('click', () => {
     if (cueGroup === 'fes') playFesIntro(FESTS[0]);
     else {
-      const s = seasonAt('2026-12-01');
+      // 今のシーズン（C1S1 の後は C1S2「霜天黎明のアウローラ」）
+      const s = seasonAt(new Date().toISOString().slice(0, 10)) ?? seasonAt('2026-12-01');
       if (s) playSeasonIntro(s);
     }
   });

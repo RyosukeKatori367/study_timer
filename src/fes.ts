@@ -64,7 +64,8 @@ export const FESTS: Fes[] = [
     start: jst(2026, 12, 2),
     end: jst(2026, 12, 16),
     joinUntil: jst(2026, 12, 5),
-    showUntil: jst(2026, 12, 23),
+    // 2026-12-22 16時、ユーザーの指示「フェスタブ無くして」で、結果を出す期間を早めに終えた（前は 12/23 0:00）。報酬はホームのいちばん上から受け取れる
+    showUntil: jst(2026, 12, 22, 12),
     firstDay: '2026-12-02',
     lastDay: '2026-12-15',
     teams: [

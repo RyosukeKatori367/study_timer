@@ -8,8 +8,49 @@ import * as sfx from '../sfx';
 
 const SEEN = 'studytimer:seasonIntro';
 
-/** シーズンの紋章（虚空：欠けた輪、劫灰：舞う灰、プラーナ：立ちのぼる息吹） */
+/** C1S2「霜天黎明のアウローラ」の紋章（霜天：雪の結晶、黎明：地平から昇る朝日、アウローラ：空の光の帯）。2026-12-22 */
+function emblemSoutei(size: number): string {
+  const id = `e${Math.random().toString(36).slice(2, 7)}`;
+  const arm = (deg: number) =>
+    `<g transform="rotate(${deg} 60 46)"><path d="M60 46 V24 M60 31 l-5 -5 M60 31 l5 -5 M60 38 l-4 -4 M60 38 l4 -4"/></g>`;
+  return `<svg class="emblem" viewBox="0 0 120 120" width="${size}" height="${size}" aria-hidden="true">
+    <defs>
+      <linearGradient id="${id}s" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#ff7aa8"/><stop offset=".55" stop-color="#ffc98a"/><stop offset="1" stop-color="#fff4dc"/>
+      </linearGradient>
+      <linearGradient id="${id}a" x1="0" x2="1">
+        <stop offset="0" stop-color="#5ff2d0" stop-opacity="0"/><stop offset=".3" stop-color="#5ff2d0"/><stop offset=".7" stop-color="#8fb8ff"/><stop offset="1" stop-color="#b68cff" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="${id}h" x1="0" x2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+      <clipPath id="${id}c"><rect x="0" y="0" width="120" height="76"/></clipPath>
+    </defs>
+    <g fill="none" stroke="#e6eefc" stroke-linecap="round">
+      <circle cx="60" cy="60" r="50" stroke-width="1.4" stroke-dasharray="268 46" transform="rotate(70 60 60)"/>
+      <circle cx="60" cy="60" r="42" stroke-width=".6" opacity=".5" stroke-dasharray="1.5 5"/>
+    </g>
+    <path d="M14 30 C34 18 50 34 66 24 S96 18 106 28" fill="none" stroke="url(#${id}a)" stroke-width="2.2" opacity=".85"/>
+    <path d="M18 38 C36 28 52 42 68 33 S94 28 102 36" fill="none" stroke="url(#${id}a)" stroke-width="1.2" opacity=".55"/>
+    <circle cx="60" cy="76" r="20" fill="url(#${id}s)" clip-path="url(#${id}c)" opacity=".95"/>
+    <rect x="8" y="75.4" width="104" height="1.2" fill="url(#${id}h)"/>
+    <path d="M30 84 H90 M40 90 H80" stroke="#cfe0ff" stroke-width=".7" opacity=".45" stroke-linecap="round"/>
+    <g fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      ${[0, 60, 120, 180, 240, 300].map(arm).join('')}
+    </g>
+    <polygon points="60,40 65.2,43 65.2,49 60,52 54.8,49 54.8,43" fill="#ffffff" opacity=".9"/>
+    <g fill="#e6eefc">
+      <circle cx="22" cy="52" r="1.1" opacity=".7"/><circle cx="98" cy="50" r="1.3" opacity=".8"/>
+      <circle cx="88" cy="98" r=".9" opacity=".5"/><circle cx="30" cy="100" r="1" opacity=".5"/>
+      <rect x="92" y="62" width="2.6" height="2.6" transform="rotate(45 93.3 63.3)" opacity=".8"/>
+    </g>
+    <path d="M60 4 V14 M60 106 V116" stroke="#e6eefc" stroke-width="1" opacity=".6"/>
+  </svg>`;
+}
+
+/** シーズンの紋章（虚空：欠けた輪、劫灰：舞う灰、プラーナ：立ちのぼる息吹）。見た目 soutei は C1S2 の紋章 */
 export function emblemSvg(size: number, look = ''): string {
+  if (look === 'soutei') return emblemSoutei(size);
   const id = `e${Math.random().toString(36).slice(2, 7)}`;
   const ember = look === 'kuukou' ? ['#fff1e0', '#ffb07a', '#ff5a36'] : ['#ffffff', '#cfe6ff', '#7fb2ff'];
   return `<svg class="emblem" viewBox="0 0 120 120" width="${size}" height="${size}" aria-hidden="true">

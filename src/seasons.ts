@@ -69,6 +69,17 @@ export const SEASONS: Def[] = [
     // いちばん上（1700時間。前は2000時間）の報酬に「C1S1」タグ（ユーザーの指示）
     tiers: TIERS.map((t) => (t.h === 2000 ? { ...t, h: 1700, tag: 'c1s1' } : t)),
   },
+  // 2026-12-22（ユーザーの指示「シーズン2の名前とアイコンも適当に考えといて」）。名前と紋章は Claude が考えた：
+  // 冬（霜天＝霜の降りる冬の空）と、年明け・共通テストに向かう夜明け（黎明）。紋章は雪の結晶と、地平から昇る朝日とオーロラ
+  {
+    chapter: 1,
+    season: 2,
+    start: '2026-12-22',
+    days: 40,
+    title: '霜天黎明のアウローラ',
+    en: 'AURORA OF FROST AND DAWN',
+    look: 'soutei',
+  },
 ];
 
 const DEFAULT_DAYS = 40;
