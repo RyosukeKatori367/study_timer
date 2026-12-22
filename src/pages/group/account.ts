@@ -1,15 +1,38 @@
 // ログイン前の説明・登録・ログイン・プロフィール・パスワードの変更・アカウントの削除の画面。
 
-import { api } from '../../cloud/api';
-import { credentialError } from '../../cloud/account';
-import { BIO_MAX, GOAL_MAX, ICON_IMAGE_MAX, NAME_MAX, PASSWORD_MIN, firstGrapheme, type Icon } from '../../cloud/model';
-import { cropImage } from '../../ui/cropper';
-import { ownedTags } from '../../styles';
-import { TAG_MAX, askTagText, joinTags, splitTag, tagById, tagHtml, tagParts } from '../../tags';
-import { $, html } from '../../ui/dom';
-import { toast } from '../../ui/toast';
-import { pickList } from '../../ui/sheet';
-import { avatar, busy, field, header, hueSlider, type Nav, type Screen } from './ui';
+import { api } from "../../cloud/api";
+import { credentialError } from "../../cloud/account";
+import {
+  BIO_MAX,
+  GOAL_MAX,
+  ICON_IMAGE_MAX,
+  PASSWORD_MIN,
+  firstGrapheme,
+  type Icon,
+} from "../../cloud/model";
+import { cropImage } from "../../ui/cropper";
+import { ownedTags } from "../../styles";
+import {
+  TAG_MAX,
+  askTagText,
+  joinTags,
+  splitTag,
+  tagById,
+  tagHtml,
+  tagParts,
+} from "../../tags";
+import { $, html } from "../../ui/dom";
+import { toast } from "../../ui/toast";
+import { pickList } from "../../ui/sheet";
+import {
+  avatar,
+  busy,
+  field,
+  header,
+  hueSlider,
+  type Nav,
+  type Screen,
+} from "./ui";
 
 /** ① ログインしていないとき */
 export function welcomeScreen(nav: Nav): Screen {
@@ -25,21 +48,22 @@ export function welcomeScreen(nav: Nav): Screen {
       <button type="button" class="btn ghost" data-login>ログイン</button>
       <p class="sns-lead">タイマーと記録は、ログインしなくても今までどおり使えます。ログインすると、記録が自動でバックアップされます</p>
     </div>`);
-  $('[data-signup]', el).onclick = () => nav.push((n) => authScreen(n, 'signup'));
-  $('[data-login]', el).onclick = () => nav.push((n) => authScreen(n, 'login'));
+  $("[data-signup]", el).onclick = () =>
+    nav.push((n) => authScreen(n, "signup"));
+  $("[data-login]", el).onclick = () => nav.push((n) => authScreen(n, "login"));
   return { el };
 }
 
 /** ② 新しく登録／ログイン */
-export function authScreen(nav: Nav, mode: 'signup' | 'login'): Screen {
-  const signup = mode === 'signup';
+export function authScreen(nav: Nav, mode: "signup" | "login"): Screen {
+  const signup = mode === "signup";
   const el = html(`
     <form class="sns" novalidate>
-      ${header(signup ? '新しく登録' : 'ログイン', { back: true })}
-      ${field('メールアドレス', '<input class="input" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">')}
+      ${header(signup ? "新しく登録" : "ログイン", { back: true })}
+      ${field("メールアドレス", '<input class="input" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">')}
       ${field(
-        signup ? `パスワード（${PASSWORD_MIN}文字以上）` : 'パスワード',
-        `<input class="input" type="password" name="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="${PASSWORD_MIN}">`,
+        signup ? `パスワード（${PASSWORD_MIN}文字以上）` : "パスワード",
+        `<input class="input" type="password" name="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="${PASSWORD_MIN}">`,
       )}
       ${
         signup
@@ -47,10 +71,10 @@ export function authScreen(nav: Nav, mode: 'signup' | 'login'): Screen {
                <span class="box" aria-hidden="true">✓</span>
                <span><span class="link" data-privacy>データの扱い</span>を読んで、同意します</span>
              </button>`
-          : ''
+          : ""
       }
-      <button type="submit" class="btn primary">${signup ? '登録する' : 'ログイン'}</button>
-      ${signup ? '' : '<button type="button" class="sns-lead link" data-reset>パスワードを忘れた</button>'}
+      <button type="submit" class="btn primary">${signup ? "登録する" : "ログイン"}</button>
+      ${signup ? "" : '<button type="button" class="sns-lead link" data-reset>パスワードを忘れた</button>'}
       <p class="sns-lead">${
         signup
           ? 'すでにアカウントがある → <button type="button" class="link" data-switch>ログイン</button>'
@@ -61,34 +85,45 @@ export function authScreen(nav: Nav, mode: 'signup' | 'login'): Screen {
 
   const email = $<HTMLInputElement>('[name="email"]', el);
   const password = $<HTMLInputElement>('[name="password"]', el);
-  const agree = el.querySelector<HTMLElement>('[data-agree]');
+  const agree = el.querySelector<HTMLElement>("[data-agree]");
   if (agree) {
     agree.onclick = (e) => {
-      if ((e.target as HTMLElement).closest('[data-privacy]')) return nav.push(privacyScreen);
-      agree.setAttribute('aria-checked', String(agree.getAttribute('aria-checked') !== 'true'));
+      if ((e.target as HTMLElement).closest("[data-privacy]"))
+        return nav.push(privacyScreen);
+      agree.setAttribute(
+        "aria-checked",
+        String(agree.getAttribute("aria-checked") !== "true"),
+      );
     };
   }
-  $('[data-switch]', el).onclick = () => nav.replace((n) => authScreen(n, signup ? 'login' : 'signup'));
-  el.querySelector<HTMLElement>('[data-reset]')?.addEventListener('click', async () => {
-    if (!email.value.trim()) return toast('メールアドレスを入れてください');
-    await busy($('[data-reset]', el), () => api.sendReset(email.value));
-    toast('パスワードを決め直すメールを送りました');
-  });
+  $("[data-switch]", el).onclick = () =>
+    nav.replace((n) => authScreen(n, signup ? "login" : "signup"));
+  el.querySelector<HTMLElement>("[data-reset]")?.addEventListener(
+    "click",
+    async () => {
+      if (!email.value.trim()) return toast("メールアドレスを入れてください");
+      await busy($("[data-reset]", el), () => api.sendReset(email.value));
+      toast("パスワードを決め直すメールを送りました");
+    },
+  );
 
   el.onsubmit = async (e) => {
     e.preventDefault();
     if (signup) {
       const err = credentialError(email.value, password.value);
       if (err) return toast(err);
-      if (agree?.getAttribute('aria-checked') !== 'true') return toast('データの扱いに同意してください');
+      if (agree?.getAttribute("aria-checked") !== "true")
+        return toast("データの扱いに同意してください");
     } else if (!email.value.trim() || !password.value) {
-      return toast('メールアドレスとパスワードを入れてください');
+      return toast("メールアドレスとパスワードを入れてください");
     }
     const ok = await busy($('[type="submit"]', el), () =>
-      signup ? api.signUp(email.value, password.value) : api.signIn(email.value, password.value),
+      signup
+        ? api.signUp(email.value, password.value)
+        : api.signIn(email.value, password.value),
     );
     // ログインできたら、グループタブが最初の画面から作り直す（USER_CHANGE）
-    if (ok && signup) toast('登録しました。プロフィールを作りましょう');
+    if (ok && signup) toast("登録しました。プロフィールを作りましょう");
   };
   return { el };
 }
@@ -97,7 +132,7 @@ export function authScreen(nav: Nav, mode: 'signup' | 'login'): Screen {
 export function privacyScreen(): Screen {
   const el = html(`
     <div class="sns">
-      ${header('データの扱い', { back: true })}
+      ${header("データの扱い", { back: true })}
       <div class="prose">
         <p>グミ勉は個人が作っている勉強用のアプリです。グループ機能のために、次のものを Google の Firebase に保存します。</p>
         <h3>保存するもの</h3>
@@ -132,45 +167,47 @@ export function privacyScreen(): Screen {
 /** ③ プロフィール。setup なら登録の直後（戻れず、ボタンは「はじめる」） */
 export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
   const p = (api.cachedProfile() ?? (await api.getProfile())) || null;
-  let icon: Icon = p?.icon ? { ...p.icon } : { c: '', h: Math.floor(Math.random() * 360) };
+  let icon: Icon = p?.icon
+    ? { ...p.icon }
+    : { c: "", h: Math.floor(Math.random() * 360) };
   const el = html(`
     <form class="sns" novalidate>
-      ${setup ? '<h1>プロフィール</h1>' : header('プロフィール', { back: true })}
+      ${setup ? "<h1>プロフィール</h1>" : header("プロフィール", { back: true })}
       <div class="profile-preview" data-preview></div>
       <div class="char-row">
-        ${field('アイコンの文字', `<input class="input" name="char" maxlength="8" placeholder="🙂" autocomplete="off">`)}
+        ${field("アイコンの文字", `<input class="input" name="char" maxlength="8" placeholder="🙂" autocomplete="off">`)}
         <div class="btn-row" style="grid-template-columns:1fr">
           <button type="button" class="btn dark small" data-image>画像を選ぶ</button>
         </div>
       </div>
       <input type="file" accept="image/*" hidden>
-      ${field('アイコンの色', '<span data-hue></span>')}
-      ${field(`表示名（グループの人に見える・${NAME_MAX}文字まで）`, `<input class="input" name="name" autocomplete="nickname" placeholder="そら">`)}
+      ${field("アイコンの色", "<span data-hue></span>")}
+      ${field("表示名（グループの人に見える）", `<input class="input" name="name" autocomplete="nickname" placeholder="そら">`)}
       ${field(`ひとこと（グループの人に見える・なくてもいい・${BIO_MAX}文字まで）`, `<input class="input" name="bio" autocomplete="off" placeholder="物理がんばる">`)}
       ${field(`志望大学（グループの人に見える・なくてもいい・${GOAL_MAX}文字まで）`, `<input class="input" name="goal" autocomplete="off" placeholder="東京科学大学">`)}
       <div class="field"><span class="field-label">タグ（名前の横に出る）</span><div class="chip-row" data-tags></div></div>
-      <button type="submit" class="btn primary">${setup ? 'はじめる' : '保存'}</button>
-      ${setup ? '<p class="sns-lead">あとから設定のアカウントで変えられます</p>' : ''}
+      <button type="submit" class="btn primary">${setup ? "はじめる" : "保存"}</button>
+      ${setup ? '<p class="sns-lead">あとから設定のアカウントで変えられます</p>' : ""}
     </form>`) as HTMLFormElement;
 
   const char = $<HTMLInputElement>('[name="char"]', el);
   const name = $<HTMLInputElement>('[name="name"]', el);
   const bio = $<HTMLInputElement>('[name="bio"]', el);
   const goal = $<HTMLInputElement>('[name="goal"]', el);
-  const imageBtn = $('[data-image]', el);
+  const imageBtn = $("[data-image]", el);
   const file = $<HTMLInputElement>('input[type="file"]', el);
-  const hue = hueSlider(icon.h, 'アイコンの色');
-  $('[data-hue]', el).replaceWith(hue);
+  const hue = hueSlider(icon.h, "アイコンの色");
+  $("[data-hue]", el).replaceWith(hue);
   char.value = icon.c;
-  name.value = p?.name ?? '';
-  bio.value = p?.bio ?? '';
-  goal.value = p?.goal ?? '';
+  name.value = p?.name ?? "";
+  bio.value = p?.bio ?? "";
+  goal.value = p?.goal ?? "";
 
   const render = () => {
-    const c = firstGrapheme(char.value) || firstGrapheme(name.value) || '?';
+    const c = firstGrapheme(char.value) || firstGrapheme(name.value) || "?";
     icon = { ...icon, c, h: Number(hue.value) };
-    $('[data-preview]', el).innerHTML = avatar(icon, 96);
-    imageBtn.textContent = icon.img ? '画像をやめる' : '画像を選ぶ';
+    $("[data-preview]", el).innerHTML = avatar(icon, 96);
+    imageBtn.textContent = icon.img ? "画像をやめる" : "画像を選ぶ";
     hue.disabled = !!icon.img;
     char.disabled = !!icon.img;
   };
@@ -187,26 +224,31 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
   };
   file.onchange = async () => {
     const f = file.files?.[0];
-    file.value = '';
+    file.value = "";
     if (!f) return;
     try {
-      const url = await cropImage(f, { size: 128, round: true, maxLength: ICON_IMAGE_MAX });
+      const url = await cropImage(f, {
+        size: 128,
+        round: true,
+        maxLength: ICON_IMAGE_MAX,
+      });
       if (!url) return;
       icon.img = url;
       render();
     } catch (e) {
-      toast(e instanceof Error ? e.message : '画像を読み込めませんでした');
+      toast(e instanceof Error ? e.message : "画像を読み込めませんでした");
     }
   };
   render();
 
   // タグ：持っているものから3つまで選ぶ（なしも選べる）
   const owned = ownedTags(api.user()?.uid);
-  let tag = p?.tag ?? (owned.includes('dev') ? 'dev' : 'none');
+  let tag = p?.tag ?? (owned.includes("dev") ? "dev" : "none");
   const renderTags = () => {
-    const box = $('[data-tags]', el);
+    const box = $("[data-tags]", el);
     if (owned.length === 0) {
-      box.innerHTML = '<span class="sns-note" style="margin:0">まだ持っていません。グミガチャなどで手に入ります</span>';
+      box.innerHTML =
+        '<span class="sns-note" style="margin:0">まだ持っていません。グミガチャなどで手に入ります</span>';
       return;
     }
     const parts = tagParts(tag);
@@ -219,19 +261,27 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
         return `<button type="button" class="chip chip-tag" data-tag="${id}" aria-pressed="${!!cur}">${tagHtml(cur ? (tagById(cur) ?? t) : t)}</button>`;
       }),
       `<span class="sns-note tag-count" style="margin:0">${parts.length}/${TAG_MAX}</span>`,
-    ].join('');
-    box.querySelectorAll<HTMLElement>('[data-tag]').forEach((b) => {
+    ].join("");
+    box.querySelectorAll<HTMLElement>("[data-tag]").forEach((b) => {
       b.onclick = async () => {
         const id = b.dataset.tag!;
-        if (id === 'none') {
-          tag = 'none';
+        if (id === "none") {
+          tag = "none";
           return renderTags();
         }
         const cur = partOf(id);
         if (cur) {
           // 付けているものは外す（文字を足せるタグは、文字を変えるか聞く）
           if (tagById(id)?.custom) {
-            const k = await pickList(tagById(cur)?.name ?? '', [{ label: tagById(id)?.customAt === undefined ? '後ろの文字を変える' : '〇〇の文字を変える' }, { label: 'タグを外す', danger: true }]);
+            const k = await pickList(tagById(cur)?.name ?? "", [
+              {
+                label:
+                  tagById(id)?.customAt === undefined
+                    ? "後ろの文字を変える"
+                    : "〇〇の文字を変える",
+              },
+              { label: "タグを外す", danger: true },
+            ]);
             if (k === null) return;
             if (k === 0) {
               const v = await askTagText(id, splitTag(cur)[1]);
@@ -243,8 +293,11 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
           tag = joinTags(parts.filter((x) => x !== cur));
           return renderTags();
         }
-        if (parts.length >= TAG_MAX) return toast(`タグは${TAG_MAX}つまでです。付けているものを押して外してください`);
-        const v = tagById(id)?.custom ? await askTagText(id, '') : id;
+        if (parts.length >= TAG_MAX)
+          return toast(
+            `タグは${TAG_MAX}つまでです。付けているものを押して外してください`,
+          );
+        const v = tagById(id)?.custom ? await askTagText(id, "") : id;
         if (v === null) return;
         tag = joinTags([...parts, v]);
         renderTags();
@@ -261,14 +314,17 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
         name: name.value,
         bio: bio.value,
         goal: goal.value,
-        icon: { ...icon, c: firstGrapheme(char.value) || firstGrapheme(name.value) },
+        icon: {
+          ...icon,
+          c: firstGrapheme(char.value) || firstGrapheme(name.value),
+        },
         tag,
       }),
     );
     if (!ok) return;
     if (setup) nav.home();
     else {
-      toast('保存しました');
+      toast("保存しました");
       nav.back();
     }
   };
@@ -279,8 +335,8 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
 export function passwordScreen(nav: Nav): Screen {
   const el = html(`
     <form class="sns" novalidate>
-      ${header('パスワードを変える', { back: true })}
-      ${field('今のパスワード', '<input class="input" type="password" name="current" autocomplete="current-password">')}
+      ${header("パスワードを変える", { back: true })}
+      ${field("今のパスワード", '<input class="input" type="password" name="current" autocomplete="current-password">')}
       ${field(`新しいパスワード（${PASSWORD_MIN}文字以上）`, '<input class="input" type="password" name="next" autocomplete="new-password">')}
       <button type="submit" class="btn primary">変える</button>
       <p class="sns-lead">変えると、ほかの端末ではもう一度ログインが必要になります</p>
@@ -289,8 +345,12 @@ export function passwordScreen(nav: Nav): Screen {
     e.preventDefault();
     const current = $<HTMLInputElement>('[name="current"]', el).value;
     const next = $<HTMLInputElement>('[name="next"]', el).value;
-    if (await busy($('[type="submit"]', el), () => api.changePassword(current, next))) {
-      toast('パスワードを変えました');
+    if (
+      await busy($('[type="submit"]', el), () =>
+        api.changePassword(current, next),
+      )
+    ) {
+      toast("パスワードを変えました");
       nav.back();
     }
   };
@@ -301,7 +361,7 @@ export function passwordScreen(nav: Nav): Screen {
 export function deleteScreen(nav: Nav): Screen {
   const el = html(`
     <form class="sns" novalidate>
-      ${header('アカウントを削除', { back: true })}
+      ${header("アカウントを削除", { back: true })}
       <div class="prose">
         <p>次のものが消えます。元に戻せません。</p>
         <ul>
@@ -312,16 +372,16 @@ export function deleteScreen(nav: Nav): Screen {
         </ul>
         <p>この端末の記録は消えず、ログインしなくても今までどおり使えます。作成者のグループは、ほかのメンバーに作成者を渡します。</p>
       </div>
-      ${field('確認のため、パスワード', '<input class="input" type="password" name="password" autocomplete="current-password">')}
+      ${field("確認のため、パスワード", '<input class="input" type="password" name="password" autocomplete="current-password">')}
       <button type="submit" class="btn primary" style="background:var(--red);color:#fff">削除する</button>
     </form>`) as HTMLFormElement;
   el.onsubmit = async (e) => {
     e.preventDefault();
     const pw = $<HTMLInputElement>('[name="password"]', el).value;
-    if (!pw) return toast('パスワードを入れてください');
-    if (!confirm('アカウントを削除します。よろしいですか？')) return;
+    if (!pw) return toast("パスワードを入れてください");
+    if (!confirm("アカウントを削除します。よろしいですか？")) return;
     if (await busy($('[type="submit"]', el), () => api.deleteAccount(pw))) {
-      toast('アカウントを削除しました');
+      toast("アカウントを削除しました");
       nav.home();
     }
   };

@@ -57,7 +57,8 @@ service cloud.firestore {
     /** 書き換えたフィールド */
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
-    function validName(s) { return s is string && s.size() >= 1 && s.size() <= 40; }
+    // 表示名：2026-12-23 にユーザーの指示で文字数制限を撤廃（1000 は保存できる大きさを守るためだけ。model.ts の NAME_MAX）
+    function validName(s) { return s is string && s.size() >= 1 && s.size() <= 1000; }
     function validHue(h) { return h is int && h >= 0 && h < 360; }
     function validCode(c) { return c is string && c.matches('^[A-HJKMNP-Z2-9]{8}$'); }
     /** 日ごとの勉強時間 { '2026-11-27': ms }（直近14日） */
