@@ -45,8 +45,12 @@ const OLD_STUDY_BONUS = 30;
 const isKakera = (k: string): boolean =>
   k.startsWith("c:") || k.startsWith("C:");
 const isMark = (k: string): boolean => k.startsWith("h:");
-/** ガチャの履歴のしるし（d: 出たもの・b: バナー。shop.ts の logDraws）。グミの履歴には出さない */
-const isLog = (k: string): boolean => k.startsWith("d:") || k.startsWith("b:");
+/** ガチャの履歴のしるし（d:<ガチャの id>:<何番目>:<n か d、天井なら p も>:<アイテム>・b:<ガチャの id>:<バナー>。shop.ts の logDraws）。
+ *  グミの履歴には出さない。今日のクエスト d:<日付>:<id> と開店記念 b:open も同じ文字で始まるので、形で見分ける
+ *  （2026-12-25：見分けていなかったので、クエストを受け取った人はストアを作るところで止まり、アプリ全体が動かなくなった） */
+const isPull = (k: string): boolean => /^d:[^:]+:\d+:[nd]p?:./.test(k);
+const isBannerLog = (k: string): boolean => /^b:[^:]+:./.test(k);
+const isLog = (k: string): boolean => isPull(k) || isBannerLog(k);
 
 export const balance = (): number =>
   Object.entries(settings.gumi).reduce(
@@ -354,6 +358,10 @@ export interface GachaDraw {
   pulls: GachaPull[] | null;
 }
 
+/** ガチャを引いたことがあるか（ストアに履歴の入口を出すか） */
+export const hasDraws = (): boolean =>
+  Object.keys(settings.gumi).some((k) => /^[gGkK]:/.test(k));
+
 /** ガチャの履歴（新しい順） */
 export function gachaLog(): GachaDraw[] {
   const draws = new Map<string, GachaDraw>();
@@ -372,7 +380,7 @@ export function gachaLog(): GachaDraw[] {
         cost: -v,
         pulls: null,
       });
-    } else if (k.startsWith("d:")) {
+    } else if (isPull(k)) {
       const [, id, i, flag, ...rest] = k.split(":");
       const list = pulls.get(id) ?? [];
       list.push({
@@ -382,7 +390,7 @@ export function gachaLog(): GachaDraw[] {
         pity: flag.includes("p"),
       });
       pulls.set(id, list);
-    } else if (k.startsWith("b:")) {
+    } else if (isBannerLog(k)) {
       const [, id, ...rest] = k.split(":");
       banners.set(id, rest.join(":"));
     }

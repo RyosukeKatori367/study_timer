@@ -9,7 +9,7 @@ import { eqHtml, jacketHtml, openMusic } from "./music";
 import { hasNamePerk, myNameStyle } from "../namestyle";
 import { openNameStyle } from "./namestyle";
 import { api } from "../cloud/api";
-import { GUMI_CHANGE, balance, fmtGumi, gachaLog, kakera } from "../gumi";
+import { GUMI_CHANGE, balance, fmtGumi, hasDraws, kakera } from "../gumi";
 import { settings } from "../store";
 import {
   EXCHANGE_PRICE,
@@ -88,7 +88,7 @@ function paintShop(el: HTMLElement): void {
       }
     </section>
     <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績でたまります。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>
-    ${gachaLog().length ? '<button type="button" class="gacha-rates shop-ghist" data-ghist>前に引いたガチャの履歴 ›</button>' : ""}`;
+    ${hasDraws() ? '<button type="button" class="gacha-rates shop-ghist" data-ghist>前に引いたガチャの履歴 ›</button>' : ""}`;
   paintPatterns(el, currentTheme().light);
   el.querySelector<HTMLElement>("[data-ghist]")?.addEventListener("click", openGachaHistory);
   el.querySelectorAll<HTMLElement>("[data-r]").forEach((b) => {

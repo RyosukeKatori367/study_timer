@@ -5,6 +5,7 @@ import {
   claimLogin,
   earn,
   gachaLog,
+  hasDraws,
   history,
   kakera,
   loginStatus,
@@ -190,6 +191,26 @@ describe("天井とかけら（2026-12-01）", () => {
     expect(history().some((h) => JSON.stringify(h).includes("d:"))).toBe(false);
     expect(history()).toHaveLength(
       Object.keys(settings.gumi).filter((k) => !/^(d|b|h|c|C):/.test(k)).length,
+    );
+  });
+  it("ガチャの履歴：今日のクエスト（d:日付:id）と開店記念（b:open）は、同じ文字で始まってもガチャではない", () => {
+    settings.gumi = {
+      "b:open": 300,
+      "l:2026-12-24": 120,
+      "d:2026-12-24:study1": 30,
+      "D:2026-12-24": 60,
+      "a:big": 10_000,
+    };
+    settings.unlocked = [];
+    expect(hasDraws()).toBe(false);
+    expect(gachaLog()).toEqual([]);
+    const ten = drawGacha(10, () => 0)!;
+    expect(hasDraws()).toBe(true);
+    expect(gachaLog()).toHaveLength(1);
+    expect(gachaLog()[0].pulls).toHaveLength(ten.length);
+    // グミの履歴には、クエストと開店記念が出て、ガチャの中身のしるしは出ない
+    expect(history()).toHaveLength(
+      5 + Object.keys(settings.gumi).filter((k) => /^[Gr]:/.test(k)).length,
     );
   });
 });

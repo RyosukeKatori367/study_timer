@@ -117,18 +117,30 @@ $('.login-btn').onclick = () => openPresents();
 document.addEventListener(SESSIONS_CHANGE, refreshAll);
 document.addEventListener('post:failed', (e) => toast((e as CustomEvent<string>).detail));
 
+/**
+ * ページを1つ用意する。そのページで失敗しても、ほかのページとタイマーは動くようにする
+ * （2026-12-25：ストアの用意で止まって、アプリ全体が何も反応しなくなったことがある）
+ */
+function setup(name: string, run: () => void): void {
+  try {
+    run();
+  } catch (e) {
+    console.error(`${name}を用意できませんでした`, e);
+  }
+}
+
 const openLogin = () => openGroupScreen((n) => authScreen(n, 'login'));
 const settingsView = $('.view[data-view="settings"]');
-initSettingsPage(settingsView, refreshAll);
+setup('設定', () => initSettingsPage(settingsView, refreshAll));
 settingsView.prepend(html('<button type="button" class="view-back" aria-label="戻る">‹</button>'));
 // 設定の戻る先（マイページから開いたらマイページ、左上のメニューから開いたら元のタブ）
 let settingsBack: ViewName = 'my';
 $('.view-back', settingsView).onclick = () => showView(settingsBack);
-initStylePage($('.view[data-view="style"]'));
-initStorePage($('.view[data-view="store"]'), () => showView(lastTab));
-initRankPage($('.view[data-view="rank"]'), openLogin);
-initRunCfgPage($('.view[data-view="runcfg"]'), () => showView(runCfgFrom()));
-initEventPage($('.view[data-view="event"]'), openLogin);
+setup('スタイル', () => initStylePage($('.view[data-view="style"]')));
+setup('ストア', () => initStorePage($('.view[data-view="store"]'), () => showView(lastTab)));
+setup('ランク', () => initRankPage($('.view[data-view="rank"]'), openLogin));
+setup('計測画面の設定', () => initRunCfgPage($('.view[data-view="runcfg"]'), () => showView(runCfgFrom())));
+setup('ホーム', () => initEventPage($('.view[data-view="event"]'), openLogin));
 // フェス：いちばん上を流れる帯と、下のメニューのホームを「フェス」に（1分ごとに見直す）
 applyFesChrome();
 setInterval(() => {
