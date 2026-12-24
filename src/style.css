@@ -17012,3 +17012,22 @@ nav.pill-sweep button.pill-near .ni-line {
   color: var(--muted);
   font-size: 11px;
 }
+
+/* ---------- 新デザイン（src/neo。2026-12-25） ----------
+   待っているあいだも、出しているあいだも、旧デザインの画面は見せない。見た目そのものは src/neo/neo.css */
+html[data-design='new'] body {
+  background: #111816;
+}
+html[data-design='new'] :is(#chrome, #bgfx) {
+  display: none;
+}
+html[data-design='new'] #app {
+  background: none !important;
+}
+html[data-design='new'] :is(#app > .views, #run, #run *) {
+  visibility: hidden !important;
+}
+.mn-design .mn-icon {
+  color: #9fe3d2;
+}
+

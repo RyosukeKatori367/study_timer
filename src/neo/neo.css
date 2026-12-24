@@ -1,0 +1,1579 @@
+/* 新デザイン（src/neo）。いまのアプリの style.css とぶつからないように、クラスと変数には n- を付ける。
+   色（--n-bg など）は src/neo/world.ts の paint() が、選んだ色あいから作って html に入れる */
+
+/* ---- 出しているあいだの、いまのアプリの枠 ---- */
+html[data-design='new'] body {
+  /* いまのアプリの画面（グループ・ストア・設定・シートなど）も、同じ色にそろえる */
+  --bg: var(--n-bg, #111816);
+  --card: color-mix(in srgb, var(--n-glass, #bcd) 21%, var(--n-bg, #111816));
+  --line: color-mix(in srgb, var(--n-sub, #9ab) 42%, transparent);
+  --muted: var(--n-sub, #9ab);
+  --light: var(--n-pad, #eee);
+  --accent-strong: var(--n-ink, #fff);
+  --start-bg: var(--n-pad, #eee);
+  --start-ink: var(--n-arrow, #111);
+  --ring-color: var(--n-ink, #fff);
+  --n-gl: color-mix(in srgb, var(--n-glass) 9%, transparent);
+  --n-gl2: color-mix(in srgb, var(--n-glass) 16%, transparent);
+  --n-rim: color-mix(in srgb, #fff 22%, transparent);
+  --n-edge: inset 0 1px 0 color-mix(in srgb, #fff 20%, transparent), inset 0 0 0 1px color-mix(in srgb, #fff 8%, transparent);
+  background: var(--n-bg, #111816);
+}
+/* 旧デザインの枠（下のメニュー・模様・計測画面）は style.css で見えなくしてある。計測の中身は #run のまま動いている。
+   #app は、シート・お知らせ・全画面の入力だけを、新デザインの手前に出す透明な枠になる */
+html[data-design='new'] #app {
+  pointer-events: none;
+}
+/* #toast は、出ているあいだだけ押せる（style.css のまま。ここで auto にすると、消えたお知らせのボタンが押せてしまう） */
+html[data-design='new'] #app > :not(.views, #run, #toast) {
+  pointer-events: auto;
+}
+
+/* ---- 土台 ---- */
+#neo {
+  --n-jp: -apple-system, 'SF Pro Text', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Noto Sans CJK JP', system-ui, sans-serif;
+  --n-st: env(safe-area-inset-top, 0px);
+  --n-sb: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--n-bg);
+  color: var(--n-ink);
+  font: 16px/1.45 var(--n-jp);
+}
+/* いまのアプリの画面には、いまのアプリの文字の設定を */
+#neo :is(.n-old, .n-host) {
+  color: #fff;
+  font:
+    16px/normal -apple-system,
+    BlinkMacSystemFont,
+    'Hiragino Sans',
+    'Noto Sans JP',
+    Inter,
+    system-ui,
+    sans-serif;
+}
+:where(#neo *:not(.n-old *, .n-host *)) {
+  min-width: 0;
+}
+#neo :is([class^='n-'], [role='slider']):focus-visible {
+  outline: 2px solid var(--n-ink);
+  outline-offset: 3px;
+}
+.n-world,
+.n-layer,
+.n-menu {
+  position: fixed;
+  inset: 0;
+}
+.n-probe {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  padding: var(--n-st) 0 var(--n-sb);
+}
+.n-world {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.n-layer,
+.n-menu {
+  pointer-events: none;
+}
+.n-layer {
+  z-index: 3;
+}
+.n-menu {
+  z-index: 4;
+  touch-action: none;
+}
+.n-menu:not([style*='none']) {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-neo-move]) :where(#neo, #neo *) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 玉（React Bits の Sling Button の見た目） */
+.n-pk {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+}
+.n-pk-well {
+  fill: url(#n-wg);
+  stroke: color-mix(in srgb, var(--n-sub) 34%, transparent);
+  stroke-width: 1;
+}
+.n-pk-well2 {
+  fill: none;
+  stroke: var(--n-band);
+  stroke-width: 1.6;
+}
+.n-pk-band,
+.n-pk-hot {
+  fill: none;
+  stroke-linecap: round;
+  stroke: var(--n-band);
+}
+.n-pk-hot {
+  stroke: var(--n-pad);
+}
+.n-pk-arc {
+  fill: none;
+  stroke: var(--n-pad);
+  stroke-linecap: round;
+}
+.n-pk-guide circle {
+  fill: var(--n-sub);
+}
+.n-pk-guide {
+  opacity: 0;
+}
+.n-pad {
+  position: fixed;
+  left: -80px;
+  top: -80px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  z-index: 6;
+  background: var(--n-pad);
+  color: var(--n-arrow);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  box-shadow:
+    0 1px 0 #fff inset,
+    0 10px 40px rgb(0 0 0 / 0.28);
+  will-change: transform;
+}
+.n-pad::before {
+  content: '';
+  position: absolute;
+  inset: -26px;
+  border-radius: 50%;
+}
+.n-pad:focus-visible {
+  outline-width: 5px;
+  outline-offset: 12px;
+}
+.n-pk-icon {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.n-pk-icon svg {
+  animation: n-pkin 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+@keyframes n-pkin {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+/* 行き先 */
+.n-aims {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.n-aims div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: var(--n-ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+.n-aims .n-on {
+  font-weight: 700;
+}
+/* 部品 */
+.n-item,
+.n-pick,
+.n-mi {
+  pointer-events: auto;
+}
+.n-item {
+  position: absolute;
+  display: block;
+  color: var(--n-ink);
+  font-weight: 600;
+  touch-action: manipulation;
+  will-change: transform, opacity;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+.n-item .n-fit {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+.n-item.n-look2 {
+  background: var(--n-pad);
+  color: var(--n-arrow);
+}
+.n-item.n-look2 * {
+  --n-ink: var(--n-arrow);
+}
+.n-dot {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  min-width: 9px;
+  min-height: 9px;
+  border-radius: 0.2em;
+  flex: none;
+}
+.n-mat .n-fit {
+  padding: 0 1.1em;
+}
+.n-mat span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.n-digits {
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.n-dg {
+  position: relative;
+  display: inline-block;
+}
+.n-dg[data-len='7'] {
+  font-size: 0.74em;
+}
+.n-dg[data-len='8'],
+.n-dg[data-len='9'] {
+  font-size: 0.62em;
+}
+.n-dg .n-cs {
+  position: absolute;
+  left: 100%;
+  bottom: 0.1em;
+  font-size: 0.36em;
+  letter-spacing: 0;
+  color: var(--n-sub);
+}
+.n-subt {
+  color: var(--n-sub);
+  font-weight: 600;
+}
+.n-ruler {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.n-ruler canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.n-ruler b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+}
+/* いまの場所（上）と、1つ戻る（玉の下） */
+.n-where {
+  position: fixed;
+  left: 50%;
+  top: calc(12px + var(--n-st));
+  z-index: 4;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--n-ink);
+  transform: translate(-50%, -8px);
+  opacity: 0;
+  transition:
+    opacity 0.16s,
+    transform 0.2s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.n-where.n-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.n-where b {
+  font-size: 18px;
+  font-weight: 700;
+}
+.n-where circle {
+  fill: var(--n-sub);
+  opacity: 0.55;
+}
+.n-where .n-me {
+  fill: var(--n-ink);
+  opacity: 1;
+}
+.n-where .n-hm {
+  fill: none;
+  stroke: var(--n-sub);
+  stroke-width: 1.6;
+  opacity: 1;
+}
+.n-where path {
+  stroke: var(--n-sub);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.n-low {
+  position: fixed;
+  z-index: 5;
+  transform: translate(-50%, 0);
+  height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--n-sub);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s;
+}
+.n-low.n-show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.n-low.n-on {
+  color: var(--n-ink);
+  font-weight: 700;
+}
+.n-low[aria-hidden='true'] {
+  pointer-events: none;
+}
+.n-aims .n-hi {
+  transform: translate(-50%, 0);
+}
+.n-warn {
+  color: var(--n-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.n-mat .n-fit > svg {
+  flex: none;
+  opacity: 0.8;
+}
+/* 日付の帯 */
+.n-dr {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+  overscroll-behavior-x: contain;
+}
+.n-dr::-webkit-scrollbar {
+  display: none;
+}
+.n-dr button {
+  flex: none;
+  min-width: 58px;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 22px;
+  font-size: inherit;
+  font-weight: 700;
+  color: var(--n-ink);
+  background: color-mix(in srgb, var(--n-ink) 9%, transparent);
+}
+.n-dr small {
+  font-size: 13px;
+  font-weight: 600;
+  margin-left: 3px;
+  color: var(--n-sub);
+}
+.n-dr [aria-pressed='true'] {
+  background: var(--n-pad);
+  color: var(--n-arrow);
+}
+.n-dr [aria-pressed='true'] small {
+  color: inherit;
+}
+/* 教材えらび：ボタンがその場で広がった一覧 */
+.n-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.n-pick.n-on {
+  pointer-events: auto;
+}
+.n-pickp {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 6px;
+  transform: translate(-50%, -50%);
+}
+.n-ptabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.n-ptabs button {
+  height: 46px;
+  border-radius: 23px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--n-ink);
+  white-space: nowrap;
+}
+.n-ptabs [aria-pressed='true'] {
+  background: var(--n-pad);
+  color: var(--n-arrow);
+}
+.n-plist {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  display: grid;
+  align-content: start;
+}
+.n-plist::-webkit-scrollbar {
+  display: none;
+}
+.n-pr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 50px;
+  padding: 0 10px;
+  border-radius: 16px;
+  text-align: left;
+  font-size: 18px;
+  font-weight: 700;
+}
+.n-pr .n-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+}
+.n-pr span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.n-pr em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n-sub);
+  white-space: nowrap;
+}
+.n-pr[aria-pressed='true'] em {
+  color: var(--n-ink);
+}
+.n-pr[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--n-ink) 13%, transparent);
+}
+/* メニュー */
+.n-mi {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 24px;
+  color: var(--n-ink);
+  font-weight: 600;
+  font-size: 15px;
+  touch-action: none;
+}
+.n-mi .n-mlb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.n-mi .n-mlb {
+  flex-direction: column;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+/* ---- ページ ---- */
+.n-page {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.97);
+  transition:
+    opacity 0.12s,
+    transform 0.16s;
+}
+.n-page.n-on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  animation: n-pagein 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes n-pagein {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+.n-scroll {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--n-pane) 82%, transparent);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.n-scroll::-webkit-scrollbar {
+  display: none;
+}
+.n-in {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(18px + var(--n-st)) 16px calc(116px + var(--n-sb));
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.n-page .n-in {
+  padding-top: calc(78px + var(--n-st));
+}
+.n-bar {
+  position: absolute;
+  left: 50%;
+  top: calc(12px + var(--n-st));
+  transform: translateX(-50%);
+  width: min(100vw, 520px);
+  height: 52px;
+  padding: 0 12px;
+  z-index: 2;
+}
+.n-barin {
+  position: absolute;
+  inset: 0 12px;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 4px;
+}
+.n-back {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+}
+.n-ttl {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.n-ttl small {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n-ink);
+}
+.n-card {
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--n-gl);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--n-rim) 90%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--n-rim) 36%, transparent),
+    0 10px 30px rgb(0 0 0/0.12);
+}
+.n-lab {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--n-sub);
+}
+.n-note {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n-sub);
+}
+.n-big {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.n-big small {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 1px;
+}
+.n-barr {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: 100%;
+  padding: 0;
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--n-ink) 16%, transparent);
+  overflow: hidden;
+  margin-top: 6px;
+  z-index: 0;
+}
+.n-barr i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--n-ink);
+}
+.n-cr {
+  gap: 0 !important;
+}
+.n-cr .carousel-card,
+.n-swap .card-swap-card {
+  background: color-mix(in srgb, var(--n-glass) 25%, var(--n-bg)) !important;
+  color: var(--n-ink) !important;
+  box-shadow:
+    inset 0 1px 0 var(--n-rim),
+    inset 0 0 0 1px color-mix(in srgb, var(--n-rim) 45%, transparent) !important;
+}
+.n-cr .carousel-card-rim,
+.n-swap .card-swap-card-rim {
+  display: none;
+}
+.n-in > .n-cr {
+  margin: 0 -16px;
+  max-width: none;
+}
+.n-cc > * {
+  flex: none;
+}
+.n-cc {
+  height: 100%;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+.n-cc .n-big {
+  font-size: 32px;
+}
+.n-cc .n-big small {
+  font-size: 17px;
+}
+.n-dots {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 28px;
+  margin-top: 4px;
+}
+.n-dots i {
+  flex: 1;
+  max-width: 12px;
+  border-radius: 4px;
+  background: var(--n-ink);
+}
+.n-dh {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.n-dh b {
+  font-size: 17px;
+}
+.n-flow {
+  margin: 0 -16px;
+}
+.n-flow .flowing-menu__label {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.n-flow .flowing-menu__meta,
+.n-flow .flowing-menu__index {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 1;
+  color: var(--n-sub);
+}
+.n-flow .flowing-menu__part-text {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.n-flow .flowing-menu__item[data-dimmed] .flowing-menu__link {
+  opacity: 0.5;
+}
+.n-ph {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.n-av {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: #08181c;
+}
+.n-nm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.n-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--n-pad);
+  color: var(--n-arrow);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.n-btn:disabled {
+  background: color-mix(in srgb, var(--n-ink) 10%, transparent);
+  color: var(--n-sub);
+  cursor: default;
+}
+.n-swap {
+  height: 264px;
+  margin: 0 -8px 4px;
+}
+.n-id {
+  justify-content: space-between;
+}
+.n-tags {
+  display: flex;
+  min-height: 26px;
+}
+.n-tags .tag {
+  font-size: 13px;
+}
+.n-page .line-sidebar {
+  margin: 0 0 0 -16px;
+  padding-left: 60px;
+}
+.n-page .line-sidebar__label {
+  font-weight: 700;
+}
+.n-page .line-sidebar__marker,
+.n-page .line-sidebar__item::after {
+  height: 1.5px !important;
+}
+.n-list {
+  display: grid;
+  gap: 2px;
+}
+.n-mr {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 600;
+}
+.n-mr span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.n-mr em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n-sub);
+  white-space: nowrap;
+}
+.n-sp {
+  width: 22px;
+}
+.n-q {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+}
+.n-q + .n-q {
+  border-top: 1px solid color-mix(in srgb, var(--n-ink) 16%, transparent);
+}
+.n-q b {
+  display: block;
+  font-size: 16px;
+}
+/* ---- 編集 ---- */
+.n-edit {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  touch-action: none;
+}
+.n-ghost,
+.n-frame {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.n-ghost {
+  border: 1.5px dashed color-mix(in srgb, var(--n-ink) 42%, transparent);
+}
+.n-frame {
+  border: 2px solid var(--n-ink);
+  border-radius: 6px;
+}
+.n-c {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+}
+.n-c::after {
+  content: '';
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--n-pad);
+  border: 2.5px solid var(--n-arrow);
+  box-shadow: 0 0 0 1px var(--n-pad);
+}
+.n-c0 {
+  left: -23px;
+  top: -23px;
+}
+.n-c1 {
+  right: -23px;
+  top: -23px;
+}
+.n-c2 {
+  left: -23px;
+  bottom: -23px;
+}
+.n-c3 {
+  right: -23px;
+  bottom: -23px;
+}
+.n-gx,
+.n-gy {
+  position: absolute;
+  background: var(--n-ink);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.n-gx {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.n-gy {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.n-pal {
+  position: absolute;
+  left: 50%;
+  bottom: calc(8px + var(--n-sb));
+  transform: translateX(-50%);
+  width: min(100vw - 16px, 440px);
+  padding: 8px;
+  border-radius: 30px;
+  background: color-mix(in srgb, color-mix(in srgb, var(--n-glass) 12%, var(--n-bg)) 90%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--n-rim),
+    inset 0 0 0 1px color-mix(in srgb, var(--n-rim) 45%, transparent),
+    0 14px 40px rgb(0 0 0/0.35);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.n-pal.n-top {
+  bottom: auto;
+  top: calc(8px + var(--n-st));
+}
+.n-ptop {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.n-chips {
+  flex: 1;
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 22px;
+}
+.n-chips::-webkit-scrollbar {
+  display: none;
+}
+.n-chips button {
+  flex: none;
+}
+.n-chips button,
+.n-tabs button,
+.n-opts button {
+  height: 44px;
+  padding: 0 7px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--n-sub);
+  white-space: nowrap;
+}
+:is(.n-chips, .n-tabs, .n-opts) [aria-pressed='true'] {
+  background: var(--n-pad);
+  color: var(--n-arrow);
+}
+.n-ib {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+}
+.n-ib:disabled {
+  opacity: 0.35;
+}
+.n-ptop .n-btn {
+  padding: 0 14px;
+}
+.n-pbody {
+  display: grid;
+  gap: 4px;
+  padding: 4px 4px 2px;
+}
+.n-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.n-parts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 2px 0;
+}
+.n-parts button {
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 23px;
+  font-size: 16px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--n-ink) 11%, transparent);
+}
+.n-parts .n-off {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.n-pbody > .n-note {
+  margin: 2px 6px 8px;
+}
+.n-prow {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+}
+.n-prow > span:first-child {
+  width: 92px;
+  font-size: 14px;
+  font-weight: 600;
+  padding-left: 6px;
+}
+.n-prow.n-head {
+  display: flex;
+  gap: 4px;
+  min-height: 44px;
+}
+.n-prow.n-head b {
+  flex: 1;
+  font-size: 17px;
+  padding-left: 6px;
+}
+.n-lnk {
+  height: 44px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.n-sl {
+  position: relative;
+  height: 44px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--n-ink) 9%, transparent);
+  overflow: hidden;
+}
+.n-sl .n-ruler b {
+  font-size: 17px;
+}
+.n-hue {
+  position: relative;
+  height: 44px;
+  border-radius: 22px;
+  touch-action: none;
+  cursor: pointer;
+  background: linear-gradient(
+    90deg,
+    oklch(0.62 0.1 0),
+    oklch(0.62 0.1 60),
+    oklch(0.62 0.1 120),
+    oklch(0.62 0.1 180),
+    oklch(0.62 0.1 240),
+    oklch(0.62 0.1 300),
+    oklch(0.62 0.1 360)
+  );
+}
+.n-hue i {
+  position: absolute;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1.5px rgb(0 0 0/0.5);
+}
+.n-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--n-ink) 9%, transparent);
+}
+.n-prow.n-glyphs {
+  display: flex;
+  justify-content: space-between;
+  gap: 0;
+}
+.n-gl {
+  width: 50px;
+  height: 46px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--n-ink);
+}
+.n-gl i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 22px;
+  border-radius: 7px;
+  font-style: normal;
+  font-size: 16px;
+  font-weight: 700;
+  border: 2px solid currentColor;
+}
+.n-gl[aria-pressed='true'] {
+  background: var(--n-pad);
+  color: var(--n-arrow);
+}
+.n-gl:disabled {
+  opacity: 0.35;
+}
+.n-lk0 i {
+  border: 0 !important;
+}
+.n-lk1 i {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, currentColor 55%, transparent),
+    transparent 45%,
+    color-mix(in srgb, currentColor 35%, transparent)
+  );
+}
+.n-lk2 i {
+  background: currentColor;
+}
+.n-sh1 i {
+  border-radius: 11px 2px 11px 2px;
+}
+.n-sh2 i {
+  border: 0;
+  background: currentColor;
+  clip-path: polygon(24% 0, 76% 0, 100% 50%, 76% 100%, 24% 100%, 0 50%);
+}
+.n-bar1 {
+  width: 1px;
+  height: 26px;
+  background: color-mix(in srgb, var(--n-ink) 30%, transparent);
+}
+.n-prow.n-save {
+  display: flex;
+  gap: 8px;
+}
+.n-btn.n-sub {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--n-ink) 12%, transparent);
+  color: var(--n-ink);
+}
+.n-wide {
+  width: 100%;
+  height: 48px;
+  margin-top: 8px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--n-ink) 11%, transparent);
+  font-size: 16px;
+  font-weight: 700;
+}
+/* 集めたタグ */
+.n-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.n-slots button {
+  min-height: 76px;
+  padding: 8px 6px;
+  border-radius: 18px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 5px;
+  background: color-mix(in srgb, var(--n-ink) 8%, transparent);
+}
+.n-slots small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n-sub);
+}
+.n-slots .tag {
+  font-size: 13px;
+}
+.n-tg h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 10px 6px 8px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.n-tg h2 small {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--n-sub);
+}
+.n-tgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.n-tgrid button {
+  position: relative;
+  min-height: 60px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--n-gl);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--n-rim) 34%, transparent);
+}
+.n-tgrid [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2.5px var(--n-ink);
+  background: var(--n-gl2);
+}
+.n-tgrid svg {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+}
+
+/* 手入力の右上：写真・投稿・ほかの入れ方（いまのアプリの入力画面） */
+.n-more {
+  position: fixed;
+  right: 10px;
+  top: calc(14px + var(--n-st));
+  z-index: 5;
+  height: 44px;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--n-ink);
+}
+.n-awake {
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + var(--n-sb));
+  transform: translateX(-50%);
+  z-index: 5;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--n-ink) 12%, var(--n-bg));
+  color: var(--n-ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.n-hint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.7;
+  color: var(--n-sub);
+  pointer-events: none;
+  animation: n-hintin 0.5s 1s both;
+}
+@keyframes n-hintin {
+  from {
+    opacity: 0;
+  }
+}
+.n-dot.n-none {
+  background: none;
+  border: 1.6px solid var(--n-sub);
+}
+.n-mimg {
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 0.36em;
+  object-fit: cover;
+  flex: none;
+}
+.n-ptabs.n-many {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.n-ptabs.n-many::-webkit-scrollbar {
+  display: none;
+}
+.n-ptabs.n-many button {
+  flex: none;
+  padding: 0 14px;
+}
+.n-pr.n-add {
+  color: var(--n-sub);
+  font-size: 16px;
+}
+.n-mi .n-mic {
+  position: relative;
+  display: grid;
+}
+.n-bdg {
+  position: absolute;
+  right: -5px;
+  top: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff6259;
+  box-shadow: 0 0 0 2px var(--n-bg);
+}
+/* ページの帯 */
+.n-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 12px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--n-pane) 66%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--n-rim),
+    inset 0 0 0 1px color-mix(in srgb, var(--n-rim) 45%, transparent),
+    0 8px 24px rgb(0 0 0/0.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+.n-act {
+  position: relative;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--n-ink);
+  white-space: nowrap;
+}
+.n-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #ff6259;
+  color: #160504;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+}
+.n-msg {
+  margin: 10px 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--n-sub);
+}
+.n-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.n-pair .n-wide {
+  font-size: 15px;
+}
+.n-wide {
+  color: var(--n-ink);
+}
+/* タグの一覧：長い名前は、タグの中で折り返す */
+.n-gt {
+  display: block;
+  max-width: 100%;
+}
+.n-gt .tag {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.n-mr .n-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+}
+/* ---- いまのアプリの画面を出す枠 ---- */
+.n-old {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--n-st);
+  bottom: calc(76px + max(var(--n-sb) - 8px, 0px));
+  width: min(100%, 480px);
+  margin: 0 auto;
+  z-index: 4;
+  container-type: size;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.12s,
+    visibility 0s 0.12s;
+}
+.n-old.n-on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.16s;
+  animation: n-pagein 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.n-old > .views {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: linear-gradient(#000 calc(100% - 20px), transparent);
+  mask: linear-gradient(#000 calc(100% - 20px), transparent);
+}
+.n-old:not(.n-on) .view {
+  visibility: hidden;
+}
+.n-oback {
+  position: fixed;
+  left: max(10px, calc(50% - 230px));
+  top: calc(12px + var(--n-st));
+  z-index: 5;
+  color: var(--n-ink);
+  background: color-mix(in srgb, var(--n-pane) 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--n-rim),
+    inset 0 0 0 1px color-mix(in srgb, var(--n-rim) 45%, transparent);
+}
+.n-host {
+  container-type: inline-size;
+}
+.n-host > .view {
+  position: static;
+  visibility: visible;
+  pointer-events: auto;
+  overflow: visible;
+  padding: 0;
+}
+#neo .menu-btn {
+  display: none;
+}
+/* 統計：上の3枚とページの名前は新デザインのほうで出すので、同じものは出さない */
+.n-host > .view {
+  gap: 14px;
+}
+.n-host h1,
+.n-host .stat-cards.now {
+  display: none;
+}
+
+/* ---- いまのアプリの部品の見た目を、新デザインにそろえる（形と色だけ。並びと動きはそのまま） ---- */
+html[data-design='new']
+  :is(
+    .stat-card,
+    .chart,
+    .detail,
+    .group-card,
+    .sns-card,
+    .material-share,
+    .card,
+    .mfold-head,
+    .mrecent-btn,
+    .mtile,
+    .mnone-tile,
+    .mfolder-box,
+    .my-tile,
+    .cal-today,
+    .cal-ics,
+    .tile,
+    .ex-tile,
+    .sec-toggle,
+    .sort-row
+  ):not(.has-tb, .fes-card, .rq-hero) {
+  border-radius: 22px;
+  box-shadow: var(--n-edge);
+}
+html[data-design='new'] .stat-grid > div {
+  border-radius: 18px;
+  box-shadow: var(--n-edge);
+}
+html[data-design='new'] :is(.seg, .sns-seg) {
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--n-ink) 8%, transparent);
+  box-shadow: none;
+}
+html[data-design='new'] :is(.seg, .sns-seg) button {
+  border-radius: 21px;
+}
+html[data-design='new']
+  :is(.btn.dark, .pill, .pm-change, .mpop-panel button, .stepper button, .pe-stepper button, .ex-opts button, .wk-add, .plan-mat, .rc-try):not(
+    .on,
+    [aria-pressed='true']
+  ) {
+  background: color-mix(in srgb, var(--n-ink) 11%, transparent);
+}
+html[data-design='new'] .btn:not(.small) {
+  border-radius: 24px;
+}
+html[data-design='new'] .btn.small {
+  border-radius: 20px;
+}
+html[data-design='new'] .sheet-panel {
+  border-radius: 30px 30px 0 0;
+  background: color-mix(in srgb, var(--n-glass) 15%, var(--n-bg));
+  box-shadow: var(--n-edge);
+}
+html[data-design='new'] :is(.fullpage, #materials, #compose, #manual) {
+  background: color-mix(in srgb, var(--n-glass) 7%, var(--n-bg));
+}
+html[data-design='new'] :is(.sheet-option, .sheet-item) {
+  background: color-mix(in srgb, var(--n-ink) 9%, transparent);
+  border-radius: 20px;
+}
+/* お知らせ（上に出る短い札） */
+/* 終わったあとの「つづける」を、投稿の画面の上でも押せるように、いちばん手前に */
+html[data-design='new'] #toast {
+  z-index: 80;
+  top: calc(13px + env(safe-area-inset-top, 0px));
+  background: var(--n-pad);
+  color: var(--n-arrow);
+  border-radius: 24px;
+  font-weight: 600;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.4;
+}
+html[data-design='new'][data-neo-phase='page'] #toast {
+  top: calc(74px + env(safe-area-inset-top, 0px));
+}
+html[data-design='new'] #toast .toast-action {
+  color: var(--n-arrow);
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

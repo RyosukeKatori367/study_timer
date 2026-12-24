@@ -2,6 +2,7 @@
 // 同じ画面を使い回し、モードごとに表示する中身だけ変える。
 
 import { play } from './audio';
+import { isNew } from './design';
 import {
   changeMaterialFrom,
   cycleRemaining,
@@ -24,7 +25,7 @@ import {
   type Run,
   type Session,
 } from './engine';
-import { addSession, clearRun, currentMaterialId, getSessions, loadRun, materialName, saveRun, setNextLap, settings } from './store';
+import { addSession, clearRun, currentMaterialId, getSessions, loadRun, materialName, removeSession, saveRun, setNextLap, settings } from './store';
 import { studyDayStart } from './summary';
 import { getTilt, onTiltChange, tiltOnStart } from './tilt';
 import { HOUR, fmtElapsed, fmtHM, fmtLap, fmtRemain, pad2 } from './time';
@@ -76,6 +77,56 @@ let el: {
 
 export const isActive = (): boolean => run !== null;
 
+// ---- 新デザイン（src/neo）から使う口（2026-12-25） ----
+// 計測の中身（時刻・音・画面をつけたまま・記録）は旧デザインと同じここで動かし、画面だけ新デザインが描く。
+// そのあいだ旧デザインの計測画面（#run）は、出ていることにしたまま CSS で見えなくしてある（計測中かどうかを #run で見ている所が多いため）
+
+/** 計測が変わった（始めた・止めた・終わった・教材を変えた） */
+export const RUN_CHANGE = 'run:change';
+const changed = (): void => void document.dispatchEvent(new CustomEvent(RUN_CHANGE));
+
+/** いまの計測（なければ null。書きかえない） */
+export const currentRun = (): Readonly<Run> | null => run;
+
+/** 一時停止・再開 */
+export function toggleRun(): void {
+  if (!run) return;
+  const now = Date.now();
+  if (isRunning(run)) pause(run, now);
+  else resume(run, now);
+  persist(run);
+  render();
+  changed();
+}
+
+/** 終わって記録する */
+export const finishRun = (): void => end();
+
+/** 計測中の教材を変える。ポモドーロは、作業中なら今のセットから、休憩中なら次のセットから */
+export function setRunMaterial(id: string | null): void {
+  if (!run) return;
+  if (run.mode === 'pomoCycle') {
+    const v = cycleView(run, Date.now());
+    changeMaterialFrom(run, v.phase === 'work' ? v.set : v.set + 1, id ?? undefined);
+  } else if (id) run.material = id;
+  else delete run.material;
+  persist(run);
+  render();
+  changed();
+}
+
+/** まちがえて終わったとき：入れた記録を消して、続きから計る */
+function reopen(r: Run, ids: string[]): void {
+  if (run) return;
+  document.getElementById('compose')?.remove(); // 投稿の画面が出ていたら閉じる
+  ids.forEach((id) => removeSession(id));
+  run = r;
+  persist(r);
+  show();
+  onExit();
+  changed();
+}
+
 /** 見本（計測画面の設定から）。保存も記録もしない */
 let demo = false;
 
@@ -119,7 +170,7 @@ function syncZen(animate = true): void {
   const go = () => root.classList.toggle('zen', zen);
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (animate && doc.startViewTransition && !root.hidden && !still) doc.startViewTransition(go);
+  if (animate && doc.startViewTransition && !root.hidden && !still && !isNew()) doc.startViewTransition(go);
   else go();
 }
 
@@ -267,6 +318,7 @@ export function initRun(exit: () => void): void {
     close();
     toast('記録せずにやめました');
     onExit();
+    changed();
   };
 
   el.btnStop.onclick = () => {
@@ -354,6 +406,7 @@ export function startRun(r: Run): void {
   run = r;
   persist(r);
   show();
+  changed();
 }
 
 /** ウォッチフェイスを設定に合わせる（変わっていたら作り直す） */
@@ -434,23 +487,29 @@ function end(at = Date.now()): void {
     run.leftAt = null;
   }
   const mode = run.mode;
+  const before = structuredClone(run); // 新デザインの「つづける」用
   // ポモドーロで途中から教材を変えていたら、教材ごとに分けて記録する
   const parts = finishAll(run, at);
   const session = parts.length ? postView(parts) : null;
   if (session) {
     for (const p of parts) addSession(p);
-    // ログインしていれば、投稿の確認画面が出る（分けたときも1回の計測として）
-    queueMicrotask(() => document.dispatchEvent(new CustomEvent('session:saved', { detail: session })));
+    // ログインしていれば、投稿の確認画面が出る（分けたときも1回の計測として）。新デザインでは、最初の画面へ戻る動きのあとに
+    const saved = () => document.dispatchEvent(new CustomEvent('session:saved', { detail: session }));
+    if (isNew()) window.setTimeout(() => !run && saved(), 900);
+    else queueMicrotask(saved);
     if (usesLapNumbers(mode) && !run.noLap) setNextLap(nextLapAfter(run, parts[0]), run.material ?? null);
   }
   close();
   if (session) {
     const t = session.studyMs >= HOUR ? fmtHM(session.studyMs) : fmtLap(session.studyMs);
-    toast(parts.length > 1 ? `記録しました（${t}・教材${parts.length}つに分けて）` : `記録しました（${t}）`);
+    const text = parts.length > 1 ? `記録しました（${t}・教材${parts.length}つに分けて）` : `記録しました（${t}）`;
+    // 新デザインは引くだけで終わるので、まちがえたときに続きから計れるようにする
+    toast(text, isNew() ? { label: 'つづける', run: () => reopen(before, parts.map((p) => p.id)) } : undefined);
   } else {
     toast('記録せずに終了しました');
   }
   onExit();
+  changed();
 }
 
 /** 投稿に使う1回分の記録（教材ごとに分けたときは合わせて、教材はいちばん長かったもの） */

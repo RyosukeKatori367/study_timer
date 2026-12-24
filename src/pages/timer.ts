@@ -164,6 +164,8 @@ export function initTimerPage(page: HTMLElement): () => void {
   }, 30 * SEC);
 
   return () => {
+    // 新デザインやほかの端末で時間を変えていたら、ドラムも合わせる
+    if (read() !== settings.timerMs) setTime(settings.timerMs);
     row.refresh();
     endRow.refresh();
     materialChip.refresh();

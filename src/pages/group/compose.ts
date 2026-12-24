@@ -12,6 +12,7 @@ import type { Session } from '../../engine';
 import { materialById } from '../../store';
 import { fmtHM } from '../../time';
 import { $, esc, html } from '../../ui/dom';
+import { isNew } from '../../design';
 import { toast } from '../../ui/toast';
 import { MODE_LABEL, timeRange } from './fmt';
 
@@ -209,7 +210,8 @@ function show(s: Session, prefs: PostPrefs, groups: { id: string; name: string; 
   };
   render();
   // 「記録しました」のお知らせは、この画面の見出しと同じなので消す
-  document.getElementById('toast')?.classList.remove('show');
+  // 新デザインでは「記録しました・つづける」を、投稿の画面の上でも押せるように残す
+  if (!isNew()) document.getElementById('toast')?.classList.remove('show');
   document.getElementById('compose')?.remove();
   $('#app').append(host);
 }

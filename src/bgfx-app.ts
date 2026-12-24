@@ -3,6 +3,7 @@
 import { currentTheme } from './styles';
 import { onStoreChange, settings } from './store';
 import { FxPlayer, fxOf } from './ui/bgfx';
+import { DESIGN_CHANGE, isNew } from './design';
 
 export const STYLE_APPLIED = 'style:applied';
 
@@ -29,13 +30,14 @@ export function initBgFx(): void {
     canvas.hidden = false;
     player.resize();
     player.set(fx.fx, th.light);
-    // 計測中の画面（黒い背景）とアプリを閉じているあいだは止める
-    if (document.hidden || (run && !run.hidden)) player.stop();
+    // 計測中の画面（黒い背景）とアプリを閉じているあいだは止める。新デザインでは背景を出さない
+    if (document.hidden || isNew() || (run && !run.hidden)) player.stop();
     else player.start();
   };
 
   document.addEventListener(STYLE_APPLIED, update);
   document.addEventListener('visibilitychange', update);
+  document.addEventListener(DESIGN_CHANGE, update);
   reduce?.addEventListener?.('change', update);
   onStoreChange((c) => {
     if (c.kind === 'state') update();

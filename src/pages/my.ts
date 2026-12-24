@@ -21,6 +21,7 @@ import { $, esc, html } from '../ui/dom';
 import { toast } from '../ui/toast';
 import { profileScreen } from './group/account';
 import { avatar, createNav, type Nav, type Screen } from './group/ui';
+import { isNew } from '../design';
 import { setTag } from './style';
 import { coinHtml } from './styleparts';
 
@@ -61,7 +62,12 @@ const back = '<button type="button" class="view-back" data-back aria-label="戻�
 
 // ---- いちばん上 ----
 
+/** 新デザインでは、いちばん上は src/neo/pages.tsx が出す。戻ってきたことだけ知らせる */
+export const MY_HOME = 'my:home';
+export const myAtTop = (): boolean => !nav || nav.depth() <= 1;
+
 function homeScreen(n: Nav, hooks: MyPageHooks): Screen {
+  if (isNew()) queueMicrotask(() => document.dispatchEvent(new CustomEvent(MY_HOME)));
   const el = html('<div class="sns my"></div>');
   const paint = () => {
     const u = api.user();
@@ -263,3 +269,14 @@ export function myAch(): void {
   nav?.push(achScreen);
   achDirect = true;
 }
+
+// ---- 新デザイン（src/neo）のマイページから開く画面 ----
+
+/** この画面だけを重ねて出す（戻ると新デザインのマイページへ） */
+function openOnly(fn: Parameters<Nav['push']>[0]): void {
+  achDirect = false;
+  document.dispatchEvent(new CustomEvent('view:show', { detail: 'my' }));
+  nav?.only(fn);
+}
+export const myProfile = (): void => openOnly((n) => profileScreen(n));
+export const myHistory = (): void => openOnly(historyScreen);

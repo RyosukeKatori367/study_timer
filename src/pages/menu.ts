@@ -19,6 +19,8 @@ export interface MenuHooks {
   materials: () => void;
   runcfg: () => void;
   settings: () => void;
+  /** 新デザインに切り替える */
+  design: () => void;
 }
 
 const ICON = {
@@ -28,6 +30,7 @@ const ICON = {
   ach: '<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5"/>',
   mat: '<path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v11.5H8.5A3.5 3.5 0 0 1 5 16V4.5Z"/><path d="M5 16a3.5 3.5 0 0 1 3.5-3.5H19M9 8h6"/>',
   run: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
+  design: '<circle cx="12" cy="12" r="4.4"/><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4Z"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
 };
 const svg = (d: string) =>
@@ -55,6 +58,7 @@ export function openMenu(hooks: MenuHooks): void {
     ['materials', '教材', ICON.mat, '追加・並べ替え・しまう'],
     ['runcfg', '計測画面', ICON.run, '文字盤・ボタンの並び・start の音'],
     ['settings', '設定', ICON.set, '外観・音・アカウント・データ'],
+    ['design', '新デザインを試す', ICON.design, '作っている途中・いつでも戻せます'],
   ];
   const root = document.createElement('div');
   root.id = 'menu';

@@ -1,6 +1,8 @@
 import { refreshUnique, refundRetiredUnique } from './unique';
 import { installHold } from './ui/hold';
 import './style.css';
+import { isNew, prepareDesign, startDesign, switchDesign } from './design';
+import { VIEW_CHANGED } from './neo/bridge';
 import { registerSW } from 'virtual:pwa-register';
 import { initPomodoroPage } from './pages/pomodoro';
 import { initSettingsPage } from './pages/settings';
@@ -33,6 +35,7 @@ import { RANK_SHOW, initRankPage } from './pages/rank';
 import { RANK_CHANGE, initRankFlow, unseenResult } from './rankflow';
 import { initRunCfgPage, openRunCfg, runCfgFrom } from './pages/runcfg';
 import { initMeButtons, refreshMeButtons, resetMeProfile } from './pages/mebtn';
+import type { MenuHooks } from './pages/menu';
 import { USER_CHANGE } from './cloud/account';
 import { SESSIONS_CHANGE } from './pages/manual';
 import { claimableAchievements } from './achievements';
@@ -61,6 +64,9 @@ const TABS: ViewName[] = ['main', 'stats', 'group', 'event', 'rank'];
 /** 下のメニューのどれを光らせるか（計測画面は開いたところ。ストア・ジャンルの一覧・マイページ・設定はどれも光らせない） */
 const litOf = (name: ViewName): ViewName | '' =>
   name === 'runcfg' ? (runCfgFrom() === 'main' ? 'main' : '') : TABS.includes(name) ? name : '';
+
+// 前に新デザインを選んでいたら、旧デザインの画面を一瞬も出さない（2026-12-25）
+prepareDesign();
 
 // 効果音（最初のタップで準備する・ボタンの音）
 installSfx();
@@ -163,30 +169,32 @@ initMyPage($('.view[data-view="my"]'), {
   close: () => showView(lastTab),
 });
 // 左上のメニュー（≡。2026-12-07 から。前は自分のアイコンとランキング）
+const menuHooks: MenuHooks = {
+  store: () => {
+    openShop();
+    showView('store');
+  },
+  my: () => {
+    myHome();
+    showView('my');
+  },
+  ranking: () => void import('./pages/ranking').then((m) => m.openRanking()),
+  news: () => openNewsPage(),
+  ach: () => {
+    myAch();
+    showView('my');
+  },
+  materials: () => openMaterials('manage'),
+  runcfg: () => openRunCfg('main'),
+  settings: () => {
+    settingsBack = lastTab;
+    showView('settings');
+  },
+  design: () => switchDesign('new'),
+};
 initMeButtons(
   (['main', 'stats', 'event', 'rank'] as const).map((v) => $(`.view[data-view="${v}"]`)),
-  {
-    store: () => {
-      openShop();
-      showView('store');
-    },
-    my: () => {
-      myHome();
-      showView('my');
-    },
-    ranking: () => void import('./pages/ranking').then((m) => m.openRanking()),
-    news: () => openNewsPage(),
-    ach: () => {
-      myAch();
-      showView('my');
-    },
-    materials: () => openMaterials('manage'),
-    runcfg: () => openRunCfg('main'),
-    settings: () => {
-      settingsBack = lastTab;
-      showView('settings');
-    },
-  },
+  menuHooks,
 );
 document.addEventListener(USER_CHANGE, resetMeProfile);
 // 取りやめた★6 のタグを引いていたら、かけらを返す（2026-12-08）
@@ -270,7 +278,7 @@ function slideViews(from: ViewName, to: ViewName): void {
 
 /** quiet：切り替えのアニメーションをしない（下のメニューをなぞって離したとき。見本から入れかえる動きは呼ぶ側） */
 function showView(name: ViewName, quiet = false): void {
-  if (name !== current && !quiet) slideViews(current, name);
+  if (name !== current && !quiet && !isNew()) slideViews(current, name);
   current = name;
   if (TABS.includes(name)) lastTab = name;
   updateBadges(); // 左上のメニューの赤い点なども、開くたびに見直す
@@ -291,6 +299,7 @@ function showView(name: ViewName, quiet = false): void {
   if (name === 'rank') document.dispatchEvent(new CustomEvent(RANK_SHOW));
   if (name === 'runcfg') document.dispatchEvent(new CustomEvent('runcfg:show'));
   updateBadges();
+  document.dispatchEvent(new CustomEvent(VIEW_CHANGED, { detail: name })); // 新デザイン（src/neo）が見る
 }
 /** 開いたまま 1/1 になったとき：ランクのタブを消す（なぞっている途中なら次の1分で） */
 function closeRankTab(): void {
@@ -570,3 +579,6 @@ if (restoreExam) {
   showView('stats');
   openExam(restoreExam.id, restoreExam.y);
 }
+
+// ---- 旧デザインと新デザイン（2026-12-25） ----
+startDesign({ view: () => current, showView, menu: menuHooks, openLogin, openPresents });

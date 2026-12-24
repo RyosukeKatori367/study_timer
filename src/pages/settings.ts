@@ -17,6 +17,7 @@ import {
 import { MATERIAL_CHANGE, MATERIAL_VIEWS, materialThumb, openMaterialEdit } from './material';
 import { HOUR, MIN, fmtHM, fmtTimeOfDay, type DurationStyle } from '../time';
 import { $, esc, html, setText } from '../ui/dom';
+import { isNew, switchDesign } from '../design';
 import { pickDrums, pickOption } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { disableTilt, enableTilt } from '../tilt';
@@ -86,6 +87,8 @@ const ESTIMATE = [
   { label: '1つあたりの平均', value: 'average' as const },
   { label: 'タイマーの設定時間', value: 'timer' as const },
 ];
+/** デザインの切り替え（2026-12-25、ユーザーの指示。src/design.ts） */
+const DESIGNS = ['旧デザイン', '新デザイン'];
 const STYLES = [
   { label: '1時間38分', value: 'hm' as DurationStyle },
   { label: '98分', value: 'm' as DurationStyle },
@@ -182,6 +185,19 @@ const GROUPS: Group[] = [
     title: '表示',
     icon: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
     rows: [
+      {
+        kind: 'choice',
+        id: 'design',
+        label: 'デザイン',
+        note: '新デザインは作っている途中です。記録・教材・グループは同じもので、いつでも行き来できます。この端末だけに効きます',
+        value: () => DESIGNS[isNew() ? 1 : 0],
+        pick: async () => {
+          const i = await pickOption('デザイン', DESIGNS, isNew() ? 1 : 0);
+          if (i === null || (i === 1) === isNew()) return false;
+          switchDesign(i === 1 ? 'new' : 'old');
+          return true;
+        },
+      },
       {
         kind: 'choice',
         id: 'style',

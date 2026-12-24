@@ -10,6 +10,12 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="グミ勉" />
+    <!-- 新デザインを選んでいる端末では、旧デザインの画面を一瞬も出さない（src/design.ts） -->
+    <script>
+      try {
+        if (localStorage.getItem('studytimer:design') === 'new') document.documentElement.dataset.design = 'new';
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   </head>

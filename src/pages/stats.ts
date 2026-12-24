@@ -12,6 +12,7 @@ import { donutHtml } from '../ui/charts';
 import { esc } from '../ui/dom';
 import { confirmRemove, openManual } from './manual';
 import { api } from '../cloud/api';
+import { isNew } from '../design';
 import { openCompose } from './group/compose';
 import { bindCalendar, calendarHtml, setCalendarDay } from './calendar';
 import { dateOf, studyByDay, studyDayKey } from '../plans';
@@ -600,7 +601,7 @@ export function renderStats(view: HTMLElement, reset = false): void {
   view.innerHTML = `
     ${tabsHtml()}
     ${periodSegHtml()}
-    <div class="stat-cards">
+    <div class="stat-cards${weekOffset === 0 ? ' now' : ''}">
       <div class="stat-card"><span class="card-label">今日</span>${statValue(s.todayMs)}${goalHtml(s.todayMs)}</div>
       <div class="stat-card"><span class="card-label">${weekLabel}</span>${statValue(s.weekMs)}</div>
     </div>
@@ -654,7 +655,9 @@ export function renderStats(view: HTMLElement, reset = false): void {
   });
 
   view.querySelector<HTMLElement>('[data-manual]')?.addEventListener('click', (e) => {
-    openManual(Number((e.currentTarget as HTMLElement).dataset.manual));
+    const day = Number((e.currentTarget as HTMLElement).dataset.manual);
+    if (isNew()) document.dispatchEvent(new CustomEvent('neo:manual', { detail: day })); // 新デザインの手入力の画面へ
+    else openManual(day);
   });
   view.querySelectorAll<HTMLElement>('[data-post-sess]').forEach((b) => {
     b.onclick = () => {

@@ -20,6 +20,17 @@ export interface DrumOptions {
   onChange?: (value: number) => void;
 }
 
+/** ドラムごとの「選んでいる値の所へ合わせ直す」 */
+const resync = new WeakMap<Element, () => void>();
+
+/**
+ * ドラムの入った画面を、DOM の別の場所へ移したあとに呼ぶ（新デザインとの切り替え。src/neo）。
+ * 移すとスクロールの位置が 0 に戻り、そのままだと「0 を選んだ」ことになって設定が消えてしまう
+ */
+export function resyncDrums(root: ParentNode): void {
+  root.querySelectorAll('.drum').forEach((el) => resync.get(el)?.());
+}
+
 export function createDrum(o: DrumOptions): Drum {
   const el = document.createElement('div');
   el.className = 'drum';
@@ -61,6 +72,11 @@ export function createDrum(o: DrumOptions): Drum {
   new ResizeObserver(() => {
     if (pending) apply();
   }).observe(el);
+
+  resync.set(el, () => {
+    pending = true;
+    apply();
+  });
 
   return {
     el,

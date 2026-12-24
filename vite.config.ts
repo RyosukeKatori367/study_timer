@@ -27,7 +27,14 @@ export default defineConfig({
       includeAssets: ['apple-touch-icon.png', 'favicon.png', 'patterns/*.svg', 'sfx/*.mp3', 'rank-guide/*.webp', 'rank-bg/*.webp'],
       // 大きいもの（動画・曲）は最初には保存しない。一度見たものだけ保存して、オフラインでも出す
       workbox: {
+        // 新デザイン（src/neo）は選んだ人だけが使うので、最初には保存しない。一度開いたら保存して、オフラインでも開けるようにする
+        globIgnores: ['**/neo-*'],
         runtimeCaching: [
+          {
+            urlPattern: /\/assets\/neo-[^/]+\.(js|css)$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'neo', expiration: { maxEntries: 6 }, cacheableResponse: { statuses: [200] } },
+          },
           // ロビーの音楽の一覧（オフラインでは前に読んだもの）
           {
             urlPattern: /\/music\/music\.json/,

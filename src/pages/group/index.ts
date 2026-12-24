@@ -9,7 +9,8 @@ import { welcomeScreen } from './account';
 import { inboxScreen, installInbox } from './inbox';
 import { initAccountSection } from './settings-account';
 import { createNav, type Nav, type ScreenFn } from './ui';
-import { GROUP_TOP, setGroupTab } from './timeline';
+import { GROUP_TOP, setGroupTab, timelineScreen } from './timeline';
+import { isNew } from '../../design';
 
 export const SHOW_VIEW = 'view:show';
 
@@ -18,12 +19,29 @@ let started = false;
 /** 招待のリンク（?join=コード）から開いたときのコード */
 let pendingJoin: string | null = null;
 
-const root = (): ScreenFn => (api.user() ? listScreen : welcomeScreen);
+/** 新デザインでは、いちばん下の一覧は src/neo/pages.tsx が出す。戻ってきたことだけ知らせる */
+export const GROUP_HOME = 'group:home';
+const homeScreen: ScreenFn = async (n) => {
+  if (isNew() && api.cachedProfile()?.name) queueMicrotask(() => document.dispatchEvent(new CustomEvent(GROUP_HOME)));
+  return listScreen(n);
+};
+const root = (): ScreenFn => (api.user() ? homeScreen : welcomeScreen);
+
+/** いちばん下の一覧にいるか（中のグループなどを開いていない） */
+export const groupAtTop = (): boolean => !nav || nav.depth() <= 1;
+
+/** 新デザインの一覧から、グループのタイムラインを開く */
+export function openGroupTimeline(id: string): void {
+  ensureStarted();
+  nav!.only((n) => timelineScreen(n, id), 'group');
+  document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'group' }));
+}
 
 /** グループタブを出す（ほかのタブから、この画面を開くときに使う） */
 function openGroup(fn?: ScreenFn): void {
-  document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'group' }));
+  // 先に重ねてから出す（新デザインは、出した時点の重なりを見て、一覧か中の画面かを決める）
   if (fn) nav?.push(fn);
+  document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'group' }));
 }
 
 export function initGroupPage(view: HTMLElement, settingsView: HTMLElement): void {

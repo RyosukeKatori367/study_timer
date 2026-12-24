@@ -131,6 +131,8 @@ export type ScreenFn = (nav: Nav) => Screen | Promise<Screen>;
 export interface Nav {
   /** 重ねて開く。key を付けておくと、あとで backTo(key) でその画面まで戻れる */
   push(fn: ScreenFn, key?: string): void;
+  /** いちばん下の画面の上に、この画面だけを重ねる（その前に開いていたものは捨てる） */
+  only(fn: ScreenFn, key?: string): void;
   /** 一つ前の画面に戻る */
   back(): void;
   /** 重なりを捨てて、この画面から始める */
@@ -141,6 +143,8 @@ export interface Nav {
   home(): void;
   /** いちばん上の画面の key */
   topKey(): string | undefined;
+  /** 重なりの数（1＝いちばん下の画面だけ） */
+  depth(): number;
   /** key の画面まで戻って、いちばん上から出す。その画面がなければ false */
   backTo(key: string): boolean;
   /** 今の画面のいちばん上までスクロールする */
@@ -189,6 +193,10 @@ export function createNav(view: HTMLElement, root: () => ScreenFn): Nav {
       stack.push({ fn, scroll: 0, key });
       void show();
     },
+    only(fn, key) {
+      stack.length = Math.min(stack.length, 1);
+      nav.push(fn, key);
+    },
     back() {
       if (stack.length <= 1) return nav.home();
       stack.pop();
@@ -208,6 +216,7 @@ export function createNav(view: HTMLElement, root: () => ScreenFn): Nav {
       nav.reset(root());
     },
     topKey: () => stack.at(-1)?.key,
+    depth: () => stack.length,
     backTo(key) {
       let i = stack.length - 1;
       while (i >= 0 && stack[i].key !== key) i--;
