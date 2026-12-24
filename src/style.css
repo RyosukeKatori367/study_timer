@@ -3123,9 +3123,11 @@ button.sns-row:active {
   padding-left: 1.2em;
 }
 
-/* 下のメニューが4つになったので広げる */
+/* 下のメニュー：タブの数で等分する（5つ。ランクが消える 2027-01-01 からは4つ） */
 nav {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   width: min(360px, calc(100cqw - 24px));
 }
 
@@ -14104,6 +14106,24 @@ button.ev-season {
 
 .nt-ok {
   width: 100%;
+}
+
+.nt-note.cl-lead {
+  font-size: 14px;
+  color: var(--text, #fff);
+}
+
+/* シーズンとランクを閉じるお知らせ（src/pages/closing-intro.ts。2026-12-24） */
+.nt-row.cl-row {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cl-row b {
+  flex: 0 0 68px;
+  white-space: nowrap;
 }
 
 @keyframes nt-fade {

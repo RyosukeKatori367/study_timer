@@ -6,7 +6,7 @@
 import { FES_OPEN, bindFesLateReward, fesLateRewardHtml, hasFesPage, mountFes, refreshFes } from './fes';
 import { api } from '../cloud/api';
 import { JOIN_MS, cachedTotal, claimTiers, liveSeasons, loadTotal, mySeasonMs, tiers, type TierState } from '../events';
-import { TOP_RANK, daysLeftIn, md, type Season } from '../seasons';
+import { SEASON_CLAIM_UNTIL, TOP_RANK, daysLeftIn, md, seasonsClosed, type Season } from '../seasons';
 import { emblemSvg, introUnseen, playSeasonIntro } from './season-intro';
 import { dateKey } from '../cloud/model';
 import { GUMI_CHANGE, STUDY_BLOCK, balance, STUDY_BONUS, fmtGumi, nextStudyBonusIn } from '../gumi';
@@ -47,10 +47,11 @@ type WidgetId = (typeof WIDGETS)[number]['id'];
 
 /** 今の並び（知らないものは捨て、足りないものは後ろに） */
 function widgetOrder(): WidgetId[] {
-  const known = new Set<string>(WIDGETS.map((w) => w.id));
+  const widgets = WIDGETS.filter((w) => w.id !== 'season' || !seasonsClosed());
+  const known = new Set<string>(widgets.map((w) => w.id));
   const saved = settings.homeOrder.filter((id): id is WidgetId => known.has(id));
   // アンケート（poll）は 2026-12-01 にやめた（ユーザーの指示）。前の並びに残っていても、上で捨てる
-  return [...new Set([...saved, ...WIDGETS.map((w) => w.id)])];
+  return [...new Set([...saved, ...widgets.map((w) => w.id)])];
 }
 
 /** 並べ替え中 */
@@ -61,8 +62,8 @@ const boxOpen = { season: false, week: false, daily: false };
 let homePage = 0;
 /** フェスの帯・お知らせから開いた */
 let fromFes = false;
-/** 横のページ（フェスがあるあいだは、いちばん左にフェス） */
-const homePages = (): string[] => (hasFesPage() ? ['フェス', 'ホーム', 'シーズン', 'クエスト'] : ['ホーム', 'シーズン', 'クエスト']);
+/** 横のページ（フェスがあるあいだは、いちばん左にフェス。シーズンは 2027-01-01 に消える） */
+const homePages = (): string[] => [...(hasFesPage() ? ['フェス'] : []), 'ホーム', ...(seasonsClosed() ? [] : ['シーズン']), 'クエスト'];
 const isSeasonPage = (i: number): boolean => homePages()[i] === 'シーズン';
 
 const hours = (ms: number): string => Math.floor(ms / HOUR).toLocaleString('ja-JP');
@@ -269,17 +270,30 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       </section>`;
   };
 
+  /** 終わったシーズンの受け取り忘れ（あるときだけ） */
+  const pastRewards = (): string =>
+    (api.user() ? liveSeasons().past : [])
+      .map((s) => ({ s, mine: mySeasonMs(s) }))
+      .map(({ s, mine }) => ({ s, mine, list: tiers(s, cachedTotal(s.id)?.total ?? null, mine) }))
+      .filter(({ list }) => list.some((t) => t.ready))
+      .map(
+        ({ s, mine, list }) => `<section class="sns-card ev-card">
+               <div class="ev-card-head"><span>${esc(s.name)}の結果</span><span class="head-note">受け取り忘れ・${md(SEASON_CLAIM_UNTIL)}まで</span></div>
+               ${tierRows(list, mine)}
+             </section>`,
+      )
+      .join('');
+
   /** シーズンの箱（開くと報酬・ランキング・限定ガチャ・説明）と、前のシーズンの受け取り忘れ */
   const seasonWidget = (full = false): string => {
     const now = Date.now();
-    const { cur, prev } = liveSeasons(now);
+    const { cur } = liveSeasons(now);
     const signed = !!api.user();
-    if (!cur) return '<section class="ev-banner"><div class="ev-title">次のシーズンをお楽しみに</div></section>';
+    if (!cur) return '';
     const c = cachedTotal(cur.id);
     const total = signed ? (c?.total ?? null) : null;
     const mine = mySeasonMs(cur);
     const list = tiers(cur, total, mine);
-    const prevList = signed && prev ? tiers(prev, cachedTotal(prev.id)?.total ?? null, mySeasonMs(prev)) : [];
     const today = dateKey(now, settings.dayBoundaryMin);
     const goal = cur.goalH.toLocaleString('ja-JP');
     const open = full || boxOpen.season;
@@ -297,7 +311,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
           ${
             signed
               ? `<div class="ev-bar"><i class="ev-fill" style="width:${total === null ? 0 : pctOf(total, cur.goalH * HOUR)}%"></i>${ticks(cur, total)}</div>
-                 <div class="ev-nums"><span><b>${total === null ? (failed.has(cur.id) ? '—' : '…') : hours(total)}</b> / ${goal}時間</span><span>あと${daysLeftIn(cur, today)}日</span></div>
+                 <div class="ev-nums"><span><b>${total === null ? (failed.has(cur.id) ? '—' : '…') : hours(total)}</b> / ${goal}時間</span><span>${daysLeftIn(cur, today) > 0 ? `あと${daysLeftIn(cur, today)}日` : '終了'}</span></div>
                  <div class="ev-sub">${
                    failed.has(cur.id) && !c ? '合計を読み込めませんでした（オフラインかも）・' : c ? `参加 ${c.people}人・` : ''
                  }あなたのシーズン ${fmtHM(mine)}</div>
@@ -319,20 +333,13 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
                ${limitedEntry()}
                <section class="sns-card ev-card season-about">
                  <div class="ev-card-head"><span>シーズンについて</span></div>
-                 <p class="sns-lead">ログインしている人みんなの、${md(cur.start)}〜${md(cur.end)}の勉強時間を合わせて、目標をめざします。報酬は、シーズン中に1時間以上 勉強した人が受け取れます。受け取り忘れは、次のシーズンのあいだなら受け取れます。シーズンが終わったとき、貢献度ランキングで${TOP_RANK}位以内の人には「トップランカー」のタグ（ずっと使えます）</p>
+                 <p class="sns-lead">ログインしている人みんなの、${md(cur.start)}〜${md(cur.end)}の勉強時間を合わせて、目標をめざします。報酬は、シーズン中に1時間以上 勉強した人が受け取れます。<b>これが最後のシーズンで、このページは 12/31 で閉じます。</b>受け取り忘れは、${md(SEASON_CLAIM_UNTIL)}までホームから受け取れます。シーズンが終わったとき、貢献度ランキングで${TOP_RANK}位以内の人には「トップランカー」のタグ（ずっと使えます）</p>
                  <button type="button" class="btn dark small" data-intro>シーズンのはじまりをもう一度見る</button>
                </section>
              </div>`
           : ''
       }
-      ${
-        prev && prevList.some((t) => t.ready)
-          ? `<section class="sns-card ev-card">
-               <div class="ev-card-head"><span>${esc(prev.name)}の結果</span><span class="head-note">受け取り忘れ</span></div>
-               ${tierRows(prevList, mySeasonMs(prev))}
-             </section>`
-          : ''
-      }`;
+      ${pastRewards()}`;
   };
 
   /** 今日のクエストの箱（開くと3つと全部達成、勉強ボーナスの次まで） */
@@ -444,7 +451,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     switch (id) {
       case 'login':
         // フェスのページが消えたあとでも、受け取っていない報酬はここから
-        return fesLateRewardHtml() + loginCardHtml();
+        // シーズンのページが消えたあとの報酬も同じ
+        return fesLateRewardHtml() + (seasonsClosed() ? pastRewards() : '') + loginCardHtml();
       case 'todo':
         return todoWidget();
       case 'stats':
@@ -497,9 +505,9 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
 
   /** シーズン・クエストのページに、受け取れるものがあるか（上の切り替えに点） */
   const seasonReady = (): boolean => {
-    const { cur, prev } = liveSeasons();
+    const { cur, past } = liveSeasons();
     if (!api.user()) return false;
-    return [cur, prev].some((x) => x && tiers(x, cachedTotal(x.id)?.total ?? null, mySeasonMs(x)).some((t) => t.ready));
+    return [cur, ...past].some((x) => x && tiers(x, cachedTotal(x.id)?.total ?? null, mySeasonMs(x)).some((t) => t.ready));
   };
   const questReady = (): boolean => {
     const now = Date.now();
@@ -691,8 +699,8 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     view.querySelectorAll<HTMLElement>('[data-tier]').forEach((b) => {
       b.onclick = () => {
         const key = b.dataset.tier!;
-        const { cur, prev } = liveSeasons();
-        const s = [cur, prev].find((x) => x && key.startsWith(`e:${x.id}:`));
+        const { cur, past } = liveSeasons();
+        const s = [cur, ...past].find((x) => x && key.startsWith(`e:${x.id}:`));
         const list = s ? tiers(s, cachedTotal(s.id)?.total ?? null).filter((t) => t.key === key) : [];
         const got = claimTiers(list);
         const tag = list.find((t) => t.tag)?.tag;
@@ -714,13 +722,13 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
     // ホームでシーズンを隠していても、自分の分は送って合計は読む（シーズンのページや帯で使う。2026-12-05）
     if (api.user()) {
       // 先に自分の分を送ってから、全員の合計を読む（送ったときは読み直す）
-      const { cur, prev } = liveSeasons();
+      const { cur, past } = liveSeasons();
       void api
         .publishEvent()
         .catch(() => false)
         .then((sent) => {
           if (cur) refreshTotal(cur.id, sent);
-          if (prev) refreshTotal(prev.id, sent);
+          for (const s of past) refreshTotal(s.id, sent);
           if (cur && (boxOpen.season || isSeasonPage(homePage))) loadRanking(cur.id, sent);
         });
     }

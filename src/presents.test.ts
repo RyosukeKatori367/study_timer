@@ -27,7 +27,7 @@ describe('プレゼント（2026-12-08）', () => {
 
   it('期限を過ぎた配布は出ない', () => {
     settings.gumi = {};
-    expect(presents(new Date(2027, 0, 2, 12).getTime()).filter((p) => p.key.startsWith('gift:'))).toHaveLength(0);
+    expect(presents(new Date(2027, 1, 1, 12).getTime()).filter((p) => p.key.startsWith('gift:'))).toHaveLength(0);
   });
 });
 

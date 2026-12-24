@@ -24,6 +24,8 @@ import { installMusic } from './music';
 import { maybeFesIntro } from './pages/fes-intro';
 import { watchOneIntro } from './pages/one-intro';
 import { maybeNewTagsIntro } from './pages/newtags-intro';
+import { watchClosingIntro } from './pages/closing-intro';
+import { seasonsClosed } from './seasons';
 import { fesClaimable } from './fes';
 import { initMyPage, myAch, myHome } from './pages/my';
 import { openMaterials } from './pages/material';
@@ -72,6 +74,9 @@ installMusic();
 // オフラインでも動くようにする。新しい版を公開したら自動で入れ替わる
 registerSW({ immediate: true });
 requestPersistence();
+
+// シーズンとランクは 2026-12-31 で終わり（2026-12-24、ユーザーの指示）。1/1 からは下のメニューにランクを出さない
+if (seasonsClosed()) document.querySelector('nav button[data-view="rank"]')?.remove();
 
 const views = document.querySelectorAll<HTMLElement>('.view');
 const navButtons = document.querySelectorAll<HTMLElement>('nav button');
@@ -130,11 +135,14 @@ applyFesChrome();
 setInterval(() => {
   applyFesChrome();
   maybeFesIntro();
+  closeRankTab();
 }, 60 * 1000);
 // 期間中にはじめて開いたときの全画面のお知らせ（画面が出てから）
 setTimeout(maybeFesIntro, 900);
 // ★6「世界で1人だけのタグ」のお知らせ（1人1回。フェスのお知らせが出ていたら、閉じたあとで）
 watchOneIntro(() => showView('store'));
+// シーズンとランクを閉じるお知らせ（1人1回。2026-12-24）
+watchClosingIntro(openPresents);
 // 新しいタグのお知らせ（ストアを開いたとき1回だけ。2026-12-08）
 document.addEventListener(STORE_SHOW, () => window.setTimeout(maybeNewTagsIntro, 450));
 initMyPage($('.view[data-view="my"]'), {
@@ -274,6 +282,16 @@ function showView(name: ViewName, quiet = false): void {
   if (name === 'rank') document.dispatchEvent(new CustomEvent(RANK_SHOW));
   if (name === 'runcfg') document.dispatchEvent(new CustomEvent('runcfg:show'));
   updateBadges();
+}
+/** 開いたまま 1/1 になったとき：ランクのタブを消す（なぞっている途中なら次の1分で） */
+function closeRankTab(): void {
+  const b = document.querySelector('nav button[data-view="rank"]');
+  if (!b || drag || !seasonsClosed()) return;
+  if (lastTab === 'rank') lastTab = 'main';
+  if (current === 'rank') showView('main');
+  b.remove();
+  window.dispatchEvent(new Event('resize')); // 下のメニューの丸の位置を測り直す
+  if (current === 'event') document.dispatchEvent(new CustomEvent('event:show'));
 }
 document.addEventListener(SHOW_VIEW, (e) => showView((e as CustomEvent<ViewName>).detail));
 // 下のメニューの丸：指でなぞって選べる・速さで伸びてぷよっと揺れる（2026-12-10。src/ui/navpill.ts）

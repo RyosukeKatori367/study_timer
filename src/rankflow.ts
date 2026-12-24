@@ -28,7 +28,7 @@ import {
   type Ladder,
   type SeasonRecs,
 } from './rank';
-import type { Season } from './seasons';
+import { seasonsClosed, type Season } from './seasons';
 import { getSessions, onStoreChange, settings } from './store';
 
 export const RANK_CHANGE = 'rank:change';
@@ -116,6 +116,8 @@ export interface RankNow {
   /** 自分のこのラダーの時間（1日10時間まで） */
   ms: number;
   recs: SeasonRecs;
+  /** 最後のラダーが終わった（12/31。status は最終ランク、結果がまだなら最後のラダーのランク）。out：結果が出た */
+  over?: { out: boolean };
 }
 
 /** 今のラダーと自分の様子（ログインしていなくても、時間とラダーは出せる） */
@@ -128,7 +130,15 @@ export function rankNow(now = Date.now()): RankNow | null {
     const recs = uid ? load(uid, s).recs : {};
     return { season: s, ladder: l, status: uid ? statusAt(s, recs, l.k) : { t: 0, e: false }, ms: ladderMs(l, getSessions()), recs };
   }
-  return null;
+  // 最後のシーズンが終わったあと（タブが消えるまで）は、最終ランクを出す
+  const s = ss.at(-1);
+  const l = s && ladders(s).at(-1);
+  if (!s || !l || now < l.end) return null;
+  const uid = api.user()?.uid;
+  const recs = uid ? load(uid, s).recs : {};
+  const r = recs[l.k];
+  const status = !uid ? { t: 0, e: false } : r?.o ? { t: nextTier(r.t, r.o), e: !!r.ne } : statusAt(s, recs, l.k);
+  return { season: s, ladder: l, status, ms: ladderMs(l, getSessions()), recs, over: { out: !!r?.o } };
 }
 
 /** そのシーズンの記録（ランクのタブの報酬の進み具合） */
@@ -142,6 +152,7 @@ let lastRun = 0;
 
 /** 結果を決めて、報酬を受け取り、今の時間を送る（何回呼んでもよい。force でなければ1分に1回まで） */
 export function syncRank(force = false): Promise<void> {
+  if (seasonsClosed()) return Promise.resolve(); // 2027-01-01〜：タブがないので、読み書きもしない
   if (running) return running;
   if (!force && Date.now() - lastRun < 60_000) return Promise.resolve();
   lastRun = Date.now();

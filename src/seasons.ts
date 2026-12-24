@@ -1,6 +1,6 @@
 // みんなのイベントのシーズン。「チャプター1 シーズン1」のように数える。
-// 決めたシーズン（SEASONS）が終わったら、同じチャプターの次のシーズンが同じ長さで自動で続く
-// （手で更新しなくても、イベントが途切れない）。新しいチャプターや特別なシーズンは SEASONS に足す。
+// 決めたシーズンは SEASONS。
+// 2026-12-24（ユーザーの指示）：シーズンとランクは 2026-12-31 で終わり。C1S2 が最後で、自動では続かない（下の SEASONS_CLOSE_AT）。
 
 export interface Tier {
   h: number;
@@ -54,7 +54,7 @@ interface Def {
   look?: string;
 }
 
-/** 決めたシーズン（日付の順）。このあとは同じチャプターで自動で続く */
+/** 決めたシーズン（日付の順）。これで全部 */
 export const SEASONS: Def[] = [
   {
     chapter: 1,
@@ -75,14 +75,21 @@ export const SEASONS: Def[] = [
     chapter: 1,
     season: 2,
     start: '2026-12-22',
-    days: 40,
+    // 2026-12-24（ユーザーの指示「12/31で閉じる」）：40日 → 9日（12/30 まで）。ラダー3回ぶんでちょうど終わり、
+    // 最後の結果（12/31 朝7時ごろ）と報酬の受け取りを、タブが消える前の 12/31 に見られる
+    days: 9,
     title: '霜天黎明のアウローラ',
     en: 'AURORA OF FROST AND DAWN',
     look: 'soutei',
   },
 ];
 
-const DEFAULT_DAYS = 40;
+/** シーズンとランクのタブを消す時刻（日本時間 2027-01-01 0:00） */
+export const SEASONS_CLOSE_AT = Date.UTC(2026, 11, 31, 15);
+export const seasonsClosed = (now = Date.now()): boolean => now >= SEASONS_CLOSE_AT;
+/** 終わったシーズンの報酬を受け取れる最後の日（タブが消えたあとはホームから） */
+export const SEASON_CLAIM_UNTIL = '2027-01-31';
+
 const DEFAULT_GOAL_H = 2000;
 
 /** '2026-11-28' の n 日後 */
@@ -157,11 +164,8 @@ export function seasonsUntil(day: string): Season[] {
     if (next && next.start > s.end) {
       i++;
       s = make(next);
-    } else {
-      s = make({ chapter: s.chapter, season: s.season + 1, start: addDayKey(s.end, 1), days: DEFAULT_DAYS });
-    }
+    } else break; // 決めたシーズンはこれで終わり（2026-12-24 までは、同じチャプターで自動で続けていた）
     out.push(s);
-    if (out.length > 1000) break; // 念のため
   }
   return out;
 }
@@ -173,11 +177,12 @@ export function seasonAt(day: string): Season | null {
   return day >= s.start && day <= s.end ? s : null;
 }
 
-/** そのひとつ前のシーズン */
-export function prevSeason(s: Season): Season | null {
-  const list = seasonsUntil(s.start);
-  const i = list.findIndex((x) => x.id === s.id);
-  return i > 0 ? list[i - 1] : null;
+/** day より前に終わったシーズンのうち、まだ報酬を受け取れるもの（新しい順） */
+export function pastSeasons(day: string): Season[] {
+  if (day > SEASON_CLAIM_UNTIL) return [];
+  return seasonsUntil(day)
+    .filter((s) => s.end < day)
+    .reverse();
 }
 
 /** 名前（'C1S1' など）。わからなければ id のまま */

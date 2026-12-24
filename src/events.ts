@@ -5,7 +5,7 @@
 import { api } from './cloud/api';
 import { dateKey } from './cloud/model';
 import { addEntries, hasEntry } from './gumi';
-import { inSeason, prevSeason, seasonAt, type Season } from './seasons';
+import { inSeason, pastSeasons, seasonAt, seasonsClosed, type Season } from './seasons';
 import { getSessions, settings } from './store';
 import { HOUR } from './time';
 
@@ -16,10 +16,12 @@ const today = (now = Date.now()): string => dateKey(now, settings.dayBoundaryMin
 
 export const currentSeason = (now = Date.now()): Season | null => seasonAt(today(now));
 
-/** 今のシーズンと、ひとつ前のシーズン（受け取り忘れ用） */
-export function liveSeasons(now = Date.now()): { cur: Season | null; prev: Season | null } {
-  const cur = currentSeason(now);
-  return { cur, prev: cur ? prevSeason(cur) : null };
+/** 今のシーズンと、終わったシーズン（受け取り忘れ用。新しい順）。
+ *  最後のシーズンが終わってからタブが消えるまで（12/31）は、最後のシーズンを cur のまま出す */
+export function liveSeasons(now = Date.now()): { cur: Season | null; past: Season[] } {
+  const past = pastSeasons(today(now));
+  const cur = currentSeason(now) ?? (seasonsClosed(now) ? null : (past[0] ?? null));
+  return { cur, past: past.filter((s) => s.id !== cur?.id) };
 }
 
 /** この端末の記録の、そのシーズンの合計 */
@@ -106,8 +108,8 @@ export async function loadTotal(id: string): Promise<Cached | null> {
   return all[id];
 }
 
-/** 受け取れる段階の数（覚えている合計で数える。今のシーズンとひとつ前） */
+/** 受け取れる段階の数（覚えている合計で数える。今のシーズンと終わったシーズン） */
 export function claimableTiers(now = Date.now()): number {
-  const { cur, prev } = liveSeasons(now);
-  return [cur, prev].reduce((n, s) => (s ? n + tiers(s, cachedTotal(s.id)?.total ?? null).filter((t) => t.ready).length : n), 0);
+  const { cur, past } = liveSeasons(now);
+  return [cur, ...past].reduce((n, s) => (s ? n + tiers(s, cachedTotal(s.id)?.total ?? null).filter((t) => t.ready).length : n), 0);
 }

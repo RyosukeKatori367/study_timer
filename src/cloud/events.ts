@@ -5,7 +5,7 @@
 import { dateKey } from './model';
 import { cloudUser } from './account';
 import { fb } from './firebase';
-import { TOP_RANK, addDayKey, inBoard, inSeason, monthBoardId, prevSeason, seasonAt, seasonsUntil, weekBoardId, type Season } from '../seasons';
+import { TOP_RANK, addDayKey, inBoard, inSeason, monthBoardId, pastSeasons, seasonAt, seasonsUntil, weekBoardId, type Season } from '../seasons';
 import { addEntries, hasEntry } from '../gumi';
 import { getSessions, settings } from '../store';
 import { cachedProfile, getProfile } from './profile';
@@ -56,11 +56,9 @@ function seasonTotal(s: Season): number {
   return ms;
 }
 
-/** 今のシーズンとひとつ前 */
+/** 今のシーズンとひとつ前（最後のシーズンが終わったあとは、そのシーズン） */
 function live(): Season[] {
-  const cur = seasonAt(today());
-  const prev = cur ? prevSeason(cur) : null;
-  return [cur, prev].filter((s): s is Season => s !== null);
+  return [seasonAt(today()), pastSeasons(today())[0]].filter((s): s is Season => !!s);
 }
 
 /** 週間・月間（今と、ひとつ前）の自分の合計 */

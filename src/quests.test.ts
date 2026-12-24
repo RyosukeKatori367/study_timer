@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { addSession, saveSettings, settings } from './store';
 import { claimQuest, dailyAllClear, dailyDefs, dailyQuests, weeklyDefs, weeklyQuests } from './quests';
 import { longestStreak } from './achievements';
-import { claimTiers, tiers } from './events';
-import { daysLeftIn, seasonAt, seasonsUntil } from './seasons';
+import { claimTiers, liveSeasons, tiers } from './events';
+import { daysLeftIn, seasonAt, seasonsClosed, seasonsUntil } from './seasons';
 
 const HOUR = 3600000;
 const MIN = 60000;
@@ -81,13 +81,25 @@ describe('シーズン', () => {
     expect(daysLeftIn(s, '2026-12-21')).toBe(1);
     expect(seasonAt('2026-11-27')).toBeNull();
   });
-  it('終わったら次のシーズンが自動で続く', () => {
+  it('シーズン2（12/30 まで）が最後で、そのあとは続かない', () => {
     const s2 = seasonAt('2026-12-22')!;
     expect(s2.id).toBe('c1s2');
     expect(s2.start).toBe('2026-12-22');
-    expect(s2.end).toBe('2027-01-30');
+    expect(s2.end).toBe('2026-12-30');
     expect(s2.goalH).toBe(2000);
-    expect(seasonsUntil('2027-06-01').map((x) => x.id).slice(0, 4)).toEqual(['c1s1', 'c1s2', 'c1s3', 'c1s4']);
+    expect(seasonsUntil('2027-06-01').map((x) => x.id)).toEqual(['c1s1', 'c1s2']);
+    expect(seasonAt('2026-12-31')).toBeNull();
+  });
+  it('12/31 は最後のシーズンを出したまま。1/1 にタブが消えて、報酬は 1/31 まで受け取れる', () => {
+    const at = (m: number, d: number) => liveSeasons(new Date(m === 12 ? 2026 : 2027, m - 1, d, 12).getTime());
+    const ids = (x: ReturnType<typeof at>) => [x.cur?.id ?? null, x.past.map((s) => s.id)];
+    expect(ids(at(12, 24))).toEqual(['c1s2', ['c1s1']]);
+    expect(ids(at(12, 31))).toEqual(['c1s2', ['c1s1']]);
+    expect(ids(at(1, 1))).toEqual([null, ['c1s2', 'c1s1']]);
+    expect(ids(at(1, 31))).toEqual([null, ['c1s2', 'c1s1']]);
+    expect(ids(at(2, 1))).toEqual([null, []]);
+    expect(seasonsClosed(Date.parse('2026-12-31T23:59:59+09:00'))).toBe(false);
+    expect(seasonsClosed(Date.parse('2027-01-01T00:00:00+09:00'))).toBe(true);
   });
 });
 

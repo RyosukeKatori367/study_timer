@@ -42,7 +42,7 @@ import {
 } from '../rank';
 import { rankIcon } from '../rank-icons';
 import { RANK_CHANGE, RANK_REWARD, lastResult, markResultSeen, rankNow, seasonRecs, syncRank, unseenResult, type RankNow, type RankResult } from '../rankflow';
-import { addDayKey, md } from '../seasons';
+import { md } from '../seasons';
 import * as sfx from '../sfx';
 import { getSessions } from '../store';
 import { tagsHtml } from '../tags';
@@ -88,7 +88,7 @@ function currentId(rn: RankNow | null): string {
 }
 
 function heroHtml(rn: RankNow | null): string {
-  if (!rn) return `<div class="rq-hero"><div class="rq-tiername">次のシーズンをお楽しみに</div></div>`;
+  if (!rn) return `<div class="rq-hero"><div class="rq-tiername">ランクは終了しました</div></div>`;
   const { season: s, ladder: l, status } = rn;
   const prev = rn.recs[l.k - 1];
   const t = status?.t ?? prev?.t ?? 0;
@@ -98,7 +98,7 @@ function heroHtml(rn: RankNow | null): string {
     <div class="rq-hero">
       <div class="rq-big">${rankIcon(id, { season: s.id, px: 112 })}</div>
       <div class="rq-tiername">${esc(rankName(t, e))}</div>
-      <div class="rq-ribbon"><span>${esc(s.short)}${isPreseason(s) ? '・プレシーズン' : ''}</span><b>${e ? 'Astral の1位' : `ラダー ${ladderNo(s.id, l.k)} / ${ladderTotal(s)}`}</b></div>
+      <div class="rq-ribbon"><span>${esc(s.short)}${isPreseason(s) ? '・プレシーズン' : ''}</span><b>${rn.over ? (rn.over.out ? '最終ランク' : '最後の結果を集計中') : e ? 'Astral の1位' : `ラダー ${ladderNo(s.id, l.k)} / ${ladderTotal(s)}`}</b></div>
     </div>`;
 }
 
@@ -283,12 +283,17 @@ function seasonCalHtml(rn: RankNow): string {
     <section class="sns-card rq-card">
       <div class="rq-card-head"><span>シーズンのカレンダー</span><span class="head-note">${esc(s.short)}：${md(s.start)}〜${md(s.end)}</span></div>
       <div class="rq-cal">${cells}</div>
-      <p class="rq-note">▲ 昇格・＝ 残留・▼ 降格・💤 不参加・… 集計中。${md(addDayKey(s.end, 1))} から次のシーズン（全員ブロンズから）</p>
+      <p class="rq-note">▲ 昇格・＝ 残留・▼ 降格・💤 不参加・… 集計中。これが最後のシーズンです。ランクのタブは 12/31 で閉じます</p>
     </section>`;
 }
 
 function ladderTab(rn: RankNow | null): string {
   if (!rn) return '';
+  if (rn.over) {
+    return `<section class="sns-card rq-card rq-wait"><div class="rq-wait-icon">🏁</div><b>ラダーは全部終わりました</b><span>${
+      rn.over.out ? '最後の結果は「結果」から見られます' : `最後の結果は ${clock(rn.ladder.end + SETTLE_MS)}ごろに出ます`
+    }。ランクのタブは 12/31 で閉じます</span></section>`;
+  }
   if (!api.user()) {
     return `${timelineHtml(rn)}<section class="sns-card rq-card"><p class="sns-lead">ログインすると、ランクに参加できます</p><button type="button" class="btn primary" data-rq-login>ログイン・新しく登録</button></section>`;
   }

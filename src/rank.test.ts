@@ -21,6 +21,8 @@ import { HOUR } from './time';
 
 const c1s1 = seasonAt('2026-12-15')!;
 const c1s2 = seasonAt('2026-12-22')!;
+/** 40日のシーズン（2026-12-24 に9日に縮める前の C1S2。長いシーズンの計算を確かめる） */
+const long = { ...c1s2, days: 40, end: '2027-01-30' };
 
 describe('ラダーの区切り', () => {
   it('日本時間の朝4時で区切る', () => {
@@ -39,8 +41,15 @@ describe('ラダーの区切り', () => {
     expect(ls[5].id).toMatch(/^c[0-9]+s[0-9]+-[0-9]{1,2}-[0-9]{10}$/);
   });
 
-  it('C1S2（40日）は13回、最後だけ4日', () => {
+  it('C1S2（12/30 まで）は3回。もう始まっていたラダーの名前と区切りは変わらない', () => {
     const ls = ladders(c1s2);
+    expect(ls).toHaveLength(3);
+    expect(ls[2].end).toBe(jstAt('2026-12-31', 4));
+    expect(ls.map((l) => l.id)).toEqual(ladders(long).slice(0, 3).map((l) => l.id));
+  });
+
+  it('40日のシーズンは13回、最後だけ4日', () => {
+    const ls = ladders(long);
     expect(ls).toHaveLength(13);
     expect(ls[0].start).toBe(jstAt('2026-12-22', 4));
     expect(ls[12].end - ls[12].start).toBe(4 * 24 * HOUR);
@@ -154,7 +163,7 @@ describe('シーズンの記録と報酬', () => {
       4: { t: 1, o: 'up' },
       5: { t: 2, o: 'stay' },
     };
-    const r = seasonRewards(c1s2, recs, false);
+    const r = seasonRewards(long, recs, false);
     expect(r.counts.slice(0, 4)).toEqual([5, 4, 2, 0]);
     expect(r.tiers).toEqual([0, 1]);
   });
@@ -163,20 +172,20 @@ describe('シーズンの記録と報酬', () => {
     const recs: SeasonRecs = {};
     for (let k = 0; k < 12; k++) recs[k] = { t: 0, o: 'absent' };
     recs[12] = { t: 4, o: 'up', ne: false };
-    const end = seasonRewards(c1s2, recs, true);
+    const end = seasonRewards(long, recs, true);
     expect(end.tiers).toEqual([0, 1, 2, 3, 4, 5]);
     expect(end.ephemeral).toBe(false);
     recs[12] = { t: 5, o: 'stay', ne: true };
-    expect(seasonRewards(c1s2, recs, true).ephemeral).toBe(true);
-    expect(seasonRewards(c1s2, recs, false).ephemeral).toBe(false);
+    expect(seasonRewards(long, recs, true).ephemeral).toBe(true);
+    expect(seasonRewards(long, recs, false).ephemeral).toBe(false);
     const seven: SeasonRecs = {};
     for (let k = 0; k < 7; k++) seven[k] = { t: 5, o: 'stay', ne: true };
-    expect(seasonRewards(c1s2, seven, false).ephemeral).toBe(true);
+    expect(seasonRewards(long, seven, false).ephemeral).toBe(true);
   });
 
   it('1回も参加していなければ何もない', () => {
     const recs: SeasonRecs = { 12: { t: 0, o: 'absent' } };
-    expect(seasonRewards(c1s2, recs, true)).toMatchObject({ tiers: [], ephemeral: false });
+    expect(seasonRewards(long, recs, true)).toMatchObject({ tiers: [], ephemeral: false });
   });
 
   it('残留ラインは上のランクほど高い', () => {
