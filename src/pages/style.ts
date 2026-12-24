@@ -1,5 +1,5 @@
 // ロッカーのジャンルのページ（ストアのタブで左にスワイプしたロッカーから開く）。テーマ・模様・タグの一覧。
-// まだ持っていないものは灰色で鍵がかかる。ガチャで出るか、交換所でグミと交換すると使えるようになる。
+// まだ持っていないものは灰色で鍵がかかる。グミと交換すると使えるようになる（ガチャは 2026-12-25 に廃止）。
 // ウォッチフェイスは「計測画面」のページ（src/pages/runcfg.ts）にある。
 
 import { isMyUnique, refreshUnique, uniqueOwner } from '../unique';
@@ -14,7 +14,6 @@ import {
   THEMES,
   currentPattern,
   currentTheme,
-  exchangePrice,
   isOwned,
   ownedTags,
   useStyle,
@@ -25,18 +24,16 @@ import {
 import { fxOf } from '../ui/bgfx';
 import { api } from '../cloud/api';
 import { balance, fmtGumi, kakera } from '../gumi';
-import { exchange, exchangeKakera } from '../shop';
+import { exchange, exchangeKakera, priceOf } from '../shop';
 import { TAGS, TAG_MAX, askTagText, joinTags, shownTags, splitTag, tagById, tagHtml, tagParts } from '../tags';
-import { ACHIEVEMENTS } from '../achievements';
+import { ACHIEVEMENTS, isClosedAch } from '../achievements';
 import { GRANTS_CHANGE } from '../grants';
 import { $, esc } from '../ui/dom';
 import { pickList } from '../ui/sheet';
 import { toast } from '../ui/toast';
-import { LOCK, coinHtml, paintPatterns, previewHtml, rarityTag, starsOf } from './styleparts';
+import { LOCK, coinHtml, paintPatterns, previewHtml, rarityTag } from './styleparts';
 import { openNameStyle } from './namestyle';
-import { limitedBanner } from './limited';
 import { openLocker } from './store';
-import { md } from '../seasons';
 
 /** 一覧の絞り込み */
 let filter: 'all' | 'owned' | 'locked' = 'all';
@@ -58,7 +55,7 @@ export function openGenre(g: Genre): void {
 
 function tileHtml(item: StyleItem, selected: boolean): string {
   const owned = isOwned(item.id);
-  const price = owned ? undefined : exchangePrice(item);
+  const price = owned ? undefined : priceOf(item);
   return `
     <button type="button" class="style-tile${owned ? '' : ' locked'}" data-id="${esc(item.id)}" aria-pressed="${selected}"
       aria-label="${esc(item.name)}${owned ? '' : '（まだ持っていません）'}">
@@ -73,9 +70,7 @@ function tileHtml(item: StyleItem, selected: boolean): string {
           ? `<span class="style-price one-owner">${uniqueLabel(item)}</span>`
           : price
           ? `<span class="style-price">${fmtGumi(price)}</span>`
-          : !owned && (item.rarity === 'UR' || item.rarity === 'LEGEND')
-            ? `<span class="style-price"><span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span></span>`
-            : rarityTag(item.rarity)
+          : rarityTag(item.rarity)
       }
     </button>`;
 }
@@ -141,7 +136,7 @@ export function initStylePage(view: HTMLElement): void {
           : genre === 'theme'
             ? 'テーマはボタン・計測の円・下のメニューの色が変わります。「動く」は背景が動くテーマです。'
             : '模様は背景に出ます（計測中の画面には出しません）。'
-      }まだのものは、ストアのグミガチャで出るか、グミと交換できます（数字は交換に使うグミ）</p>`;
+      }まだのものは、グミと交換できます（数字は交換に使うグミ）</p>`;
     paintPatterns(view, theme.light);
     $('.view-back', view).onclick = back;
 
@@ -186,13 +181,13 @@ export function initStylePage(view: HTMLElement): void {
   render();
 }
 
-/** タグの一覧：開発者タグ・配られたタグ（古参など）と、ガチャのタグ */
+/** タグの一覧：開発者タグ・配られたタグ（古参など）と、交換できるタグ */
 function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], sel: string | string[]) => string): string {
   const uid = api.user()?.uid;
   // 付けているタグ（3つまで）
   const wearing = uid ? shownTags(uid, profileTag()).map((d) => d.id) : [];
   const owned = ownedTags(uid);
-  // ガチャのタグでも、ガチャで引かずに配られたもの（K を配ったときなど）はここに出す
+  // 交換できるタグでも、配られたもの（K を配ったときなど）はここに出す
   const extra =
     filter === 'locked'
       ? []
@@ -215,7 +210,7 @@ function tagGrid(filter: 'all' | 'owned' | 'locked', grid: (items: StyleItem[], 
   const locked =
     filter === 'owned'
       ? ''
-      : TAGS.filter((t) => (t.ach || t.tier || t.rank) && !owned.includes(t.id))
+      : TAGS.filter((t) => (t.ach || t.tier || t.rank) && !owned.includes(t.id) && !(t.ach && isClosedAch(t.ach)))
           .map((t) => {
             const secret = t.ach === 'secret';
             return `
@@ -250,39 +245,27 @@ function uniqueLabel(item: StyleItem): string {
 export async function offerExchange(item: StyleItem): Promise<boolean> {
   if (isUniqueItem(item)) {
     const o = uniqueOwner((item as TagItem).tag);
-    toast(o ? `「${item.name}」は ${o.name || 'だれか'}さんが持っています（世界で1人だけ）` : `「${item.name}」は世界で1人だけのタグ。ガチャで最初に引いた人のものになります`);
+    toast(o ? `「${item.name}」は ${o.name || 'だれか'}さんが持っています（世界で1人だけ）` : `「${item.name}」は世界で1人だけのタグ。いまは手に入りません`);
     return false;
   }
-  const price = exchangePrice(item);
+  const price = priceOf(item);
   if (price === undefined) {
-    if (item.limited) {
-      const s = limitedBanner(item.limited);
-      toast(s ? `${s.kind === 'pickup' ? 'ピックアップガチャ' : '期間限定ガチャ'}で出ます（${md(s.end)}まで）` : '期間限定でした（今は手に入りません）');
-      return false;
-    }
-    // ★5・★6 はかけらで交換
-    const kk = kakera();
-    if (kk < KAKERA_UR_PRICE) {
-      toast(`${starsOf(item.rarity)} の交換には かけら ◆${fmtGumi(KAKERA_UR_PRICE)} いります（今 ◆${fmtGumi(kk)}。ガチャでかぶるたびに ◆20）`);
-      return false;
-    }
-    const j = await pickList(`「${item.name}」を交換しますか？`, [
-      { label: `かけら ◆${fmtGumi(KAKERA_UR_PRICE)}で交換する`, sub: `残り ◆${fmtGumi(kk - KAKERA_UR_PRICE)}` },
-    ]);
-    if (j !== 0 || !exchangeKakera(item)) return false;
-    toast(`「${item.name}」を手に入れました`);
-    if (item.kind === 'perk') openNameStyle();
-    return true;
+    toast('期間限定でした（今は手に入りません）');
+    return false;
   }
   const have = balance();
-  if (have < price) {
+  // ★5 は、ガチャのころにためた かけら でも交換できる（期間限定のものはグミだけ）
+  const kk = item.rarity === 'UR' && !item.limited ? kakera() : 0;
+  const ways = [
+    ...(have >= price ? [{ label: `${fmtGumi(price)}グミで交換する`, sub: `残り ${fmtGumi(have - price)}グミ`, pay: exchange }] : []),
+    ...(kk >= KAKERA_UR_PRICE ? [{ label: `かけら ◆${fmtGumi(KAKERA_UR_PRICE)}で交換する`, sub: `残り ◆${fmtGumi(kk - KAKERA_UR_PRICE)}`, pay: exchangeKakera }] : []),
+  ];
+  if (!ways.length) {
     toast(`交換には ${fmtGumi(price)}グミ いります（今 ${fmtGumi(have)}グミ）`);
     return false;
   }
-  const i = await pickList(`「${item.name}」を交換しますか？`, [
-    { label: `${fmtGumi(price)}グミで交換する`, sub: `残り ${fmtGumi(have - price)}グミ` },
-  ]);
-  if (i !== 0 || !exchange(item)) return false;
+  const i = await pickList(`「${item.name}」を交換しますか？`, ways.map(({ label, sub }) => ({ label, sub })));
+  if (i === null || !ways[i]?.pay(item)) return false;
   toast(`「${item.name}」を手に入れました`);
   if (item.kind !== 'tag') useStyle(item);
   return true;

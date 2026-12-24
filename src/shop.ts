@@ -1,8 +1,12 @@
-// ショップ：グミガチャ（1回・10回）と交換所。グミが足りなければ何もしない。
+// 交換所。グミが足りなければ何もしない。
+// ガチャは 2026-12-25 に廃止した（ユーザーの指示）。引く処理（drawGacha・drawLimited）は、履歴の形の確かめとラボのためだけに残してある。アプリからは呼ばない。
+
+import { activeBanner } from "./banners";
 
 import { balance, newId, pityCount, spend, spendKakera } from "./gumi";
 import { settings } from "./store";
 import {
+  EXCHANGE_PRICE,
   GACHA10_COST,
   GACHA_COST,
   KAKERA_PER_DUPE,
@@ -114,9 +118,19 @@ export function exchangeKakera(item: StyleItem): boolean {
   });
 }
 
+/** 今いくらで交換できるか（できないものは undefined）。期間限定のものは、その期間のあいだだけ交換所に並ぶ */
+export const priceOf = (item: StyleItem): number | undefined =>
+  isUniqueItem(item)
+    ? undefined
+    : item.limited
+      ? activeBanner(item.limited)
+        ? EXCHANGE_PRICE[item.rarity]
+        : undefined
+      : exchangePrice(item);
+
 /** 交換所で手に入れる。できたら true */
 export function exchange(item: StyleItem): boolean {
-  const price = exchangePrice(item);
+  const price = priceOf(item);
   if (price === undefined || isOwned(item.id)) return false;
   return (
     spend(

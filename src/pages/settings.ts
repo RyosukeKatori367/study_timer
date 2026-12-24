@@ -24,7 +24,7 @@ import { RUNCFG_EMBED_SHOW, initRunCfgPage } from './runcfg';
 import { onSwipe } from '../ui/swipetabs';
 import { ui } from '../sfx';
 
-type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence' | 'gachaFx' | 'gifAuto';
+type ToggleKey = 'overrun' | 'finishHold' | 'lapAdvance' | 'keepAwake' | 'tilt' | 'sound' | 'lapSound' | 'sfx' | 'leaveTrack' | 'bgAnim' | 'presence' | 'gifAuto';
 
 interface ToggleRow {
   kind: 'toggle';
@@ -191,7 +191,6 @@ const GROUPS: Group[] = [
         pick: () => choose('時間の表示', 'durationStyle', STYLES),
       },
       { kind: 'toggle', key: 'bgAnim', label: '背景のアニメーション（SR以上のテーマなど）' },
-      { kind: 'toggle', key: 'gachaFx', label: 'ガチャの動画と演出（オフにするとすぐ結果）' },
       { kind: 'toggle', key: 'gifAuto', label: 'タイムラインの GIF を自動で再生', note: 'オフにすると、押して大きくしたときだけ動きます' },
     ],
   },
@@ -202,7 +201,7 @@ const GROUPS: Group[] = [
     rows: [
       { kind: 'toggle', key: 'sound', label: '終了・切り替えで音を鳴らす' },
       { kind: 'toggle', key: 'lapSound', label: 'lap を押したときに音を鳴らす' },
-      { kind: 'toggle', key: 'sfx', label: '効果音（ボタン・ガチャ・演出）' },
+      { kind: 'toggle', key: 'sfx', label: '効果音（ボタン・演出）' },
     ],
   },
   {

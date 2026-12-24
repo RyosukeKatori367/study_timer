@@ -55,7 +55,7 @@ export function playClosingIntro(openGift: () => void): void {
         <div class="nt-head">スタプラで良くね</div>
         <p class="nt-note cl-lead">シーズンとランクは${closed ? '終了しました' : '、12/31 で終了します'}。</p>
         <div class="nt-list">${rows.map(([d, t], i) => `<div class="nt-row cl-row" style="--i:${i}"><b>${d}</b><span>${t}</span></div>`).join('')}</div>
-        <p class="nt-note">タイマー・統計・グループ・ガチャは<br>これまで通り使えます。</p>
+        <p class="nt-note">タイマー・統計・グループは<br>これまで通り使えます。</p>
         <button type="button" class="btn primary nt-ok">${gift ? '全員に20,000グミ・受け取る' : 'OK'}</button>
       </div>
     </div>`);

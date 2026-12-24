@@ -1,5 +1,5 @@
 // 新しいタグのお知らせ（2026-12-08、ユーザーの指示「次ガチャタブ開いたら画面に新タグ追加のアナウンス」）。
-// ストア（ガチャ）を開いたとき、まだ見ていなければ1回だけ（この端末で）、まん中にカードで出す。
+// ストアを開いたとき、まだ見ていなければ1回だけ（この端末で）、まん中にカードで出す。
 // 次に新しいタグを足したら、BATCHES の頭に足す。前のお知らせを見た人には、そのあとに足したタグだけ出す。
 
 import { ui } from '../sfx';
@@ -35,7 +35,7 @@ function unseenTags(): string[] {
 }
 const seen = (): boolean => unseenTags().length === 0;
 
-/** ストアを開いたときに呼ぶ。ほかの全画面のお知らせやガチャが出ているときは、次に開いたときにする */
+/** ストアを開いたときに呼ぶ。ほかの全画面のお知らせが出ているときは、次に開いたときにする */
 export function maybeNewTagsIntro(): void {
   if (seen() || Date.now() > UNTIL) return;
   if (!document.querySelector('.view.active[data-view="store"]')) return;
@@ -74,7 +74,7 @@ export function playNewTagsIntro(): void {
         <div class="nt-kicker">NEW</div>
         <div class="nt-head">新しいタグが ${tags.length}種類</div>
         <div class="nt-list">${rows}</div>
-        <p class="nt-note">グミガチャで出ます${tags.includes('to') ? '<br>「しがない〇〇徒」の〇〇に好きな文字を入れられます（例：しがない数学徒）' : ''}</p>
+        <p class="nt-note">ストアの交換所で手に入ります${tags.includes('to') ? '<br>「しがない〇〇徒」の〇〇に好きな文字を入れられます（例：しがない数学徒）' : ''}</p>
         <button type="button" class="btn primary nt-ok">OK</button>
       </div>
     </div>`);

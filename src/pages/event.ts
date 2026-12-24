@@ -1,7 +1,7 @@
 // ホーム（下のメニューの4つ目。中の名前は event のまま）。
 // ウィジェットを並べる：ログインボーナス・今日のやること・今日の勉強・今日のクエスト・シーズン・今週の目標・お知らせ。
 // 「編集」で並べ替えと、出す・出さないを決める（settings.homeOrder・homeHidden）。
-// シーズンの箱を押すと、報酬・貢献度ランキング・期間限定ガチャ・シーズンの説明が開く。今週の箱を押すと、今週の目標と日曜ボーナスが開く。
+// シーズンの箱を押すと、報酬・貢献度ランキング・シーズンの説明が開く。今週の箱を押すと、今週の目標と日曜ボーナスが開く。
 
 import { FES_OPEN, bindFesLateReward, fesLateRewardHtml, hasFesPage, mountFes, refreshFes } from './fes';
 import { api } from '../cloud/api';
@@ -9,7 +9,7 @@ import { JOIN_MS, cachedTotal, claimTiers, liveSeasons, loadTotal, mySeasonMs, t
 import { SEASON_CLAIM_UNTIL, TOP_RANK, daysLeftIn, md, seasonsClosed, type Season } from '../seasons';
 import { emblemSvg, introUnseen, playSeasonIntro } from './season-intro';
 import { dateKey } from '../cloud/model';
-import { GUMI_CHANGE, STUDY_BLOCK, balance, STUDY_BONUS, fmtGumi, nextStudyBonusIn } from '../gumi';
+import { GUMI_CHANGE, STUDY_BLOCK, STUDY_BONUS, fmtGumi, nextStudyBonusIn } from '../gumi';
 import { NEWS, isNewNews } from '../news';
 import { openNewsPage } from './news-page';
 import { SUNDAY_BONUS, claimQuest, claimSunday, dailyAllClear, dailyQuests, sundayBonus, weekInfo, weeklyQuests, type Quest } from '../quests';
@@ -25,9 +25,6 @@ import { tagById, tagHtml, tagsHtml } from '../tags';
 import { setTag } from './style';
 import { avatar } from './group/ui';
 import { bindLoginCard, loginCardHtml } from './login-card';
-import { bindLimitedEntries, limitedEntry } from './limited';
-import { openShop } from './store';
-import { jarSvg } from './styleparts';
 import { HOUR, fmtHM, fmtTimeOfDay } from '../time';
 import { esc } from '../ui/dom';
 import { toast } from '../ui/toast';
@@ -40,7 +37,6 @@ const WIDGETS = [
   { id: 'quest', name: '今日のクエスト' },
   { id: 'season', name: 'シーズン（みんなのイベント）' },
   { id: 'week', name: '今週の目標' },
-  { id: 'gacha', name: 'ガチャ' },
   { id: 'news', name: 'お知らせ' },
 ] as const;
 type WidgetId = (typeof WIDGETS)[number]['id'];
@@ -284,7 +280,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       )
       .join('');
 
-  /** シーズンの箱（開くと報酬・ランキング・限定ガチャ・説明）と、前のシーズンの受け取り忘れ */
+  /** シーズンの箱（開くと報酬・ランキング・説明）と、前のシーズンの受け取り忘れ */
   const seasonWidget = (full = false): string => {
     const now = Date.now();
     const { cur } = liveSeasons(now);
@@ -319,7 +315,7 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
               : `<p class="ev-sub">ログインしている人みんなの、シーズン中の勉強時間を合わせます。ログインすると参加できます</p>
                  <button type="button" class="btn primary small" data-login>ログイン・登録</button>`
           }
-          ${full ? '' : `<div class="ev-more">${ready ? '<i class="box-dot"></i>' : ''}${open ? 'とじる' : '報酬・ランキング・限定ガチャ'}<span class="sec-chev" aria-hidden="true">›</span></div>`}
+          ${full ? '' : `<div class="ev-more">${ready ? '<i class="box-dot"></i>' : ''}${open ? 'とじる' : '報酬・ランキング'}<span class="sec-chev" aria-hidden="true">›</span></div>`}
         </div>
       </section>
       ${
@@ -330,7 +326,6 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
                  ${tierRows(list, mine)}
                </section>
                ${signed ? rankingCard(cur) : ''}
-               ${limitedEntry()}
                <section class="sns-card ev-card season-about">
                  <div class="ev-card-head"><span>シーズンについて</span></div>
                  <p class="sns-lead">ログインしている人みんなの、${md(cur.start)}〜${md(cur.end)}の勉強時間を合わせて、目標をめざします。報酬は、シーズン中に1時間以上 勉強した人が受け取れます。<b>これが最後のシーズンで、このページは 12/31 で閉じます。</b>受け取り忘れは、${md(SEASON_CLAIM_UNTIL)}までホームから受け取れます。シーズンが終わったとき、貢献度ランキングで${TOP_RANK}位以内の人には「トップランカー」のタグ（ずっと使えます）</p>
@@ -417,18 +412,6 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       </button>`;
   };
 
-  /** ガチャ（グミガチャと、今引ける期間限定・ピックアップ） */
-  const gachaWidget = (): string => `
-      <section class="sns-card ev-card home-gacha">
-        <div class="ev-card-head"><span>ガチャ</span><span class="head-note">${fmtGumi(balance())}グミ</span></div>
-        <button type="button" class="home-gacha-main" data-open-shop>
-          <span class="home-gacha-jar" aria-hidden="true">${jarSvg()}</span>
-          <span class="lim-entry-text"><b>グミガチャ</b><small>テーマ・模様・タグ・交換所</small></span>
-          <span class="chevron" aria-hidden="true">›</span>
-        </button>
-        <div class="home-gacha-lims">${limitedEntry()}</div>
-      </section>`;
-
   /** お知らせ（いちばん新しいもの） */
   const newsWidget = (): string => {
     const n = NEWS[0];
@@ -465,8 +448,6 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         return weekBox(Date.now());
       case 'news':
         return newsWidget();
-      case 'gacha':
-        return gachaWidget();
     }
   };
 
@@ -645,10 +626,6 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
       document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'stats' }));
     });
     view.querySelectorAll<HTMLElement>('[data-open-news]').forEach((b) => (b.onclick = openNews));
-    view.querySelector<HTMLElement>('[data-open-shop]')?.addEventListener('click', () => {
-      openShop();
-      document.dispatchEvent(new CustomEvent(SHOW_VIEW, { detail: 'store' }));
-    });
     view.querySelectorAll<HTMLElement>('[data-box]').forEach((b) => {
       const toggle = () => {
         const k = b.dataset.box as keyof typeof boxOpen;
@@ -665,7 +642,6 @@ export function initEventPage(view: HTMLElement, openLogin: () => void): void {
         }
       };
     });
-    bindLimitedEntries(view);
     view.querySelector<HTMLElement>('[data-rkname]')?.addEventListener('click', () => {
       saveSettings({ eventName: !settings.eventName });
       render();

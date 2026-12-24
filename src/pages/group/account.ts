@@ -248,7 +248,7 @@ export async function profileScreen(nav: Nav, setup = false): Promise<Screen> {
     const box = $("[data-tags]", el);
     if (owned.length === 0) {
       box.innerHTML =
-        '<span class="sns-note" style="margin:0">まだ持っていません。グミガチャなどで手に入ります</span>';
+        '<span class="sns-note" style="margin:0">まだ持っていません。ストアの交換所などで手に入ります</span>';
       return;
     }
     const parts = tagParts(tag);

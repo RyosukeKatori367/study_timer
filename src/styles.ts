@@ -362,7 +362,8 @@ export const GACHA10_COST = 1000;
 /** かぶったときに返ってくるグミ（★5・★6 はかぶらない） */
 export const REFUND: Record<GachaRarity, number> = { N: 20, R: 40, SR: 80, SSR: 200, UR: 0, LEGEND: 0 };
 /** 交換所の値段（グミ。★5・★6 はかけらで交換） */
-export const EXCHANGE_PRICE: Partial<Record<Rarity, number>> = { N: 300, R: 600, SR: 1200, SSR: 3000 };
+// ★5 は 2026-12-25（ガチャの廃止）から。値段はガチャの天井（80回＝8000グミで必ず★5）と同じにした
+export const EXCHANGE_PRICE: Partial<Record<Rarity, number>> = { N: 300, R: 600, SR: 1200, SSR: 3000, UR: 8000 };
 
 /** 交換の値段（期間限定は交換できない） */
 export const exchangePrice = (item: StyleItem): number | undefined => (item.limited ? undefined : EXCHANGE_PRICE[item.rarity]);

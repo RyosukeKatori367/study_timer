@@ -1,4 +1,6 @@
-// 実績。これまでの記録・集めたスタイル・ガチャ・ログインから達成を決める。達成したら1回だけグミをもらえる。
+// 実績。これまでの記録・集めたスタイル・ログインから達成を決める。
+// ガチャは 2026-12-25 に廃止したので、ガチャの回数の実績と「豪運の持ち主」は、もう達成している人にだけ出す（isClosedAch）。
+// 達成したら1回だけグミをもらえる。
 
 import { api } from './cloud/api';
 import { dateKey } from './cloud/model';
@@ -124,7 +126,7 @@ const DESC: Record<string, (d: AchDef) => string> = {
   勉強した日: (d) => `勉強した日が ${d.target}日になる`,
   ポモドーロ: (d) => `ポモドーロで ${d.target}回 記録する`,
   教材: (d) => `教材を ${d.target}つ 作る`,
-  コレクション: (d) => (d.id === 'ownAll' ? 'ガチャで出るスタイルを全部集める' : `スタイルを ${d.target}個 集める`),
+  コレクション: (d) => (d.id === 'ownAll' ? '交換できるスタイルを全部集める' : `スタイルを ${d.target}個 集める`),
   ガチャ: (d) => `グミガチャを ${d.target}回 引く`,
   ログイン: (d) => `ログインボーナスを ${d.target}日 もらう`,
   みんなと: (d) => (d.id === 'group' ? 'グループに入る' : 'みんなのイベントで報酬を受け取る'),
@@ -136,6 +138,9 @@ for (const d of defs) {
 }
 
 export const ACHIEVEMENTS: readonly AchDef[] = defs;
+
+/** もう新しく達成できない実績（ガチャの廃止） */
+export const isClosedAch = (id: string): boolean => id.startsWith('gacha') || id === 'legend';
 
 /** 日付の一覧（並べたもの）から、いちばん長い連続の日数 */
 export function longestStreak(days: string[]): number {
@@ -188,7 +193,7 @@ export function achievements(ctx = achContext()): Ach[] {
     const key = `a:${d.id}`;
     const now = d.value(ctx);
     return { ...d, key, now, done: now >= d.target || hasEntry(key), claimed: hasEntry(key) };
-  });
+  }).filter((a) => a.done || !isClosedAch(a.id));
 }
 
 export const claimableAchievements = (list = achievements()): Ach[] => list.filter((a) => a.done && !a.claimed);

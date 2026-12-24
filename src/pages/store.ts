@@ -1,24 +1,20 @@
-// ストアのタブ。左右にスワイプして「ストア（ガチャ・交換所）」と「ロッカー（着替え）」を行き来する。
+// ストアのタブ。左右にスワイプして「ストア（交換所）」と「ロッカー（着替え）」を行き来する。
+// ガチャは 2026-12-25 に廃止（ユーザーの指示「ガチャ廃止しといて」）。グミは交換所で使う。
 // ロッカーのジャンルのボタンは、今使っているもの（テーマ・模様・タグ・計測画面）の見た目にする。
 
-import { claimFromResults, refreshUnique } from "../unique";
-import { prefetchIntroVideos } from "./reveal";
+import { refreshUnique } from "../unique";
 import { bgSwatch, openBgBase } from "./bgbase";
 import { cachedMine, cachedTracks, currentTrack, loadTracks } from "../music";
 import { eqHtml, jacketHtml, openMusic } from "./music";
 import { hasNamePerk, myNameStyle } from "../namestyle";
 import { openNameStyle } from "./namestyle";
 import { api } from "../cloud/api";
-import { GUMI_CHANGE, balance, fmtGumi, kakera, pityCount } from "../gumi";
-import { drawGacha } from "../shop";
+import { GUMI_CHANGE, balance, fmtGumi, gachaLog, kakera } from "../gumi";
 import { settings } from "../store";
 import {
   EXCHANGE_PRICE,
-  GACHA10_COST,
-  GACHA_COST,
   GACHA_ITEMS,
   KAKERA_UR_PRICE,
-  PITY,
   STARS,
   currentPattern,
   currentTheme,
@@ -32,17 +28,14 @@ import { GRANTS_CHANGE } from "../grants";
 import { shownTags, tagHtml } from "../tags";
 import { faceById, facePreview, type FaceId } from "../ui/faces";
 import { $, esc } from "../ui/dom";
-import { toast } from "../ui/toast";
 import { bannerHtml, paintBanners } from "./banner";
-import { openGacha, openRates } from "./gacha";
 import { openGachaHistory } from "./gacha-history";
-import { bindLimitedEntries, limitedEntry } from "./limited";
+import { limitedShop } from "./limited";
 import { LAYOUTS, openRunCfg } from "./runcfg";
-import { offerExchange, openGenre, setTag } from "./style";
+import { offerExchange, openGenre } from "./style";
 import {
   LOCK,
   coinHtml,
-  jarSvg,
   paintPatterns,
   previewHtml,
   rarityTag,
@@ -53,7 +46,7 @@ export const STORE_SHOW = "store:show";
 let pager: HTMLElement | null = null;
 let page = 0;
 
-// ---- ストア（ガチャ・交換所） ----
+// ---- ストア（交換所） ----
 
 // ★6 は世界で1人だけのタグ（交換できない）だけになったので、交換所には ★5 まで（2026-12-08）
 const SHOP_RARITIES: Rarity[] = ["N", "R", "SR", "SSR", "UR"];
@@ -61,54 +54,22 @@ let shopRarity: Rarity = "N";
 
 function paintShop(el: HTMLElement): void {
   const have = balance();
-  const owned = GACHA_ITEMS.filter((x) => isOwned(x.id)).length;
   const items = GACHA_ITEMS.filter(
     (x) => x.rarity === shopRarity && !isOwned(x.id),
   );
   const kk = kakera();
-  const urLeft = GACHA_ITEMS.some((x) => x.rarity === "UR" && !isOwned(x.id));
-  const pityLeft = Math.max(1, PITY - pityCount());
-  // ★5・★6（かけらで交換）のときは、値段がかけら
   // 交換所の切り替えは6つ並ぶので、★は「★5」のように数字で（★を並べると枠からはみ出す。2026-12-07）
-  const priceOf = (r: Rarity) =>
-    r === "UR" || r === "LEGEND"
-      ? `<span class="kk">◆${fmtGumi(KAKERA_UR_PRICE)}</span>`
-      : fmtGumi(EXCHANGE_PRICE[r]!);
+  const priceTx = (r: Rarity) => fmtGumi(EXCHANGE_PRICE[r]!);
   el.innerHTML = `
     <div class="shop-coin">${coinHtml(have)}<span class="kakera-chip" title="かけら">◆ ${fmtGumi(kk)}</span></div>
-    ${limitedEntry()}
-    <section class="gacha-card shop-gacha">
-      <div class="gacha-jar-mini">${jarSvg()}</div>
-      <div class="gacha-info">
-        <div class="gacha-title">グミガチャ</div>
-        <div class="gacha-sub">テーマ・模様・タグのどれかが出ます。まだ持っていないものから選ばれます</div>
-        <div class="gacha-buttons">
-          <button type="button" class="gacha-btn" data-sfx="draw" data-draw="1" ${have < GACHA_COST ? "disabled" : ""}>1回<small>${GACHA_COST}グミ</small></button>
-          <button type="button" class="gacha-btn ten" data-sfx="draw" data-draw="10" ${have < GACHA10_COST ? "disabled" : ""}>10回<small>${fmtGumi(GACHA10_COST)}グミ</small></button>
-        </div>
-        <div class="gacha-pity">${
-          urLeft ||
-          GACHA_ITEMS.some((x) => x.rarity === "LEGEND" && !isOwned(x.id))
-            ? `★5以上まで <b>あと${pityLeft}回</b><small>（${PITY}回引くと必ず★5以上）</small>`
-            : "★5 は全部持っています"
-        }</div>
-        <div class="gacha-progress"><span style="width:${(owned / GACHA_ITEMS.length) * 100}%"></span></div>
-        <div class="gacha-foot">
-          <span class="gacha-count">集めた ${owned} / ${GACHA_ITEMS.length}</span>
-          <span class="gacha-links">
-            <button type="button" class="gacha-rates" data-ghist>履歴 ›</button>
-            <button type="button" class="gacha-rates" data-rates>排出確率 ›</button>
-          </span>
-        </div>
-      </div>
-    </section>
+    ${limitedShop()}
     <section class="sns-card exch">
       <div class="ev-card-head"><span>交換所</span><span class="head-note">ほしいものを直接</span></div>
-      ${shopRarity === "UR" ? `<p class="sns-lead kk-lead">★5 は<b>かけら ◆${fmtGumi(KAKERA_UR_PRICE)}</b>で交換できます（今 ◆${fmtGumi(kk)}）。かけらは、ガチャでかぶるたびに ◆20 もらえます</p>` : ""}
+      ${shopRarity === "UR" ? `<p class="sns-lead kk-lead">★5 は <b>${priceTx("UR")}グミ</b>か、<b>かけら ◆${fmtGumi(KAKERA_UR_PRICE)}</b>で交換できます（今 ◆${fmtGumi(kk)}）</p>` : ""}
       <div class="sns-seg small" role="group">
         ${SHOP_RARITIES.map(
           (r) =>
-            `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}" aria-label="星${STARS[r]}">★${STARS[r]}<small>${priceOf(r)}</small></button>`,
+            `<button type="button" data-r="${r}" aria-pressed="${r === shopRarity}" aria-label="星${STARS[r]}">★${STARS[r]}<small>${priceTx(r)}</small></button>`,
         ).join("")}
       </div>
       ${
@@ -119,29 +80,17 @@ function paintShop(el: HTMLElement): void {
             <button type="button" class="style-tile" data-id="${esc(x.id)}" aria-label="${esc(x.name)}を交換">
               <span class="style-prev">${previewHtml(x)}</span>
               <span class="style-name">${esc(x.name)}</span>
-              <span class="style-price">${priceOf(x.rarity)}</span>
+              <span class="style-price">${priceTx(x.rarity)}</span>
             </button>`,
               )
               .join("")}</div>`
           : `<p class="sns-lead">${rarityTag(shopRarity)} は全部持っています</p>`
       }
     </section>
-    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績・イベントでたまります。★5 はかけら（◆）で交換できます。★6 のタグを手に入れると、名前の文字色・フォントも変えられます。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>`;
+    <p class="settings-foot">グミは勉強・ログインボーナス・クエスト・実績でたまります。手に入れたものは、左にスワイプしたロッカーで着替えられます</p>
+    ${gachaLog().length ? '<button type="button" class="gacha-rates shop-ghist" data-ghist>前に引いたガチャの履歴 ›</button>' : ""}`;
   paintPatterns(el, currentTheme().light);
-  el.querySelectorAll<HTMLElement>("[data-draw]").forEach((b) => {
-    b.onclick = () => {
-      const results = drawGacha(b.dataset.draw === "10" ? 10 : 1);
-      if (!results) return toast("グミが足りません");
-      // 世界で1人だけのタグが出たら、すぐ自分の名前を書く（早い者勝ち）
-      claimFromResults(results);
-      openGacha(results, setTag, () =>
-        document.dispatchEvent(new CustomEvent("style:show")),
-      );
-    };
-  });
-  $("[data-rates]", el).onclick = openRates;
-  $("[data-ghist]", el).onclick = openGachaHistory;
-  bindLimitedEntries(el);
+  el.querySelector<HTMLElement>("[data-ghist]")?.addEventListener("click", openGachaHistory);
   el.querySelectorAll<HTMLElement>("[data-r]").forEach((b) => {
     b.onclick = () => {
       shopRarity = b.dataset.r as Rarity;
@@ -287,12 +236,10 @@ export function initStorePage(view: HTMLElement, back: () => void): void {
     paint();
     setPage(page, false);
     mark();
-    // 世界で1人だけのタグの持ち主を読み直す（空いているものだけガチャに出す）
+    // 世界で1人だけのタグの持ち主を読み直す
     void refreshUnique().then(
       () => view.classList.contains("active") && paint(),
     );
-    // ガチャの動画を前もって端末に入れておく（ストアを開いたときに1回だけ）
-    setTimeout(prefetchIntroVideos, 1500);
   };
   document.addEventListener(STORE_SHOW, onShow);
   document.addEventListener(
@@ -308,7 +255,7 @@ export function initStorePage(view: HTMLElement, back: () => void): void {
   paint();
 }
 
-/** ストアを開いた状態にする（ホームのガチャから。このあとストアのタブを出す） */
+/** ストアを開いた状態にする（このあとストアのタブを出す） */
 export function openShop(): void {
   page = 0;
   setPage(0, false);

@@ -22,7 +22,6 @@ import { installSfx } from './sfx';
 import { installTagSlide } from './ui/tagslide';
 import { installMusic } from './music';
 import { maybeFesIntro } from './pages/fes-intro';
-import { watchOneIntro } from './pages/one-intro';
 import { maybeNewTagsIntro } from './pages/newtags-intro';
 import { watchClosingIntro } from './pages/closing-intro';
 import { seasonsClosed } from './seasons';
@@ -139,8 +138,6 @@ setInterval(() => {
 }, 60 * 1000);
 // 期間中にはじめて開いたときの全画面のお知らせ（画面が出てから）
 setTimeout(maybeFesIntro, 900);
-// ★6「世界で1人だけのタグ」のお知らせ（1人1回。フェスのお知らせが出ていたら、閉じたあとで）
-watchOneIntro(() => showView('store'));
 // シーズンとランクを閉じるお知らせ（1人1回。2026-12-24）
 watchClosingIntro(openPresents);
 // 新しいタグのお知らせ（ストアを開いたとき1回だけ。2026-12-08）

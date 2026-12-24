@@ -48,7 +48,7 @@ export function openMenu(hooks: MenuHooks): void {
   const fresh = unseenNews();
   const items: [keyof MenuHooks, string, string, string][] = [
     // 2026-12-15：下のメニューのストアをランクに入れ替えたので、ストアはここから（ロビーができるまで）
-    ['store', 'ストア', ICON.store, 'ガチャ・交換所・ロッカー'],
+    ['store', 'ストア', ICON.store, '交換所・ロッカー'],
     ['ranking', 'ランキング', ICON.rank, '週間・月間'],
     ['news', 'お知らせ', ICON.news, fresh ? `新しいお知らせ ${fresh}件` : NEWS[0]?.title ?? '運営からのお知らせ'],
     ['ach', '実績', ICON.ach, ready ? `${ready}個 受け取れます` : 'グミとタグがもらえる'],

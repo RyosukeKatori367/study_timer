@@ -6015,6 +6015,15 @@ nav button {
   gap: 12px;
 }
 
+/* 交換所のいちばん上の、期間限定のもの（2026-12-25、ガチャの廃止から） */
+.lim-shop .style-tile .rarity {
+  margin-top: 2px;
+}
+.shop-ghist {
+  display: block;
+  margin: 4px auto 0;
+  min-height: 44px;
+}
 .exch .sns-seg {
   background: #262626;
 }
