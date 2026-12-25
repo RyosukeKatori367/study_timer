@@ -34,12 +34,12 @@ import { toast } from '../ui/toast';
 import type { OldView } from './bridge';
 import { Dot } from './clock';
 import { bigHm, genres, head, inGenre, mats, weekByMat, type Mat } from './data';
-import { closePage, openPage, pageBack } from './menu';
+import { openPage, pageBack } from './menu';
 import Carousel from './rb/Carousel';
 import CardSwap, { Card } from './rb/CardSwap';
 import FlowingMenu from './rb/FlowingMenu';
 import LineSidebar from './rb/LineSidebar';
-import { B, S, redraw, set, useS, type PageId } from './store';
+import { B, redraw, set, useS, type PageId } from './store';
 import { Icon } from './ui';
 import { still } from './world';
 
@@ -225,6 +225,7 @@ function Groups() {
                 meta: `${v.fresh ? `新着${v.fresh > 9 ? '9+' : v.fresh}　` : ''}${v.meta || `${g.memberCount}人`}`,
               };
             })}
+            intro={false} // 開いたときに帯が上から降りてくる動きはなし（2026-12-25、ユーザーの指示）
             speed={40}
             stretch={0.3}
             magnet={0.15}
@@ -444,7 +445,6 @@ function Tags() {
 
 /* ---- クエスト ---- */
 interface Row {
-  note?: string;
   title: string;
   value: number;
   target: number;
@@ -461,7 +461,6 @@ const Q = ({ r }: { r: Row }) => (
       <Bar k={r.value / Math.max(1, r.target)} />
       <span className="n-note">
         {r.unit === 'ms' ? `${fmtHM(r.value)} / ${fmtHM(r.target)}` : `${Math.min(r.value, r.target)} / ${r.target}`}
-        {r.note ? `　${r.note}` : ''}
       </span>
     </div>
     <button
@@ -489,7 +488,6 @@ function Quest() {
     gifts = presents(),
     row = (q: (typeof day)[number]): Row => ({
       ...q,
-      note: q.id === 'lap5' ? '旧デザインの next で進みます' : undefined,
       claim: () => (claimQuest(q) ? q.reward : 0),
     });
   return (
@@ -611,7 +609,7 @@ function Mats() {
       ) : (
         box('', mats())
       )}
-      <p className="n-msg">押した教材で、次から計ります</p>
+      {mats().length > 0 && <p className="n-msg">押した教材で、次から計ります</p>}
     </Frame>
   );
 }
@@ -673,8 +671,8 @@ export function Old() {
         <button
           type="button"
           className="n-back n-oback"
-          aria-label={s.from ? '戻る' : '最初の画面へ戻る'}
-          onClick={() => (S.from ? openPage(S.from) : closePage())}
+          aria-label="戻る"
+          onClick={pageBack}
         >
           <Icon i={ArrowLeft01Icon} s={24} w={2.2} />
         </button>

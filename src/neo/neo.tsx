@@ -115,7 +115,11 @@ export function mount(b: Bridge, fail: (e: unknown) => void): void {
   startClock();
   bindPuck();
 
+  /** 先に出しておいた玉（index.html の #neo-boot）があるか */
+  const { dataset } = document.documentElement;
+  const booted = 'neoBoot' in dataset;
   const ready = () => {
+    requestAnimationFrame(() => delete dataset.neoBoot);
     // 旧デザインで計っていた・計ったままアプリを閉じていたら、計測の画面から
     if (currentRun()) follow(true);
     else if (b.view() !== 'main') onView(b.view());
@@ -129,7 +133,7 @@ export function mount(b: Bridge, fail: (e: unknown) => void): void {
   size();
   if (!still && !currentRun()) {
     // はじめの1回だけ、玉が置かれて波が広がる
-    Z.pop = 0.2;
+    if (!booted) Z.pop = 0.2;
     W.lines = 0.5;
     W.reveal = 900;
     W.revealTo = 40;

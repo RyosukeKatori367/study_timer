@@ -189,7 +189,7 @@ const GROUPS: Group[] = [
         kind: 'choice',
         id: 'design',
         label: 'デザイン',
-        note: '新デザインは作っている途中です。記録・教材・グループは同じもので、いつでも行き来できます。この端末だけに効きます',
+        note: '記録・教材・グループは同じもので、いつでも行き来できます。この端末だけに効きます。ラップ・終了条件・横向きの計測画面は、旧デザインにだけあります',
         value: () => DESIGNS[isNew() ? 1 : 0],
         pick: async () => {
           const i = await pickOption('デザイン', DESIGNS, isNew() ? 1 : 0);

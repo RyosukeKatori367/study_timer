@@ -58,7 +58,7 @@ export function openMenu(hooks: MenuHooks): void {
     ['materials', '教材', ICON.mat, '追加・並べ替え・しまう'],
     ['runcfg', '計測画面', ICON.run, '文字盤・ボタンの並び・start の音'],
     ['settings', '設定', ICON.set, '外観・音・アカウント・データ'],
-    ['design', '新デザインを試す', ICON.design, '作っている途中・いつでも戻せます'],
+    ['design', '新デザインに切り替える', ICON.design, 'いつでも戻せます'],
   ];
   const root = document.createElement('div');
   root.id = 'menu';

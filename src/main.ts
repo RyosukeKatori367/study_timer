@@ -78,6 +78,8 @@ installMusic();
 
 // オフラインでも動くようにする。新しい版を公開したら自動で入れ替わる
 registerSW({ immediate: true });
+// 前の版で別に保存していた新デザインのファイル（いまはほかのファイルと一緒に保存する）
+void globalThis.caches?.delete('neo').catch(() => undefined);
 requestPersistence();
 
 // シーズンとランクは 2026-12-31 で終わり（2026-12-24、ユーザーの指示）。1/1 からは下のメニューにランクを出さない

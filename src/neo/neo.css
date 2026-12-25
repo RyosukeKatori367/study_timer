@@ -1470,6 +1470,10 @@ html[data-design='new'] #app > :not(.views, #run, #toast) {
 .n-old:not(.n-on) .view {
   visibility: hidden;
 }
+/* 中の画面に戻るボタンがあるとき（ログイン・登録）は、そちらだけ */
+.n-bare:has(.view.active :is(.sns-back, .view-back)) + .n-oback {
+  display: none;
+}
 .n-oback {
   position: fixed;
   left: max(10px, calc(50% - 230px));

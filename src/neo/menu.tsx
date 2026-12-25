@@ -102,7 +102,11 @@ function tell(v: OldView) {
 /** グループの一覧は、ログインしてプロフィールがある人だけ新しい画面（そうでなければ、いまのアプリの案内を出す） */
 const canList = () => !!api.user() && !!api.cachedProfile()?.name;
 function land(id: PageId, old: OldView | null = null, from: PageId | null = null) {
-  if (id === 'group' && !canList()) return void B.showView('group');
+  if (id === 'group' && !canList()) {
+    tell('group');
+    id = 'old';
+    old = 'group';
+  }
   if (id === 'stats') tell('stats');
   set({ phase: 'page', page: id, old, from });
 }
@@ -118,6 +122,11 @@ export function openPage(id: PageId, old: OldView | null = null, from: PageId | 
   W.linesTo = 0.5;
   Z.rest = pageRest();
   M.done = () => land(id, old, from);
+  if (M.c === 1) {
+    // もう板が開ききっているとき（広がる動きの終わりを待っても来ない）
+    M.done = null;
+    land(id, old, from);
+  }
   W.wake();
 }
 /** ページを閉じる：板が玉へ吸い込まれる */

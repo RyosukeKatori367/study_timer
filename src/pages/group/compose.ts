@@ -1,5 +1,5 @@
 // ⑧ 投稿の確認。計測を finish して記録したあとに、全画面で出す。
-// ログインしていて、グループに入っていて、「終えたら投稿画面を出す」がオンのときだけ。
+// ログインしていて、グループに入っていて、「終えたら投稿画面を出す」がオンで、1分以上計ったときだけ。
 // 出すもの・投稿先は、前回の投稿の内容を初期値にする。
 
 import { api } from '../../cloud/api';
@@ -10,7 +10,7 @@ import { COMMENT_MAX, DEFAULT_POST_PREFS, type PostOptions, type PostPrefs } fro
 import { materialColor } from '../../colors';
 import type { Session } from '../../engine';
 import { materialById } from '../../store';
-import { fmtHM } from '../../time';
+import { MIN, fmtHM } from '../../time';
 import { $, esc, html } from '../../ui/dom';
 import { isNew } from '../../design';
 import { toast } from '../../ui/toast';
@@ -45,7 +45,8 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
 export function initCompose(): void {
   document.addEventListener(SESSION_SAVED, (e) => {
     const s = (e as CustomEvent<Session>).detail;
-    if (api.user()) void maybeShow(s);
+    // 1分未満の計測では出さない（2026-12-25、ユーザーの指示）。統計の「投稿」からは出せる
+    if (api.user() && s.studyMs >= MIN) void maybeShow(s);
   });
 }
 

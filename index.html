@@ -10,16 +10,28 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="グミ勉" />
-    <!-- 新デザインを選んでいる端末では、旧デザインの画面を一瞬も出さない（src/design.ts） -->
+    <!-- どちらのデザインで開くか（src/design.ts）。ここで決めて、もう片方の画面を一瞬も出さない。
+         はじめは新デザイン（2026-12-25、ユーザーの指示）。旧デザインのままなのは、自分で旧を選んだ端末と、
+         まだ一度も新デザインを出していなくて、計測の途中（ラップを数えているかもしれない。次に開いたときに切り替わる）か、古いブラウザのとき -->
     <script>
       try {
-        if (localStorage.getItem('studytimer:design') === 'new') document.documentElement.dataset.design = 'new';
+        var d = localStorage.getItem('studytimer:design');
+        var run = localStorage.getItem('studytimer:run');
+        if (d === 'new' || (d !== 'old' && !run && CSS.supports('color', 'color-mix(in srgb, red, red)'))) {
+          document.documentElement.dataset.design = 'new';
+          // 最初の玉を先に出す（計測の途中・玉の場所や色を変えている端末では、出さずに待つ）
+          if (!run && !localStorage.getItem('studytimer:neo')) document.documentElement.dataset.neoBoot = '';
+        }
       } catch (e) {}
     </script>
     <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   </head>
   <body>
+    <!-- 新デザインの最初の玉。本体（src/neo）が動きはじめるまでのあいだ、同じ場所に同じ見た目で出しておく（src/style.css） -->
+    <div id="neo-boot" aria-hidden="true">
+      <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5V19M18 11C18 11 13.58 5 12 5C10.42 5 6 11 6 11" /></svg></i>
+    </div>
     <div id="app">
       <div class="views">
         <!-- 中央: 横スワイプで3つのモードを切り替える -->

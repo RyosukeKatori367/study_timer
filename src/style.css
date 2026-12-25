@@ -17110,6 +17110,35 @@ html[data-design='new'] #app {
 html[data-design='new'] :is(#app > .views, #run, #run *) {
   visibility: hidden !important;
 }
+/* 最初の玉を、本体（src/neo）より先に出す。大きさと色は src/neo の最初の形と同じ */
+#neo-boot {
+  display: none;
+}
+html[data-neo-boot] #neo-boot {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  container-type: size;
+  pointer-events: none;
+}
+#neo-boot i {
+  display: grid;
+  place-items: center;
+  width: calc(min(100cqw, 430px, 66cqh) * 64 / 390);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f4f4ef;
+  color: #151918;
+  box-shadow:
+    0 0 0 6.5px #1d2220,
+    0 0 0 7.5px #47504c,
+    0 4px 16px 6px rgb(0 0 0 / 0.28);
+}
+#neo-boot svg {
+  width: calc(min(100cqw, 430px, 66cqh) * 24.8 / 390);
+}
 .mn-design .mn-icon {
   color: #9fe3d2;
 }

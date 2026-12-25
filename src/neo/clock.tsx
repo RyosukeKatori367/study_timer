@@ -1,5 +1,6 @@
 // 新デザインの時計まわり。階層は2つだけ：最初（玉だけ）⇄ その先（タイマー・ストップウォッチ・ポモドーロ・手入力）。
 // 引いて離すと、引いた逆へ飛ぶ。上へ飛ぶ＝進む（始める）、下へ飛ぶ＝1つ戻る（計測中なら終わって記録）。始めるときは、その場で切り替わるだけで動かない。
+// 手入力だけは、引いて離しても記録しない（押したときだけ）。
 // 計測の中身は、旧デザインと同じ src/run.ts・src/engine.ts（ここは画面だけ）。ラップと終了条件は使わない（2026-12-24、ユーザーの指示）
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -18,7 +19,7 @@ import {
   Timer02Icon,
 } from '@hugeicons/core-free-icons';
 import { unlockAudio } from '../audio';
-import { switchDesign, switchIcon } from '../design';
+import { openedByDefault, switchDesign, switchIcon } from '../design';
 import { cycleView, elapsed, isRunning, manualSession, materialAt, newRun, overlapping, timerRemaining, totalElapsed, type Run } from '../engine';
 import { SESSIONS_CHANGE, openManual } from '../pages/manual';
 import { openMaterialEdit, recentMaterials, setCurrentMaterial } from '../pages/material';
@@ -214,7 +215,7 @@ const release = (u: V, p: number) => {
     if (m >= 0) travel(m, u, p);
   } else if (S.phase === 'set') {
     if (u.y > 0.25) home();
-    else begin();
+    else if (S.mode !== 3) begin(); // 手入力は、押したときだけ記録する（2026-12-25、ユーザーの指示）
   } else if (S.phase === 'run') finishRun();
   else if (S.phase === 'page') {
     if (u.y > 0) pageBack();
@@ -237,7 +238,10 @@ export function tapPuck() {
 export function bindPuck() {
   Z.onTap = tapPuck;
   Z.onFire = release;
-  Z.onArm = () => haptic();
+  Z.onArm = () => {
+    if (S.phase === 'set' && S.mode === 3 && Z.dir.y > -0.25) return; // 手入力：離しても何も起きない向き
+    haptic();
+  };
   Z.onGrip = (on) => {
     if (S.phase === 'home') {
       W.linesTo = on ? 1 : 0;
@@ -292,7 +296,7 @@ export function Aim() {
         lo.classList.toggle('n-on', pull >= 0.6 && dn);
       }
       if (hi) {
-        hi.style.opacity = (pull && !dn && S.phase === 'set' ? pull : 0).toFixed(2);
+        hi.style.opacity = (pull && !dn && S.phase === 'set' && S.mode !== 3 ? pull : 0).toFixed(2);
         hi.classList.toggle('n-on', pull >= 0.6);
       }
     };
@@ -325,7 +329,7 @@ export function Aim() {
           }}
           style={{ opacity: 0, left: e.x * s.W, top: y - rr - 40 }}
         >
-          <span>{s.mode === 3 ? '離すと記録' : '離すとスタート'}</span>
+          <span>離すとスタート</span>
         </div>
       </div>
       <button
@@ -843,22 +847,25 @@ export function Swap() {
 }
 const SWAP = { __html: switchIcon('new', '1em') };
 
-/** はじめて開いたときだけ、使い方を1行だけ出す（1回でも押すか引いたら、もう出さない） */
+/** はじめて開いたときだけ、使い方を短く出す（1回でも押すか引いたら、もう出さない） */
 const HINT = 'studytimer:neoHint';
 export function Hint() {
   const s = useS(),
-    [on, setOn] = useState(() => {
+    // 'use' 使い方だけ・'moved' 前のデザインから変わった人（戻り方も）・'' もう出さない
+    [on, setOn] = useState<'use' | 'moved' | ''>(() => {
       try {
-        return localStorage.getItem(HINT) === null;
+        const v = localStorage.getItem(HINT);
+        return v === '1' ? '' : v === 'moved' || (openedByDefault() && getSessions().length > 0) ? 'moved' : 'use';
       } catch {
-        return false;
+        return '';
       }
     });
   useEffect(() => {
-    if (!on || s.phase === 'home') return;
-    setOn(false);
+    const home = s.phase === 'home';
+    if (!on || (home && on === 'use')) return;
+    if (!home) setOn('');
     try {
-      localStorage.setItem(HINT, '1');
+      localStorage.setItem(HINT, home ? on : '1'); // さわらずに閉じた人には、次にまた戻り方を出す
     } catch {
       /* 覚えられなければ、次もまた出る */
     }
@@ -868,6 +875,12 @@ export function Hint() {
       引いて離すと計測
       <br />
       押すとメニュー
+      {on === 'moved' && (
+        <>
+          <br />
+          左上のボタンで前のデザインに戻せます
+        </>
+      )}
     </p>
   ) : null;
 }

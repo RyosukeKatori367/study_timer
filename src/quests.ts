@@ -58,14 +58,8 @@ const DAILY_MISC: Def[] = [
   { id: 'pomo', title: 'ポモドーロで1回 記録する', target: 1, unit: 'count', reward: 20, calc: count((s) => s.mode === 'pomoCycle') },
   { id: 'mat2', title: '2つの教材を勉強する', target: 2, unit: 'count', reward: 20, calc: materials },
   { id: 'long', title: '1回で25分以上 つづける', target: 1, unit: 'count', reward: 20, calc: count((s) => s.studyMs >= 25 * MIN) },
-  {
-    id: 'lap5',
-    title: 'next を5回 押す',
-    target: 5,
-    unit: 'count',
-    reward: 20,
-    calc: (ss) => ss.reduce((t, s) => t + (s.mode === 'pomoCycle' ? 0 : s.laps.length), 0),
-  },
+  // 2026-12-25 までは「next を5回 押す」（id: lap5）。はじめの設定の新デザインに next がないので入れかえた（日ごとの選び方が変わらないように、同じ場所に）
+  { id: 'long50', title: '1回で50分以上 つづける', target: 1, unit: 'count', reward: 20, calc: count((s) => s.studyMs >= 50 * MIN) },
   { id: 'rec2', title: '2回 記録する', target: 2, unit: 'count', reward: 20, calc: count(() => true) },
 ];
 
@@ -235,6 +229,7 @@ export function claimQuest(q: { key: string; reward: number; done: boolean }): b
 /** 台帳のキーから、クエストの名前を引く（履歴用） */
 export function questName(key: string): string | undefined {
   const [p, , id] = key.split(':');
+  if (p === 'd' && id === 'lap5') return 'next を5回 押す';
   if (p === 'd') return [...DAILY_TIME.map(([d]) => d), ...DAILY_MISC].find((d) => d.id === id)?.title;
   if (p === 'w') return [...WEEKLY_FIXED, ...WEEKLY_MISC].find((d) => d.id === id)?.title;
   return undefined;

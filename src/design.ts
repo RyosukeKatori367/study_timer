@@ -1,6 +1,7 @@
 // 旧デザインと新デザインの切り替え（2026-12-25、ユーザーの指示「旧デザインと新デザイン切り替えれる形で実装していきたい」）。
-// - 選んだデザインは、この端末だけで覚える（ほかの端末やバックアップには入れない）。はじめは旧デザイン
-// - 新デザイン（src/neo）は、選んだ人だけがあとから読み込む。旧デザインの人の重さは変わらない
+// - はじめは新デザイン（2026-12-25、ユーザーの指示「デフォを新UIにして」）。どちらで開くかは index.html が決める
+// - 選んだデザインは、この端末だけで覚える（ほかの端末やバックアップには入れない）
+// - 新デザイン（src/neo）は別のファイル。旧デザインで開く人は、保存だけして読み込まない
 // - 計測・記録・教材・グループなどの中身は、どちらも同じもの。計測中に切り替えてもよい
 // - 新デザインを読み込めない・途中で止まったときは、旧デザインに戻す（アプリが使えなくならないように）
 
@@ -15,7 +16,7 @@ export const DESIGN_CHANGE = 'design:change';
 /** 新デザインを待つのは、ここまで。これより遅ければ旧デザインで始める */
 const WAIT_MS = 12_000;
 
-/** 電波がない・アプリが古くて前のファイルがもうない、のどちらでも、これで直る */
+/** 自分で新デザインを選んでいるのに読めなかったとき。電波がない・アプリが古くて前のファイルがもうない、のどちらでも、これで直る */
 const UNREAD = '新しいデザインを読み込めませんでした。電波のあるところで、アプリを開き直してみてください';
 
 const root = document.documentElement;
@@ -50,20 +51,21 @@ function load(): Promise<typeof import('./neo/neo')> {
   return loading;
 }
 
-export function savedDesign(): Design {
+/** 前に選んだ（または、はじめの設定で一度出した）ほう。まだなければ null */
+function savedDesign(): Design | null {
   try {
-    return localStorage.getItem(KEY) === 'new' ? 'new' : 'old';
+    const d = localStorage.getItem(KEY);
+    return d === 'new' || d === 'old' ? d : null;
   } catch {
-    return 'old';
+    return null;
   }
 }
 
 function remember(d: Design): void {
   try {
-    if (d === 'new') localStorage.setItem(KEY, d);
-    else localStorage.removeItem(KEY);
+    localStorage.setItem(KEY, d);
   } catch {
-    /* 覚えられない端末では、開くたびに旧デザイン */
+    /* 覚えられない端末では、開くたびにはじめの設定 */
   }
 }
 
@@ -77,10 +79,14 @@ function mark(d: Design): void {
 /** いま新デザインか */
 export const isNew = (): boolean => root.dataset.design === 'new';
 
-/** 起動のいちばん初め：前に新デザインを選んでいたら、旧デザインの画面を出さずに待つ（印は index.html でも先に付けている） */
+/** 選んだのではなく、はじめの設定で新デザインになった（まだ一度も出していない） */
+let byDefault = false;
+export const openedByDefault = (): boolean => byDefault;
+
+/** 起動のいちばん初め：新デザインで開くなら（index.html が印を付けている）、旧デザインの画面を出さずに待つ */
 export function prepareDesign(): void {
-  if (savedDesign() !== 'new') return;
-  mark('new');
+  if (!isNew()) return;
+  byDefault = savedDesign() === null;
   void load().catch(() => undefined); // ほかの用意をしているあいだに読んでおく
   timer = window.setTimeout(() => giveUp('新しいデザインの読み込みに時間がかかったので、旧デザインで開きました'), WAIT_MS);
 }
@@ -156,6 +162,7 @@ async function open(): Promise<void> {
   mounted = true;
   try {
     neo.mount(bridge, crashed);
+    remember('new');
   } catch (e) {
     crashed(e);
   }
@@ -163,6 +170,7 @@ async function open(): Promise<void> {
 
 function close(): void {
   clearTimeout(timer);
+  delete root.dataset.neoBoot; // 先に出しておいた玉
   mark('old');
   if (!mounted) return;
   mounted = false;
@@ -173,11 +181,11 @@ function close(): void {
   }
 }
 
-/** 今回だけ旧デザインで開く（次に開いたときに、また試す） */
+/** 今回だけ旧デザインで開く（次に開いたときに、また試す）。自分で選んでいない人には、何も知らせない */
 function giveUp(message: string): void {
   if (!isNew() || mounted) return;
   close();
-  toast(message);
+  if (!byDefault) toast(message);
 }
 
 /** 新デザインの途中で止まった：旧デザインに戻して、次からも旧デザインで開く */
