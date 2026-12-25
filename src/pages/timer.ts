@@ -15,7 +15,7 @@ const LONG_PRESS_MS = 550;
 export function initTimerPage(page: HTMLElement): () => void {
   const save = () => saveSettings({ timerMs: read() });
 
-  const hours = createDrum({ min: 0, max: 9, value: Math.floor(settings.timerMs / HOUR), onChange: save });
+  const hours = createDrum({ min: 0, max: Infinity, value: Math.floor(settings.timerMs / HOUR), onChange: save });
   const minutes = createDrum({ min: 0, max: 59, value: Math.floor((settings.timerMs % HOUR) / MIN), onChange: save });
   const seconds = createDrum({ min: 0, max: 59, value: Math.floor((settings.timerMs % MIN) / SEC), onChange: save });
 
@@ -64,7 +64,7 @@ export function initTimerPage(page: HTMLElement): () => void {
   /** プリセットのボタンを作る。長押しで削除（前回の平均は消せない）。 */
   const presetButton = (ms: number, label?: string) => {
     const b = html<HTMLButtonElement>(
-      `<button type="button" class="preset${label ? ' pinned' : ''}">${
+      `<button type="button" class="preset${label ? ' pinned' : ''}${ms >= 100 * HOUR ? ' xlong' : ms >= 10 * HOUR ? ' long' : ''}">${
         label ? `<small>${label}</small>` : ''
       }${fmtRemain(ms)}</button>`,
     );

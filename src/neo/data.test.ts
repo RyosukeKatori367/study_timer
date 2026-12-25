@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clk, fmtMin, head } from './data';
+import { clk, fmtMin, head, untilText } from './data';
 import { addSession, clearSessions, settings } from '../store';
 import type { Session } from '../engine';
 import { HOUR, MIN } from '../time';
@@ -29,6 +29,16 @@ describe('新デザインの数字', () => {
     expect(clk(0)).toBe('0:00');
     expect(clk(-30)).toBe('23:30');
     expect(clk(24 * 60 + 5)).toBe('0:05');
+  });
+
+  it('何時まで：半日より先は日付も', () => {
+    const now = new Date(2026, 11, 25, 23, 30).getTime();
+    expect(untilText(25 * MIN, now)).toBe('23:55 まで');
+    expect(untilText(3 * HOUR, now)).toBe('2:30 まで');
+    expect(untilText(13 * HOUR, now)).toBe('明日 12:30 まで');
+    expect(untilText(30 * HOUR, now)).toBe('12/27 5:30 まで');
+    expect(untilText(12 * HOUR, new Date(2026, 11, 25, 8, 0).getTime())).toBe('20:00 まで');
+    expect(untilText(200 * HOUR, now)).toBe('1/3 7:30 まで');
   });
 
   it('統計の上の3枚：今日・今週・先週の同じところまでとの差', () => {

@@ -37,7 +37,7 @@ export function link(L: Lay): Lay {
 
 export const LAY0 = (): Lay =>
   link({
-    home: { puck: el(0.5, 0.5, 64, 64, 1, 0, 2) },
+    home: { puck: el(0.5, 0.5, 64, 64, 1, 0, 2), swap: el(0.0925, 0.0735, 44, 44, 1, 22) },
     set: {
       time: el(0.5, 0.335, 358, 92, 1, 30),
       sub: el(0.5, 0.43, 330, 30, 1, 16, 0),
@@ -54,7 +54,7 @@ export const LAY0 = (): Lay =>
     run: { time: el(0.5, 0.325, 344, 112, 0.5, 90, 0) },
   } as Lay);
 
-const NAMES: Record<string, string> = { puck: '玉', time: '時間', rest: '休憩', mat: '教材', sub: '小さい文字', day: '日付' };
+const NAMES: Record<string, string> = { puck: '玉', time: '時間', rest: '休憩', mat: '教材', sub: '小さい文字', day: '日付', swap: '切り替え' };
 export const nameOf = (s: Scr, k: string): string => (s === 'man' && k === 'rest' ? '終わった時刻' : s === 'man' && k === 'time' ? '長さ' : NAMES[k]);
 export const SCRS: [Scr, string][] = [
   ['home', '最初'],
@@ -188,6 +188,8 @@ export function boot(cv: HTMLCanvasElement, b: Bridge): void {
 
 export const unit = (): number => Math.min(S.W, 430, S.H * 0.66) / 390;
 export const at = (e: El): { x: number; y: number } => ({ x: Math.round(S.W * e.x), y: Math.round(S.H * e.y) });
+/** 部品の縦の場所（px）。画面の上に時刻などが重なる端末では、その下まで */
+export const topOf = (e: El): number => Math.max(e.y * S.H, S.st ? S.st + (e.h * unit()) / 2 + 4 : 0);
 
 /**
  * 世界の中の場所は2階だけ：まん中が最初の画面、そのまわりに 0 タイマー（左上）・1 ストップウォッチ（上）・2 ポモドーロ（右上）・3 手入力（左＝過去）。

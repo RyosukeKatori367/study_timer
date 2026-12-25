@@ -11,8 +11,12 @@ export interface Drum {
   set(value: number): void;
 }
 
+/** 上限のないドラムで、続きを一度に足す数 */
+const MORE = 48;
+
 export interface DrumOptions {
   min: number;
+  /** いちばん大きい値。上限をなくすときは Infinity（終わりに近づいたら、続きを足していく） */
   max: number;
   value: number;
   /** 2桁にそろえる（分・秒など） */
@@ -34,14 +38,23 @@ export function resyncDrums(root: ParentNode): void {
 export function createDrum(o: DrumOptions): Drum {
   const el = document.createElement('div');
   el.className = 'drum';
-  for (let v = o.min; v <= o.max; v++) {
-    const item = document.createElement('div');
-    item.textContent = o.pad ? pad2(v) : String(v);
-    el.append(item);
-  }
+  /** いま並べてある、いちばん大きい値 */
+  let last = o.min - 1;
+  /** v を選べるところまで並べる */
+  const reach = (v: number) => {
+    const to = o.max < Infinity ? o.max : v + MORE / 2 > last ? v + MORE : last;
+    while (last < to) {
+      last++;
+      const item = document.createElement('div');
+      item.textContent = o.pad ? pad2(last) : String(last);
+      if (last > 99) item.className = last > 999 ? 'd4' : 'd3'; // 3桁からは、幅に入るように小さく
+      el.append(item);
+    }
+  };
 
   const clamp = (v: number) => Math.min(o.max, Math.max(o.min, v));
   let value = clamp(o.value);
+  reach(value);
   /** まだ画面に出ていなくてスクロール位置を合わせられていない */
   let pending = true;
 
@@ -56,6 +69,7 @@ export function createDrum(o: DrumOptions): Drum {
     'scroll',
     () => {
       if (pending) return;
+      reach(clamp(o.min + Math.round(el.scrollTop / DRUM_ITEM)));
       clearTimeout(settle);
       settle = window.setTimeout(() => {
         const next = clamp(o.min + Math.round(el.scrollTop / DRUM_ITEM));
@@ -83,6 +97,7 @@ export function createDrum(o: DrumOptions): Drum {
     get: () => (pending ? value : clamp(o.min + Math.round(el.scrollTop / DRUM_ITEM))),
     set(v) {
       value = clamp(v);
+      reach(value);
       pending = true;
       apply();
     },

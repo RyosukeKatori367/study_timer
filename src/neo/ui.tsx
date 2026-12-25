@@ -2,7 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { El, S, Scr, W, layer, layers, unit, useS } from './store';
+import { El, S, Scr, W, layer, layers, topOf, unit, useS } from './store';
 import { Pane, clamp, still } from './world';
 
 export type Glyph = React.ComponentProps<typeof HugeiconsIcon>['icon'];
@@ -144,7 +144,7 @@ export const paneOf = (e: El, hot = 0): Pane | null => {
     ? null
     : {
         x: e.x * S.W,
-        y: e.y * S.H,
+        y: topOf(e),
         w: e.shape === 2 ? (e.w * k) / 2 : (e.w * k) / 2,
         h: (e.h * k) / 2,
         r: e.shape === 2 ? 8 : rad(e, k),
@@ -205,7 +205,7 @@ export function Item({
       onPointerLeave={() => dn && (setDn(0), W.wake())}
       style={{
         left: e.x * S.W,
-        top: e.y * S.H,
+        top: topOf(e),
         width: e.w * k,
         height: e.h * k,
         fontSize: e.fs * k,
@@ -221,7 +221,7 @@ export function Item({
   );
 }
 
-/** 横の目盛りで時間を選ぶ（3枚目の画像の形）。引くと流れ、離すと5分に吸い付く */
+/** 横の目盛りで時間を選ぶ（3枚目の画像の形）。引くと流れ、離すと5分に吸い付く。max を Infinity にすると、どこまでも続く */
 export function Ruler({
   v,
   set,
@@ -308,7 +308,10 @@ export function Ruler({
       if (L) {
         g.font = `600 ${Math.max(13, fs * 0.5)}px ${cs.fontFamily}`;
         const tx = fmt(t),
-          q = clamp((Math.abs(x - half) - mw - g.measureText(tx).width / 2 - 4) / 16);
+          tw = g.measureText(tx).width,
+          // 「12時間30分」のように長くて、となりの字にくっつくときは、1つおきに
+          tight = t % (big * 2) !== 0 && (tw + g.measureText(fmt(t + big)).width) / 2 + 6 > big * ppm,
+          q = tight ? 0 : clamp((Math.abs(x - half) - mw - tw / 2 - 4) / 16);
         if (q > 0) {
           g.globalAlpha = n * q * 0.78;
           g.fillText(tx, x, hh / 2 + 1);
@@ -390,7 +393,7 @@ export function Ruler({
       tabIndex={S.edit && !force ? -1 : 0}
       aria-label={label}
       aria-valuemin={min}
-      aria-valuemax={max}
+      aria-valuemax={max < Infinity ? max : undefined}
       aria-valuenow={v}
       aria-valuetext={fmt(v)}
       onKeyDown={(e) => {

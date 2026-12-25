@@ -15,6 +15,9 @@ export const DESIGN_CHANGE = 'design:change';
 /** 新デザインを待つのは、ここまで。これより遅ければ旧デザインで始める */
 const WAIT_MS = 12_000;
 
+/** 電波がない・アプリが古くて前のファイルがもうない、のどちらでも、これで直る */
+const UNREAD = '新しいデザインを読み込めませんでした。電波のあるところで、アプリを開き直してみてください';
+
 const root = document.documentElement;
 let bridge: Bridge | null = null;
 let neo: typeof import('./neo/neo') | null = null;
@@ -22,9 +25,25 @@ let mounted = false;
 let timer = 0;
 let loading: Promise<typeof import('./neo/neo')> | null = null;
 
+const importNeo = () => import('./neo/neo');
+
+/**
+ * 新デザインのファイルを読む。import の前に、ふつうに1回取っておく（あとの import は保存したものから読む）。
+ * iPhone（WebKit）は import が一度失敗すると、電波が戻っても・開き直しても失敗しつづけることがあるので、取れると分かってから import する
+ */
+async function read(): Promise<typeof import('./neo/neo')> {
+  const file = /import\(\s*["'`]([^"'`]+)/.exec(String(importNeo))?.[1];
+  if (file) {
+    const r = await fetch(new URL(file, import.meta.url));
+    if (!r.ok) throw new Error(`${file}（${r.status}）`);
+    await r.arrayBuffer(); // 最後まで届くのを待つ
+  }
+  return importNeo();
+}
+
 /** 新デザインを読みはじめる（失敗したら、次にまた読みにいく） */
 function load(): Promise<typeof import('./neo/neo')> {
-  loading ??= import('./neo/neo').catch((e: unknown) => {
+  loading ??= read().catch((e: unknown) => {
     loading = null;
     throw e;
   });
@@ -72,19 +91,56 @@ export function startDesign(b: Bridge): void {
   if (isNew()) void open();
 }
 
-/** 切り替える（設定・新デザインのマイページから） */
+/** 切り替える（メイン画面の左上のボタン・設定・≡ のメニュー・新デザインのマイページから） */
 export function switchDesign(to: Design): void {
-  if (to === 'old') {
-    remember('old');
-    bridge?.showView('main');
-    close();
-    toast('旧デザインに戻しました');
-    return;
-  }
-  remember('new');
+  if (to === 'new') return void toNew();
+  remember('old');
   bridge?.showView('main');
-  mark('new');
-  void open();
+  close();
+  toast('旧デザインに戻しました');
+}
+
+/** 新デザインへ。読み込み終わるまでは、旧デザインのまま使える（ボタンの絵が回る）。読めなければ、そのまま旧デザイン */
+async function toNew(): Promise<void> {
+  if (isNew() || 'designWait' in root.dataset) return;
+  root.dataset.designWait = '';
+  const slow = window.setTimeout(() => toast('新デザインを読み込んでいます'), 800);
+  try {
+    // 重い用意の前に、押したことが見えるように1回描く
+    const [m] = await Promise.all([load(), new Promise((r) => requestAnimationFrame(() => setTimeout(r)))]);
+    neo = m;
+    document.getElementById('toast')?.classList.remove('show'); // 「読み込んでいます」などを残さない
+    remember('new');
+    bridge?.showView('main');
+    mark('new');
+    void open();
+  } catch (e) {
+    console.error(e);
+    toast(UNREAD);
+  } finally {
+    clearTimeout(slow);
+    delete root.dataset.designWait;
+  }
+}
+
+/**
+ * 切り替えボタンの絵（文字なし。2026-12-25、ユーザーの指示「メイン画面に文字ない切り替えボタン」）。
+ * 角丸の四角＝旧デザイン、玉＝新デザイン。いま使っているほうを塗る
+ */
+export const switchIcon = (now: Design, size: number | string = 20): string => {
+  const on = (d: Design) => (d === now ? ' fill="currentColor"' : '');
+  return (
+    `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">` +
+    `<rect x="2.8" y="2.8" width="8.4" height="8.4" rx="2.5"${on('old')} /><circle cx="17" cy="17" r="4.2"${on('new')} />` +
+    '<path d="M14.8 4.8h1.7a2.8 2.8 0 0 1 2.8 2.8v2M17.3 7.8l2 2 2-2M9.2 19.2H7.5a2.8 2.8 0 0 1-2.8-2.8v-2M6.7 16.2l-2-2-2 2" /></svg>'
+  );
+};
+
+/** 旧デザインの時計タブの左上のボタン。指が触れたところで読みはじめて、離したらすぐ切り替わるようにする */
+export function initSwitchButton(b: HTMLElement): void {
+  b.innerHTML = switchIcon('old');
+  b.addEventListener('pointerdown', () => void load().catch(() => undefined));
+  b.addEventListener('click', () => switchDesign('new'));
 }
 
 async function open(): Promise<void> {
@@ -93,7 +149,7 @@ async function open(): Promise<void> {
     neo ??= await load();
   } catch (e) {
     console.error(e);
-    return giveUp('新しいデザインを読み込めませんでした。電波のあるところで、もう一度開いてください');
+    return giveUp(UNREAD);
   }
   if (!isNew() || mounted) return; // 待っているあいだに戻した
   clearTimeout(timer);

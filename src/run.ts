@@ -634,6 +634,9 @@ function setBig(text: string, over = false): void {
     lastBig = text;
   }
   el.big.classList.toggle('long', text.length >= 7);
+  // 10時間から先（「12:34:00」のように8文字以上）は、円や画面に入るように縮める。フリップは2桁ずつの札なので、そのまま
+  const n = text.length;
+  el.big.style.scale = n < 8 || face === 'flip' ? '' : String([0.86, 0.75, 0.66][n - 8] ?? 0.6);
   el.big.classList.toggle('over', over);
   el.sub.classList.toggle('over', over);
 }

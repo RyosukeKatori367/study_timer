@@ -18,6 +18,7 @@ import {
   Timer02Icon,
 } from '@hugeicons/core-free-icons';
 import { unlockAudio } from '../audio';
+import { switchDesign, switchIcon } from '../design';
 import { cycleView, elapsed, isRunning, manualSession, materialAt, newRun, overlapping, timerRemaining, totalElapsed, type Run } from '../engine';
 import { SESSIONS_CHANGE, openManual } from '../pages/manual';
 import { openMaterialEdit, recentMaterials, setCurrentMaterial } from '../pages/material';
@@ -30,7 +31,7 @@ import { haptic } from '../ui/haptic';
 import { pickDrums, type DrumColumn } from '../ui/sheet';
 import { toast } from '../ui/toast';
 import { onAwakeBlocked, retryAwake } from '../wakelock';
-import { MODES, clk, clockOf, fmtMin, genres, inGenre, matOf, pinned, weekByMat, type Mat } from './data';
+import { MODES, clk, clockOf, fmtMin, genres, inGenre, matOf, pinned, untilText, weekByMat, type Mat } from './data';
 import { closeMenu, closePage, openMenu, openPage, pageBack } from './menu';
 import { angleOf, type V } from './sling';
 import { S, SITE, W, Z, at, redraw, set, unit, useS, type El, type Scr } from './store';
@@ -573,8 +574,8 @@ export function Base() {
   );
 }
 
-/** 目盛りのまん中を押したら、いまのアプリと同じドラムで細かく入れる */
-async function drums(title: string, ms: number, cols: ('h' | 'm' | 's')[], done: (ms: number) => void, hours = 9) {
+/** 目盛りのまん中を押したら、いまのアプリと同じドラムで細かく入れる。hours は選べるいちばん長い時間（なければ上限なし） */
+async function drums(title: string, ms: number, cols: ('h' | 'm' | 's')[], done: (ms: number) => void, hours = Infinity) {
   const col: Record<string, DrumColumn> = {
     h: { min: 0, max: hours, value: Math.floor(ms / HOUR), unit: '時間' },
     m: cols.includes('h')
@@ -627,7 +628,7 @@ export function SetScreen() {
         : {
             v: settings.timerMs / MIN,
             set: (v: number) => save({ timerMs: v * MIN }),
-            max: 240,
+            max: Infinity, // 上限なし（2026-12-25、ユーザーの指示）
             label: 'タイマーの時間',
             exact: () => void drums('タイマーの時間', settings.timerMs, ['h', 'm', 's'], (v) => save({ timerMs: v })),
           };
@@ -725,7 +726,7 @@ export function SetScreen() {
 }
 
 // ---- 計測中 ----
-const until = (ms: number) => `${clockOf(Date.now() + ms)} まで`;
+const until = (ms: number) => untilText(ms, Date.now());
 function face(): string {
   const r = currentRun(),
     now = Date.now();
@@ -828,6 +829,19 @@ export function Awake() {
     </button>
   ) : null;
 }
+
+/** 最初の画面の左上：旧デザインへ（文字なし。旧デザインの時計タブの左上にも、同じ絵のボタンがある） */
+export function Swap() {
+  const s = useS();
+  return (
+    <Layer id="home" show={s.edit ? s.edit === 'home' : s.phase === 'home'}>
+      <Item scr="home" id="swap" ly="home" className="n-swapb" label="旧デザインに切り替える" onClick={() => switchDesign('old')}>
+        <span dangerouslySetInnerHTML={SWAP} />
+      </Item>
+    </Layer>
+  );
+}
+const SWAP = { __html: switchIcon('new', '1em') };
 
 /** はじめて開いたときだけ、使い方を1行だけ出す（1回でも押すか引いたら、もう出さない） */
 const HINT = 'studytimer:neoHint';

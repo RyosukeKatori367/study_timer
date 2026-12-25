@@ -13,7 +13,6 @@ import {
 } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons';
-import './FlowingMenu.css';
 
 export interface FlowingMenuItem {
   text: string;

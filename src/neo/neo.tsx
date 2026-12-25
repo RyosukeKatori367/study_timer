@@ -15,14 +15,14 @@ import { RUN_CHANGE, currentRun } from '../run';
 import { onStoreChange } from '../store';
 import { toast } from '../ui/toast';
 import { VIEW_CHANGED, type Bridge, type OldView } from './bridge';
-import { Aim, Awake, Base, Hint, Pick, Puck, RunScreen, SetScreen, Where, bindPuck, follow, openMan, startClock } from './clock';
+import { Aim, Awake, Base, Hint, Pick, Puck, RunScreen, SetScreen, Swap, Where, bindPuck, follow, openMan, startClock } from './clock';
 import { Editor } from './edit';
 import { M, Menu, menuRest, onView, openPage, pageRest, resetMenu } from './menu';
+import { addLook } from './look';
 import { Old, Pages, returnViews } from './pages';
 import { S, SITE, W, Z, at, boot, clearLayers, redraw, resetState, set, unit, useS } from './store';
 import { startUi } from './ui';
 import { calm, savedMove, setStill, still } from './world';
-import './neo.css';
 
 /** 画面の途中で止まったら、旧デザインに戻す */
 class Guard extends React.Component<{ fail: (e: unknown) => void; children: React.ReactNode }> {
@@ -52,6 +52,7 @@ function App({ ready }: { ready: () => void }) {
       <Base />
       <Where />
       <Awake />
+      <Swap />
       <Hint />
       <Pick />
       <Pages />
@@ -69,6 +70,7 @@ let host: HTMLElement | null = null;
 let off: (() => void)[] = [];
 
 export function mount(b: Bridge, fail: (e: unknown) => void): void {
+  addLook();
   resetState();
   resetMenu();
   clearLayers();

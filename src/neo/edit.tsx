@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowTurnBackwardIcon, Copy01Icon, ViewIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
 import { toast } from '../ui/toast';
-import { LAY0, S, SCRS, W, Z, at, keepLayout, link, nameOf, set, unit, useS, type El, type Scr } from './store';
+import { LAY0, S, SCRS, W, Z, at, keepLayout, link, nameOf, set, topOf, unit, useS, type El, type Scr } from './store';
 import { LOOK0, calm, clamp, setStill, still, type Look } from './world';
 import { Icon, Ruler } from './ui';
 
@@ -14,7 +14,10 @@ const LIM: Record<string, [number, number, number, number, number, number]> = {
   mat: [96, 380, 44, 170, 13, 44],
   sub: [80, 380, 26, 110, 13, 44],
   day: [180, 390, 44, 90, 13, 24],
+  swap: [40, 110, 40, 110, 0, 0],
 };
+/** 絵だけの部品（縦横は同じ。「大きさ」だけ決める） */
+const solo = (n: string) => n === 'puck' || n === 'swap';
 const near = (v: number, list: number[], d = 7) => {
   let b: number | null = null;
   for (const x of list) if (Math.abs(v - x) < d && (b === null || Math.abs(v - x) < Math.abs(v - b))) b = x;
@@ -71,10 +74,10 @@ function Ed({ scr }: { scr: Scr }) {
     lay = s.lay[scr],
     e = sel ? lay[sel] : null;
   useEffect(() => {
-    setSel(scr === 'home' ? 'puck' : null);
+    setSel(null);
     moveTo(scr);
   }, [scr]);
-  const box = (q: El) => ({ x: q.x * s.W, y: q.y * s.H, w: q.w * k, h: q.h * k }),
+  const box = (q: El) => ({ x: q.x * s.W, y: topOf(q), w: q.w * k, h: q.h * k }),
     low = e ? e.y > 0.56 : false;
   const hit = (x: number, y: number) => {
     let b: string | null = null,
@@ -101,10 +104,9 @@ function Ed({ scr }: { scr: Scr }) {
       hh = (q.h * k) / 2 / s.H;
     q.x = hw * 2 > 0.97 ? 0.5 : clamp(q.x, hw + 0.008, 1 - hw - 0.008);
     q.y = clamp(q.y, hh + 0.01, 1 - hh - 0.01);
-    if (n === 'puck') {
-      q.h = q.w;
-      moveTo(scr);
-    }
+    if (solo(n)) q.h = q.w;
+    if (n === 'swap') q.fs = q.w / 2;
+    if (n === 'puck') moveTo(scr);
     keepLayout();
     set({});
     W.wake();
@@ -121,10 +123,7 @@ function Ed({ scr }: { scr: Scr }) {
     if (d) return;
     const c = (ev.target as Element).closest('[data-c]'),
       n = c ? sel : hit(ev.clientX, ev.clientY);
-    if (!n) {
-      if (scr !== 'home') setSel(null);
-      return;
-    }
+    if (!n) return setSel(null);
     ev.currentTarget.setPointerCapture(ev.pointerId);
     if (n !== sel) setSel(n);
     g.current = {
@@ -173,10 +172,7 @@ function Ed({ scr }: { scr: Scr }) {
         cy = o.y * s.H,
         w = (Math.abs(ev.clientX - cx) * 2) / k,
         h = (Math.abs(ev.clientY - cy) * 2) / k;
-      if (d.k === 'puck') {
-        const w1 = Math.max(w, h) * 0.92;
-        return upd('puck', { w: w1 });
-      }
+      if (solo(d.k)) return upd(d.k, { w: Math.max(w, h) * 0.92 });
       if (o.look === 0) {
         const r = clamp(Math.max(w / o.w, h / o.h), 0.3, 4);
         return upd(d.k, { w: o.w * r, h: o.h * r, fs: o.fs * r });
@@ -303,7 +299,7 @@ function Ed({ scr }: { scr: Scr }) {
               keep();
               upd(sel, LAY0()[scr][sel]);
             }}
-            close={scr === 'home' ? undefined : () => setSel(null)}
+            close={() => setSel(null)}
             key={scr + sel}
           />
         ) : (
@@ -318,7 +314,7 @@ function Ed({ scr }: { scr: Scr }) {
             {tab === 0 && (
               <>
                 <div className="n-parts">
-                  {['day', 'time', 'rest', 'sub', 'mat', 'puck']
+                  {['day', 'time', 'rest', 'sub', 'mat', 'puck', 'swap']
                     .filter((n) => lay[n])
                     .map((n) => (
                       <button key={n} type="button" onClick={() => setSel(n)} className={lay[n].on ? '' : 'n-off'}>
@@ -422,18 +418,16 @@ function Sel({
   e: El;
   upd: (p: Partial<El>) => void;
   reset: () => void;
-  close?: () => void;
+  close: () => void;
 }) {
   const L = LIM[n],
     pk = n === 'puck';
   return (
     <div className="n-pbody">
       <div className="n-prow n-head">
-        {close && (
-          <button type="button" className="n-lnk" onClick={close}>
-            全体
-          </button>
-        )}
+        <button type="button" className="n-lnk" onClick={close}>
+          全体
+        </button>
         <b>{name}</b>
         {!pk && (
           <button
@@ -453,7 +447,7 @@ function Sel({
           もとに戻す
         </button>
       </div>
-      {pk ? (
+      {solo(n) ? (
         <Row n="大きさ" v={Math.round(e.w)} set={(w) => upd({ w })} min={L[0]} max={L[1]} />
       ) : (
         <Row n="文字" v={Math.round(e.fs)} set={(fs) => upd({ fs })} min={L[4]} max={L[5]} />

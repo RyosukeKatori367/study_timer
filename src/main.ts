@@ -1,7 +1,7 @@
 import { refreshUnique, refundRetiredUnique } from './unique';
 import { installHold } from './ui/hold';
 import './style.css';
-import { isNew, prepareDesign, startDesign, switchDesign } from './design';
+import { DESIGN_CHANGE, initSwitchButton, isNew, prepareDesign, startDesign, switchDesign } from './design';
 import { VIEW_CHANGED } from './neo/bridge';
 import { registerSW } from 'virtual:pwa-register';
 import { initPomodoroPage } from './pages/pomodoro';
@@ -119,8 +119,11 @@ function refreshAll(): void {
 
 $('.runcfg-btn').onclick = () => openRunCfg('main');
 $('.login-btn').onclick = () => openPresents();
+initSwitchButton($('.design-btn'));
 // 時間を入力して記録した・記録を消した
 document.addEventListener(SESSIONS_CHANGE, refreshAll);
+// 新デザインで変えた時間・教材を、旧デザインの時計のページにも出す
+document.addEventListener(DESIGN_CHANGE, () => isNew() || refreshAll());
 document.addEventListener('post:failed', (e) => toast((e as CustomEvent<string>).detail));
 
 /**

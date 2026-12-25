@@ -3,7 +3,7 @@
 import { materialColor } from '../colors';
 import { activeMaterials, getSessions, materialById, materialGenres, materialName, settings } from '../store';
 import { studyDayStart, studyWeekStart, summarize } from '../summary';
-import { HOUR, MIN, SEC, fmtHM, fmtRemain, pad2 } from '../time';
+import { DAY, HOUR, MIN, SEC, dayStart, fmtHM, fmtRemain, pad2 } from '../time';
 
 export const MODES = ['タイマー', 'ストップウォッチ', 'ポモドーロ', '手入力'];
 
@@ -87,3 +87,10 @@ export const clockOf = (ts: number): string => {
   const d = new Date(ts);
   return `${d.getHours()}:${pad2(d.getMinutes())}`;
 };
+/** 何時まで。半日より先は、いつの時刻か分かるように日付も（「明日 6:30 まで」「12/27 6:30 まで」） */
+export function untilText(ms: number, now: number): string {
+  const at = now + ms;
+  const days = ms < 12 * HOUR ? 0 : Math.round((dayStart(at) - dayStart(now)) / DAY);
+  const d = new Date(at);
+  return `${days > 1 ? `${d.getMonth() + 1}/${d.getDate()} ` : days ? '明日 ' : ''}${clockOf(at)} まで`;
+}

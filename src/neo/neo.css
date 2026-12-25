@@ -270,6 +270,9 @@ html[data-design='new'] #app > :not(.views, #run, #toast) {
 .n-dg[data-len='9'] {
   font-size: 0.62em;
 }
+.n-dg:is([data-len='10'], [data-len='11'], [data-len='12']) {
+  font-size: 0.5em;
+}
 .n-dg .n-cs {
   position: absolute;
   left: 100%;
@@ -304,6 +307,17 @@ html[data-design='new'] #app > :not(.views, #run, #toast) {
   font-weight: 700;
   letter-spacing: 0.005em;
   white-space: nowrap;
+}
+/* 最初の画面の左上：旧デザインへ */
+.n-swapb span,
+.n-swapb svg {
+  display: block;
+}
+/* 押せる範囲は、見た目より少し広く */
+.n-swapb::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 /* いまの場所（上）と、1つ戻る（玉の下） */
 .n-where {
@@ -1567,10 +1581,19 @@ html[data-design='new'] #toast {
   text-align: center;
   line-height: 1.4;
 }
+/* ボタンは文の右に（入らなければ下に） */
+html[data-design='new'] #toast.has-action {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 3px 6px 3px 18px;
+}
 html[data-design='new'][data-neo-phase='page'] #toast {
   top: calc(74px + env(safe-area-inset-top, 0px));
 }
 html[data-design='new'] #toast .toast-action {
+  min-height: 44px;
   color: var(--n-arrow);
   background: none;
   font-weight: 700;

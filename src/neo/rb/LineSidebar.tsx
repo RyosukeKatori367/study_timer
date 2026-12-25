@@ -2,7 +2,6 @@
 // グミ勉での変更：<nav> を <div role="navigation"> に（いまのアプリの style.css が nav 要素すべてに見た目を付けているため）
 
 import { useRef, useState, useCallback, useEffect, type CSSProperties } from 'react';
-import './LineSidebar.css';
 
 type Falloff = 'linear' | 'smooth' | 'sharp';
 

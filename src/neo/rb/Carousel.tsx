@@ -21,7 +21,6 @@ import {
   Timer02Icon
 } from '@hugeicons/core-free-icons';
 
-import './Carousel.css';
 
 export interface CarouselItem {
   id?: string | number;

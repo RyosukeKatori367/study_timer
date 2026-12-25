@@ -332,6 +332,15 @@ nav button:focus-visible {
   text-align: right;
 }
 
+/* 時間のドラムは上限がないので、3桁・4桁は幅に入るように小さく */
+.drum > .d3 {
+  font-size: 23px;
+}
+
+.drum > .d4 {
+  font-size: 17px;
+}
+
 .drum-unit {
   padding-top: 10px;
   font-size: 12px;
@@ -384,6 +393,15 @@ nav button:focus-visible {
 .preset small {
   font-size: 10px;
   color: #444;
+}
+
+/* 10時間から先・100時間から先 */
+.preset.long {
+  font-size: 15px;
+}
+
+.preset.xlong {
+  font-size: 13px;
 }
 
 .preset.add {
@@ -1860,6 +1878,10 @@ button.list-row {
   font-size: 34px;
 }
 
+.sheet-body .drum > .d4 {
+  font-size: 25px;
+}
+
 .sheet-input {
   width: 180px;
   padding: 8px;
@@ -1910,13 +1932,15 @@ button.list-row {
   top: calc(env(safe-area-inset-top) + 12px);
   left: 50%;
   z-index: 30;
+  /* 長い文は折り返す（1行に入る文の見た目は変わらない） */
+  width: max-content;
   max-width: 90%;
   padding: 10px 16px;
   border-radius: 20px;
   background: var(--light);
   color: #000;
   font-size: 14px;
-  white-space: nowrap;
+  text-align: center;
   opacity: 0;
   transform: translate(-50%, -8px);
   transition:
@@ -12614,6 +12638,13 @@ button.ev-season {
   font-size: min(34px, calc((100cqw - 196px) / 8));
   white-space: nowrap;
 }
+/* 幅の狭い画面では、ほかの名前も */
+.page[data-mode='pomodoro'] > h1 {
+  font-size: min(34px, calc((100cqw - 196px) / 5));
+}
+.page[data-mode='timer'] > h1 {
+  font-size: min(34px, calc((100cqw - 196px) / 4));
+}
 .fes-roster-rest {
   margin-top: 4px;
   padding-top: 4px;
@@ -13064,6 +13095,58 @@ button.ev-season {
 
 .menu-btn:active {
   background: #262626;
+}
+
+/* 時計タブの左上：旧デザイン ⇄ 新デザイン（≡ の右。2026-12-25、ユーザーの指示） */
+.design-btn {
+  position: absolute;
+  top: calc(var(--pad-top) + 2px);
+  left: 58px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid #5a5a5a;
+  color: #cfcfcf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.design-btn:active {
+  background: #262626;
+}
+
+/* 押せる範囲は、見た目より少し広く */
+.design-btn::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+
+/* 新デザインを読んでいるあいだ：四角と玉が入れ替わりながら回る */
+html[data-design-wait] .design-btn svg {
+  animation: design-swap 0.9s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+
+@keyframes design-swap {
+  50% {
+    transform: rotate(180deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-design-wait] .design-btn svg {
+    animation: none;
+    opacity: 0.5;
+  }
 }
 
 .menu-btn .nav-dot {
